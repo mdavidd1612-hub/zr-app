@@ -40,6 +40,7 @@ export default function CalificarTarea() {
   const assignmentId = params.assignmentId as string
 
   const [titulo, setTitulo] = useState('')
+  const [unidadCerrada, setUnidadCerrada] = useState(false)
   const [filas, setFilas] = useState<Fila[]>([])
   const [cargando, setCargando] = useState(true)
   const [notas, setNotas] = useState<Record<string, string>>({})
@@ -55,6 +56,15 @@ export default function CalificarTarea() {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.replace('/login'); return }
+
+    const { data: assignment } = await supabase
+      .from('assignments').select('title, unit_id').eq('id', assignmentId).maybeSingle()
+    if (assignment) {
+      setTitulo(assignment.title)
+      const { data: unidad } = await supabase
+        .from('v_units_status').select('effective_status').eq('id', assignment.unit_id).maybeSingle()
+      setUnidadCerrada(unidad?.effective_status === 'cerrada')
+    }
 
     const { data } = await supabase
       .from('v_assignment_status')
@@ -156,6 +166,12 @@ export default function CalificarTarea() {
       />
 
       <Regla delay={60} />
+
+      {unidadCerrada && (
+        <p className="rounded-lg border border-zr-border bg-zr-surface px-4 py-3 text-sm text-zr-text-muted">
+          Esta unidad está cerrada para los estudiantes. Tu acceso docente sigue habilitado: puedes consultar, descargar y calificar las entregas cuando lo necesites.
+        </p>
+      )}
 
       <Seccion numero={1} titulo={`Entregas (${filas.length} estudiantes)`} delay={100}>
         <div className="divide-y divide-zr-border/60">

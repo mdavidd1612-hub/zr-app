@@ -13,8 +13,8 @@ import { descargarEventoICS } from '@/lib/ics'
 
 /**
  * Aula Virtual — entrega de una tarea en PDF. Reemplazar antes de la fecha
- * límite crea una versión nueva (migración 178); después, el servidor
- * rechaza el reemplazo pero la primera entrega tardía sí se acepta.
+ * límite crea una versión nueva. Al cerrarse la unidad, la recepción termina,
+ * aunque el estudiante conserva la consulta de sus entregas anteriores.
  */
 
 interface Tarea {
@@ -22,6 +22,7 @@ interface Tarea {
   instructions: string | null
   due_at: string | null
   max_mb: number
+  unit_id: string
 }
 
 interface Entrega {
@@ -47,6 +48,7 @@ export default function TareaDeUnidad() {
   const [aviso, setAviso] = useState<string | null>(null)
   const [userId, setUserId] = useState('')
   const [vencida, setVencida] = useState(false)
+  const [unidadCerrada, setUnidadCerrada] = useState(false)
   // El archivo elegido NO se sube de una: primero se muestra para que el
   // estudiante confirme (antes se subía al instante al elegirlo — riesgo de
   // mandar el archivo equivocado sin darse cuenta).
@@ -60,10 +62,21 @@ export default function TareaDeUnidad() {
     setUserId(user.id)
 
     const { data: a } = await supabase
-      .from('assignments').select('title, instructions, due_at, max_mb').eq('id', assignmentId).maybeSingle()
+      .from('assignments')
+      .select('title, instructions, due_at, max_mb, unit_id')
+      .eq('id', assignmentId)
+      .eq('unit_id', params.unitId as string)
+      .maybeSingle()
     if (!a) { router.back(); return }
     setTarea(a)
     setVencida(a.due_at ? new Date(a.due_at).getTime() < Date.now() : false)
+
+    const { data: unidad } = await supabase
+      .from('v_units_status')
+      .select('effective_status')
+      .eq('id', a.unit_id)
+      .maybeSingle()
+    setUnidadCerrada(unidad?.effective_status !== 'abierta')
 
     const { data: subs } = await supabase
       .from('submissions')
@@ -77,8 +90,23 @@ export default function TareaDeUnidad() {
 
   useEffect(() => { cargar() }, [assignmentId]) // eslint-disable-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
 
+  function entregaEstaCerrada(): boolean {
+    const plazoVencido = !!tarea?.due_at && Date.now() > new Date(tarea.due_at).getTime()
+    // La 178 permite la primera entrega tardía, pero no reemplazar una ya enviada.
+    return unidadCerrada || (plazoVencido && entregas.length > 0)
+  }
+
   async function subirPDF(archivoOriginal: File) {
     setError(null)
+    if (entregaEstaCerrada()) {
+      setArchivoSel(null)
+      setError(
+        unidadCerrada
+          ? 'La unidad está cerrada. Ya no se aceptan nuevas entregas.'
+          : 'Ya pasó la fecha límite. No puedes reemplazar una entrega existente.'
+      )
+      return
+    }
     if (archivoOriginal.type !== 'application/pdf') {
       setError('Solo se aceptan archivos PDF.')
       return
@@ -122,6 +150,7 @@ export default function TareaDeUnidad() {
     })
 
     if (insErr) {
+      await supabase.storage.from('tareas').remove([ruta])
       setError(insErr.message)
     } else {
       setArchivoSel(null)
@@ -134,6 +163,15 @@ export default function TareaDeUnidad() {
   // el estudiante confirme (ver nota en el estado archivoSel).
   function elegirArchivo(archivo: File) {
     setError(null)
+    if (entregaEstaCerrada()) {
+      setArchivoSel(null)
+      setError(
+        unidadCerrada
+          ? 'La unidad está cerrada. Ya no se aceptan nuevas entregas.'
+          : 'Ya pasó la fecha límite. No puedes reemplazar una entrega existente.'
+      )
+      return
+    }
     if (archivo.type !== 'application/pdf') {
       setError('Solo se aceptan archivos PDF.')
       return
@@ -159,6 +197,8 @@ export default function TareaDeUnidad() {
   if (cargando || !tarea) return <PantallaEsqueleto />
 
   const ultima = entregas[0]
+  const plazoVencido = vencida
+  const entregaCerrada = unidadCerrada || (plazoVencido && !!ultima)
 
   return (
     <div className="min-h-dvh bg-zr-bg px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
@@ -185,11 +225,17 @@ export default function TareaDeUnidad() {
               : 'sin fecha'}
           </span>
         </div>
-        {vencida && (
-          <Etiqueta tono="aviso">Ya pasó la fecha — tu primera entrega se acepta tardía; no podrás reemplazarla.</Etiqueta>
+
+        {unidadCerrada && (
+          <Etiqueta tono="aviso">Unidad cerrada · puedes consultar tus entregas, pero ya no se reciben nuevas.</Etiqueta>
+        )}
+        {plazoVencido && (
+          <Etiqueta tono="aviso">
+            Fecha límite vencida · {ultima ? 'no puedes reemplazar una entrega existente.' : 'tu primera entrega todavía puede aceptarse tardía.'}
+          </Etiqueta>
         )}
 
-        {tarea.due_at && !vencida && (
+        {tarea.due_at && !plazoVencido && (
           <button
             onClick={() => descargarEventoICS({
               titulo: `Entregar: ${tarea.title}`,
@@ -206,16 +252,21 @@ export default function TareaDeUnidad() {
 
         <Regla delay={140} />
 
-        <Seccion numero={1} titulo={ultima ? 'Reemplazar entrega' : 'Entregar'} delay={180}>
+        <Seccion numero={1} titulo={entregaCerrada ? 'Entrega cerrada' : ultima ? 'Reemplazar entrega' : 'Entregar'} delay={180}>
           <input
             ref={inputRef}
             type="file"
             accept="application/pdf"
             className="hidden"
+            disabled={entregaCerrada}
             onChange={(e) => { const f = e.target.files?.[0]; if (f) elegirArchivo(f) }}
           />
 
-          {archivoSel ? (
+          {entregaCerrada ? (
+            <p className="rounded-lg border border-zr-border bg-zr-surface px-4 py-3 text-sm text-zr-text-muted">
+              La recepción está cerrada. Puedes seguir consultando tus entregas y las calificaciones que publique tu profesor.
+            </p>
+          ) : archivoSel ? (
             // Paso de confirmación: se ve qué archivo se va a entregar.
             <div className="space-y-3">
               <div className="flex items-center gap-3 rounded-xl border border-zr-blue/30 bg-zr-blue/10 px-4 py-3">

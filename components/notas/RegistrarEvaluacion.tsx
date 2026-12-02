@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { BotonVolver } from '@/components/ui/BotonVolver'
 import { IconoReloj, IconoCerrar } from '@/components/ui/Iconos'
 import { esDireccionAcademica } from '@/lib/auth-helpers'
+import { filtrarEvaluacionesPorCohorte, sumarPesoEvaluacionesPorCohorte } from '@/lib/notas/evaluaciones-cohorte'
 import type { UserRole } from '@/lib/types'
 
 /**
@@ -216,14 +217,19 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
   const modulosFiltro = modulos.filter((m) => m.programId === cohorteFiltro?.programId)
   const idsModulosFiltro = new Set(modulosFiltro.map((m) => m.id))
 
-  const visibles = evaluaciones.filter((e) => {
-    if (filtroModuloId) return e.moduleId === filtroModuloId
-    if (filtroCohorteId) return idsModulosFiltro.has(e.moduleId)
-    return true
-  })
+  const visibles = filtrarEvaluacionesPorCohorte(
+    evaluaciones,
+    filtroCohorteId,
+    filtroModuloId,
+    idsModulosFiltro,
+  )
 
-  const evalsDelModulo = evaluaciones.filter((e) => e.moduleId === moduloId)
-  const sumaEvals = evalsDelModulo.filter((e) => e.id !== editandoId).reduce((t, e) => t + e.pesoPct, 0)
+  const sumaEvals = sumarPesoEvaluacionesPorCohorte(
+    evaluaciones,
+    moduloId,
+    cohorteId,
+    editandoId,
+  )
   const pesoNuevo = Number(peso.replace(',', '.')) || 0
   const sumaTotal = sumaEvals + pesoNuevo
 
@@ -373,14 +379,18 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
           </span>
         </p>
         <p className="text-xs text-zr-text-muted">
-          {cohortes.find((c) => c.programId === modulos.find((m) => m.id === e.moduleId)?.programId)?.nombre ?? '—'} ·{' '}
+          {e.cohortId
+            ? cohortes.find((c) => c.id === e.cohortId)?.nombre ?? 'Cohorte no disponible'
+            : 'Compartida / sincronizada'} ·{' '}
           {e.moduloNombre} · {e.examDate} · Vale {e.pesoPct} % · Escala {e.scaleMax} · Mínimo {e.passingMin}
         </p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
-        <button onClick={() => empezarEdicion(e)} className="text-xs font-bold text-zr-blue-mid">
-          Editar
-        </button>
+        {e.cohortId !== null && (
+          <button onClick={() => empezarEdicion(e)} className="text-xs font-bold text-zr-blue-mid">
+            Editar
+          </button>
+        )}
         <button onClick={() => borrar(e.id)} className="text-xs font-bold text-zr-error">
           Quitar
         </button>

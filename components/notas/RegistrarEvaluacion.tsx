@@ -222,7 +222,12 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
     return true
   })
 
-  const evalsDelModulo = evaluaciones.filter((e) => e.moduleId === moduloId)
+  // FIX dic-2026: solo cuenta evaluaciones de ESTA cohorte + las compartidas
+  // (cohort_id null, de Aula Virtual, migr. 193). Nunca las de otra cohorte
+  // del mismo programa aunque compartan module_id (p. ej. PTMA-2026-II y III).
+  const evalsDelModulo = evaluaciones.filter(
+    (e) => e.moduleId === moduloId && (e.cohortId === cohorteId || e.cohortId === null),
+  )
   const sumaEvals = evalsDelModulo.filter((e) => e.id !== editandoId).reduce((t, e) => t + e.pesoPct, 0)
   const pesoNuevo = Number(peso.replace(',', '.')) || 0
   const sumaTotal = sumaEvals + pesoNuevo
@@ -373,7 +378,8 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
           </span>
         </p>
         <p className="text-xs text-zr-text-muted">
-          {cohortes.find((c) => c.programId === modulos.find((m) => m.id === e.moduleId)?.programId)?.nombre ?? '—'} ·{' '}
+          {/* FIX dic-2026: usa cohort_id real en vez de adivinar por programa */}
+          {cohortes.find((c) => c.id === e.cohortId)?.nombre ?? '—'} ·{' '}
           {e.moduloNombre} · {e.examDate} · Vale {e.pesoPct} % · Escala {e.scaleMax} · Mínimo {e.passingMin}
         </p>
       </div>

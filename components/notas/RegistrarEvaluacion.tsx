@@ -104,6 +104,9 @@ const COLUMNAS = 'id, module_id, cohort_id, exam_date, title, scale_max, passing
  * `modo` 'profesor' (reunión oct. 2026): el profesor registra evaluaciones
  * solo de lo que da -- si da un solo programa o módulo se elige solo; si da
  * varios, escoge entre los suyos. Las reglas las impone la base (migración 144).
+ * FIX dic-2026: super_admin y dirección_académica también pueden entrar en
+ * modo 'profesor' (p. ej. para revisar o cubrir), pero ven todos los módulos
+ * en vez de solo los suyos (modulos_que_imparto devuelve vacío para ellos).
  */
 export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }) {
   const router = useRouter()
@@ -158,18 +161,25 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
       const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).single()
       if (!vigente) return
 
+      const esProfesor = perfil?.role === 'profesor'
+      const esDireccion = esDireccionAcademica(perfil?.role as UserRole | undefined)
+
+      // FIX dic-2026: en modo 'profesor', también se permite la entrada a
+      // super_admin y dirección_académica (antes solo dejaba pasar 'profesor').
       const permitido = modo === 'profesor'
-        ? perfil?.role === 'profesor'
-        : esDireccionAcademica(perfil?.role as UserRole | undefined)
+        ? (esProfesor || esDireccion)
+        : esDireccion
       if (!permitido) {
         setAutorizado(false)
         return
       }
       setAutorizado(true)
 
-      // El profesor solo ve lo que da: sus módulos y los programas de esos módulos.
+      // El profesor solo ve lo que da. Super_admin y dirección ven todo
+      // (modulos_que_imparto devuelve vacío para ellos, así que se omite
+      // la llamada y se cargan todos los módulos sin filtro).
       let idsModulos: string[] | null = null
-      if (modo === 'profesor') {
+      if (modo === 'profesor' && esProfesor) {
         const { data: mios } = await supabase.rpc('modulos_que_imparto')
         idsModulos = ((mios ?? []) as unknown as string[])
       }
@@ -191,14 +201,14 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
       const listaModulos = (mods ?? []).map((m) => ({ id: m.id, nombre: m.name, orden: m.order_index, programId: m.program_id }))
       const programasPermitidos = new Set(listaModulos.map((m) => m.programId))
       const listaCohortes = (cohs ?? [])
-        .filter((c) => modo === 'direccion' || programasPermitidos.has(c.program_id))
+        .filter((c) => modo === 'direccion' || esDireccion || programasPermitidos.has(c.program_id))
         .map((c) => ({ id: c.id, nombre: c.name, programId: c.program_id }))
       const idsPermitidos = new Set(listaModulos.map((m) => m.id))
       setCohortes(listaCohortes)
       setModulos(listaModulos)
       setEvaluaciones(
         ((exs ?? []) as unknown as ExamenCrudo[])
-          .filter((e) => modo === 'direccion' || idsPermitidos.has(e.module_id))
+          .filter((e) => modo === 'direccion' || esDireccion || idsPermitidos.has(e.module_id))
           .map(aEvaluacion),
       )
       // Si solo hay un programa, se elige solo.
@@ -485,7 +495,6 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
           )}
         </div>
 
-        {/* Fecha, escala, mínimo y porcentaje: números cortos, los cuatro en una fila. */}
         <div className="grid grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))] gap-2">
           <div>
             <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Fecha</label>
@@ -493,34 +502,15 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
           </div>
           <div>
             <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Escala</label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={escala}
-              onChange={(e) => setEscala(e.target.value)}
-              className={`${CAMPO} px-2 text-center`}
-            />
+            <input type="text" inputMode="decimal" value={escala} onChange={(e) => setEscala(e.target.value)} className={`${CAMPO} px-2 text-center`} />
           </div>
           <div>
             <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Mínimo</label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={minimo}
-              onChange={(e) => setMinimo(e.target.value)}
-              className={`${CAMPO} px-2 text-center`}
-            />
+            <input type="text" inputMode="decimal" value={minimo} onChange={(e) => setMinimo(e.target.value)} className={`${CAMPO} px-2 text-center`} />
           </div>
           <div>
             <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Vale (%)</label>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={peso}
-              onChange={(e) => setPeso(e.target.value)}
-              placeholder="30"
-              className={`${CAMPO} px-2 text-center`}
-            />
+            <input type="text" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} placeholder="30" className={`${CAMPO} px-2 text-center`} />
           </div>
         </div>
         <p className="-mt-1 text-[11px] text-zr-text-muted">
@@ -537,40 +527,27 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
 
         <div className="flex gap-2">
           {editandoId && (
-            <button
-              onClick={limpiarFormulario}
-              className="rounded-lg border border-zr-border px-4 py-2.5 text-sm font-bold text-zr-text"
-            >
+            <button onClick={limpiarFormulario} className="rounded-lg border border-zr-border px-4 py-2.5 text-sm font-bold text-zr-text">
               Cancelar
             </button>
           )}
-          <button
-            onClick={crear}
-            disabled={guardando}
-            className="flex-1 rounded-lg bg-zr-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
-          >
+          <button onClick={crear} disabled={guardando} className="flex-1 rounded-lg bg-zr-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
             {guardando ? 'Guardando…' : editandoId ? 'Guardar cambios' : 'Registrar'}
           </button>
         </div>
       </div>
 
       {esSesion ? (
-        /* Dirección / super_admin: solo esta sesión + botón al historial completo. */
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
               Evaluaciones registradas ({listaSesion.length})
             </p>
-            <button
-              type="button"
-              onClick={() => setHistorialAbierto(true)}
-              className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-zr-blue-mid"
-            >
+            <button type="button" onClick={() => setHistorialAbierto(true)} className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-zr-blue-mid">
               <IconoReloj size={16} />
               Historial de evaluaciones
             </button>
           </div>
-
           {listaSesion.length === 0 ? (
             <p className="text-sm text-zr-text-muted">
               Aquí aparecen las evaluaciones que registres en esta sesión. El historial completo,
@@ -581,102 +558,52 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
           )}
         </div>
       ) : (
-        /* Profesor: lista completa con filtros, como antes. */
         <div className="space-y-3">
           <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
             Evaluaciones registradas ({visibles.length})
           </p>
-
           <div className="grid grid-cols-2 gap-3">
-            <Select
-              value={filtroCohorteId}
-              onChange={(e) => { setFiltroCohorteId(e.target.value); setFiltroModuloId('') }}
-              className={CAMPO}
-            >
+            <Select value={filtroCohorteId} onChange={(e) => { setFiltroCohorteId(e.target.value); setFiltroModuloId('') }} className={CAMPO}>
               <option value="">Todos los programas</option>
-              {cohortes.map((c) => (
-                <option key={c.id} value={c.id}>{c.nombre}</option>
-              ))}
+              {cohortes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </Select>
-            <Select
-              value={filtroModuloId}
-              onChange={(e) => setFiltroModuloId(e.target.value)}
-              disabled={!filtroCohorteId}
-              className={`${CAMPO} disabled:opacity-50`}
-            >
+            <Select value={filtroModuloId} onChange={(e) => setFiltroModuloId(e.target.value)} disabled={!filtroCohorteId} className={`${CAMPO} disabled:opacity-50`}>
               <option value="">Todos los módulos</option>
-              {modulosFiltro.map((m) => (
-                <option key={m.id} value={m.id}>Módulo {m.orden} · {m.nombre}</option>
-              ))}
+              {modulosFiltro.map((m) => <option key={m.id} value={m.id}>Módulo {m.orden} · {m.nombre}</option>)}
             </Select>
           </div>
-
-          {visibles.length === 0 && (
-            <p className="text-sm text-zr-text-muted">No hay evaluaciones con ese filtro.</p>
-          )}
-
+          {visibles.length === 0 && <p className="text-sm text-zr-text-muted">No hay evaluaciones con ese filtro.</p>}
           {visibles.map(tarjetaEval)}
         </div>
       )}
 
-      {/* Historial completo (modo direccion): todas las evaluaciones, filtrables
-          por programa y luego por módulo. */}
       {historialAbierto && (
-        <div
-          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5"
-          onClick={() => setHistorialAbierto(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 rounded-t-2xl border border-white/15 bg-zr-surface/95 p-6 pb-8 shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:rounded-2xl sm:pb-6"
-          >
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5" onClick={() => setHistorialAbierto(false)}>
+          <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 rounded-t-2xl border border-white/15 bg-zr-surface/95 p-6 pb-8 shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:rounded-2xl sm:pb-6">
             <div className="flex items-center justify-between gap-3">
               <p className="zr-display text-xl text-zr-text">Historial de evaluaciones</p>
-              <button
-                type="button"
-                onClick={() => setHistorialAbierto(false)}
-                className="shrink-0 text-zr-text-muted"
-                aria-label="Cerrar"
-              >
+              <button type="button" onClick={() => setHistorialAbierto(false)} className="shrink-0 text-zr-text-muted" aria-label="Cerrar">
                 <IconoCerrar size={22} />
               </button>
             </div>
-
             <div className="grid grid-cols-2 gap-3">
-              <Select
-                value={filtroCohorteId}
-                onChange={(e) => { setFiltroCohorteId(e.target.value); setFiltroModuloId('') }}
-                className={CAMPO}
-              >
+              <Select value={filtroCohorteId} onChange={(e) => { setFiltroCohorteId(e.target.value); setFiltroModuloId('') }} className={CAMPO}>
                 <option value="">Todos los programas</option>
-                {cohortes.map((c) => (
-                  <option key={c.id} value={c.id}>{c.nombre}</option>
-                ))}
+                {cohortes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </Select>
-              <Select
-                value={filtroModuloId}
-                onChange={(e) => setFiltroModuloId(e.target.value)}
-                disabled={!filtroCohorteId}
-                className={`${CAMPO} disabled:opacity-50`}
-              >
+              <Select value={filtroModuloId} onChange={(e) => setFiltroModuloId(e.target.value)} disabled={!filtroCohorteId} className={`${CAMPO} disabled:opacity-50`}>
                 <option value="">Todos los módulos</option>
-                {modulosFiltro.map((m) => (
-                  <option key={m.id} value={m.id}>Módulo {m.orden} · {m.nombre}</option>
-                ))}
+                {modulosFiltro.map((m) => <option key={m.id} value={m.id}>Módulo {m.orden} · {m.nombre}</option>)}
               </Select>
             </div>
-
             <div className="flex flex-col gap-3 overflow-y-auto">
               <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
                 {visibles.length} evaluación{visibles.length === 1 ? '' : 'es'}
               </p>
-              {visibles.length === 0 ? (
-                <p className="text-sm text-zr-text-muted">No hay evaluaciones con ese filtro.</p>
-              ) : (
-                visibles.map(tarjetaEval)
-              )}
+              {visibles.length === 0
+                ? <p className="text-sm text-zr-text-muted">No hay evaluaciones con ese filtro.</p>
+                : visibles.map(tarjetaEval)}
             </div>
           </div>
         </div>

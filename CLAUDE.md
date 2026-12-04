@@ -2049,3 +2049,17 @@ cual sea su tamaño (recorta el recuadro resaltado a lo visible, y si un element
 la pantalla, renuncia al recuadro y centra la tarjeta en vez de cortarla contra el borde). No hace
 falta tocar esa lógica al agregar un paso — solo probar en un teléfono angosto (320–375 px) que el
 texto no quede demasiado largo.
+
+
+---
+
+## Implementación N.11 — Comunicados académicos (v2.02, 4-dic-2026)
+
+- Rama de trabajo: `feat/comunicados-v2.02` (destino: `develop`; no desplegar a producción desde esta rama).
+- Acceso de publicación en los menús completos de Dirección Académica, Super Admin y Administración: `/comunicados`.
+- Bandeja de comunicados del estudiante: acceso desde la navegación y desde la campanita.
+- Publicación general (todas las cohortes activas) o dirigida a una cohorte activa.
+- Migración 244: tablas `announcements` y `announcement_reads`; RPCs con `SECURITY DEFINER` y validación de rol; notificación por estudiante destinatario y registro de lectura.
+- `APP_VERSION` pasa a `2.02`.
+- **Pendiente antes de integrar en develop:** ejecutar migración 244 en Supabase staging; regenerar `lib/database.types.ts` si se decide usar las tablas directamente (la UI usa RPC); ejecutar `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`; probar publicación general y por cohorte con cuentas reales de Dirección/Admin/estudiante, lectura y recepción por campanita/push.
+- No se modificó `main`, no se aplicó ninguna migración a Supabase y no se hizo despliegue.

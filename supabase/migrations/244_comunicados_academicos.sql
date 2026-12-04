@@ -116,7 +116,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'No autenticado'; end if;
   select p.role::text into v_role from profiles p where p.id = auth.uid();
-  if v_role not in ('direccion_academica', 'super_admin', 'admin') then
+  if v_role is null or v_role not in ('direccion_academica', 'super_admin', 'admin') then
     raise exception 'No tienes permiso para publicar comunicados';
   end if;
   if char_length(v_title) not between 3 and 120 then

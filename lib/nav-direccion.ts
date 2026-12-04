@@ -45,6 +45,7 @@ export const TODAS: ItemBarra[] = [
   { href: '/calendario-general', label: 'Calendario general', Icono: IconoCalendario, grupo: 'Clase de hoy' },
   { href: '/personal',        label: 'Personal',        Icono: IconoPersonal,    grupo: 'Administración' },
   FINANZAS,
+  { ...COMUNICADOS, grupo: 'Académico' },
   { ...NAV[3], grupo: 'Cuenta' },
 ]
 

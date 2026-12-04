@@ -36,7 +36,7 @@ alter table public.notifications add constraint notifications_type_check check (
   'material_nuevo','modulo_cambiado','hora_clase','hora_refrigerio','notas_registradas','recordatorio_pago',
   'recordatorio_notas','duda_nueva','duda_respondida','tarea_nueva','tarea_calificada','material_aprobado',
   'material_rechazado','examen_por_corregir','tarea_entregada','material_por_aprobar','unidad_desbloqueada',
-  'unidad_abierta','recordatorio_entrega','comunicado'
+  'unidad_abierta','recordatorio_entrega','resumen_semanal','clase_movida','comunicado'
 ]::text[]));
 
 create or replace function public.listar_comunicados()

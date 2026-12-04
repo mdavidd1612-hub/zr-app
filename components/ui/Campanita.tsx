@@ -127,6 +127,8 @@ export function Campanita() {
     const examId = p.exam_id as string | undefined
     if (examId) return `/examenes/${examId}`
     switch (n.tipo) {
+      case 'comunicado':
+        return '/comunicados'
       case 'nota_publicada':
         return rol === 'estudiante' ? '/notas' : null
       case 'material_nuevo':

@@ -44,6 +44,7 @@ const NAV: ItemBarra[] = [
   { href: '/unidades',  label: 'Unidades',  Icono: IconoVideo, tambienEn: ['/examenes', '/descargas', '/calendario'] },
   { href: '/notas',     label: 'Notas',     Icono: IconoNotas },
   { href: '/dudas',     label: 'Dudas',     Icono: IconoDuda },
+  { href: '/comunicados', label: 'Avisos',    Icono: IconoDuda },
   { href: '/perfil',    label: 'Perfil',    Icono: IconoPerfil },
 ]
 

@@ -1730,7 +1730,7 @@ Antes de cerrar cualquier sesión que hizo trabajo real (no una pregunta rápida
 
 `docs/26_PAQUETE_COMPLETO_TECNICO_OCT2026.md` ya no se edita — es un archivo histórico que redirige aquí (ver nota al inicio del documento).
 
-`AGENTS.md` (en la raíz) **complementa** a `CLAUDE.md` definiendo el protocolo operativo del equipo multi-agente (Agente 1 Builder Principal y Agente 2 Auditor QA / UI/UX) y el formato de traspaso (*handoff*). No duplica ni reemplaza el roadmap ni las reglas de negocio; ante cualquier conflicto manda la jerarquía de la tabla superior.
+`AGENTS.md` (en la raíz) **complementa** a `CLAUDE.md` definiendo el protocolo operativo del equipo multi-agente (Agente 1 Builder Principal y Agente 2 Auditor QA / UI/UX), el bloque de relevo `PROMPT PARA AGENTE 2`, la regla de pulido visual Liquid Glass y el protocolo de cierre/despliegue en 4 pasos con *gate* obligatorio antes de Producción (`main`). No duplica ni reemplaza el roadmap ni las reglas de negocio; ante cualquier conflicto manda la jerarquía de la tabla superior.
 
 ### 12.3 Cuando algo contradice este documento
 
@@ -1961,6 +1961,7 @@ Cuando el coordinador pide un **"chequeo total"** se refiere exactamente a esto:
 | 2026-11-21 | **v2.00: PASO A PRODUCCIÓN.** Respaldo completo, ensayo repetido sobre el respaldo (67 migraciones, app recorrida por perfil en la copia), comparación con staging (migr. 242 para alinear una política cambiada a mano), aplicación en `zr-prod`, traslado del material, 5 Edge Functions y `main` = `develop`. Producción quedó idéntica al ensayo. Ver §8.29quater. | `docs/reportes/paso_a_produccion_2026-11-21.md` |
 | 2026-11-21 | v2.01 (staging y producción): en Inicio, el sábado, una sola tarjeta de asistencia (antes salía repetida); en Unidades el nombre del módulo se ve aunque el estudiante tenga uno solo (PTMA-III). Migr. 243 (`v_exam_best_score` con `security_invoker`). | `supabase/migrations/243_v_exam_best_score_security_invoker.sql` |
 | 2026-12-07 | Actualización de `AGENTS.md` con el Protocolo de Equipo Multi-Agente (Agente 1 Builder Principal — Gemini 4 Neon High; Agente 2 Auditor QA y Especialista UI/UX — Claude Sonnet 5.5 / Opus 5.5) respetando la jerarquía de `CLAUDE.md`, más sincronización de referencias en §12.1 y §12.2. | `AGENTS.md` |
+| 2026-12-08 | Actualización de `AGENTS.md` con el bloque obligatorio `PROMPT PARA AGENTE 2` al cierre del Agente 1 y el Protocolo de Cierre y Despliegue en 4 pasos del Agente 2 (QA/UI-UX → `npm run build` → Staging `develop` → gate obligatorio antes de Producción `main`), más sincronización de referencia en §12.2 de `CLAUDE.md`. | `AGENTS.md` |
 
 ---
 

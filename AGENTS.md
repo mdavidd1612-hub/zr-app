@@ -36,11 +36,35 @@
   - Correr `npm run typecheck` y las pruebas relevantes (`npm run test` / `npm run test:rls`) antes del traspaso.
 
 ### Formato de traspaso (Handoff hacia el Agente 2)
-Al cerrar un bloque de trabajo, el Agente 1 entrega un resumen conciso con:
+Al cerrar un bloque de trabajo, el Agente 1 entrega un resumen técnico conciso con:
 1. **Objetivo del bloque** y referencia al épico/sprint de `CLAUDE.md` (§8 / §10).
 2. **Archivos creados/modificados** (frontend, rutas `app/api/`, Edge Functions `supabase/functions/`, migraciones `supabase/migrations/`).
 3. **Flujos exactos a auditar por el Agente 2** (camino feliz, camino de error y roles afectados).
 4. **Verificaciones ya corridas** (`typecheck`, tests, migraciones aplicadas en `zr-staging`) y cualquier supuesto o punto abierto para revisar.
+
+Además, **al final de cada entrega**, el Agente 1 debe incluir siempre un bloque de código listo para copiar titulado **`PROMPT PARA AGENTE 2`** con los archivos exactos tocados y qué flujos debe auditar y pulir visualmente:
+
+````markdown
+### PROMPT PARA AGENTE 2
+```text
+Actúa como Agente 2 (Auditor QA y Especialista UI/UX) según AGENTS.md y CLAUDE.md.
+
+Bloque implementado: [objetivo y referencia §8/§10]
+
+Archivos creados/modificados:
+- [ruta/exacta/1]
+- [ruta/exacta/2]
+
+Flujos a auditar (QA, tipos, seguridad/RLS y casos borde):
+- [flujo 1 — camino feliz, camino de error y roles]
+- [flujo 2]
+
+Pulido UI/UX a revisar (respetando Liquid Glass, app/globals.css y spec/06_IDENTIDAD_VISUAL.md):
+- [pantallas/componentes, responsive 320–375 px y 1440 px, safe-area, estados de carga/vacío/error y tour]
+
+Cierra siguiendo el Protocolo de Cierre y Despliegue del Agente 2 en AGENTS.md (build → Staging → gate obligatorio antes de Producción).
+```
+````
 
 ---
 
@@ -64,12 +88,32 @@ Al cerrar un bloque de trabajo, el Agente 1 entrega un resumen conciso con:
   - Verificar estados de carga (esqueletos/spinners), estados vacíos claros, y mensajes de error en español de Venezuela que expliquen qué hacer después (usando `lib/errores.ts` cuando aplique).
   - Comprobar que los pasos del Tour (`lib/tour-pasos.ts`) existen y no se cortan en 320–375 px.
 
+### Regla de pulido visual: respetar Liquid Glass y la identidad existente (obligatoria para el Agente 2)
+Antes de tocar cualquier cosa visual, el Agente 2 debe leer `app/globals.css` y `spec/06_IDENTIDAD_VISUAL.md` y pulir **en base a lo que ya existe**, nunca inventar un estilo nuevo:
+- **Paleta:** usar solo los tokens `--zr-*` / `text-zr-*` / `bg-zr-*` (navy `#0F1419`, azules `--zr-blue*`, superficie `#1A1F2E`, borde `#2A3347`, estados success/warning/error). Prohibido hardcodear hex nuevos.
+- **Liquid Glass:** respetar `--zr-glass-blur`, `--zr-glass-opacity` y `--zr-glass-border` (vidrio translúcido con borde sutil, radio `--zr-radius` 20px). Reutilizar `.zr-card`, `.zr-hero`, `.zr-scroll` y los componentes de `components/ui/` (`Editorial`, `Recorrido`, `BannerUnidad`, etc.) antes de crear clases o componentes nuevos.
+- **Consistencia:** mismas fuentes locales (Raleway/Roboto), fondo con resplandores azules y grano, hover/animaciones ya definidos (apagados con "reducir movimiento"), un solo aspecto moderno en toda la app.
+- **Pulir = ajustar, no rediseñar:** espaciados, jerarquía, estados de carga/vacío/error, responsive 320–375 px y 1440 px, `safe-area` y `z-index` (`BarraFlotante` z-50, `Campanita` z-40, flotantes z-[60]), contraste WCAG AA y objetivos táctiles ≥ 44–48 px.
+- Si un cambio visual exige salirse de esta identidad, preguntar al coordinador antes (`CLAUDE.md` §12.3bis).
+
+### Protocolo de Cierre y Despliegue del Agente 2
+Al recibir un bloque del Agente 1, el Agente 2 cierra su trabajo siguiendo estrictamente estos 4 pasos en orden:
+
+1. **Paso 1 — QA y UI/UX:** Audita `git diff` y los archivos modificados, corrige directamente bugs, errores de tipos, vulnerabilidades de seguridad (especialmente políticas RLS en Supabase) o casos borde, y pule la interfaz de usuario respetando la identidad visual existente (Liquid Glass, `app/globals.css` y `spec/06_IDENTIDAD_VISUAL.md`).
+2. **Paso 2 — Verificación de Build:** Ejecuta `npm run build` (y `npm run typecheck` / pruebas aplicables) para garantizar cero errores de compilación y tipado antes de subir nada.
+3. **Paso 3 — Staging (`develop`):** Una vez verificado el build y si el usuario autorizó subir cambios, verifica `APP_VERSION` (`lib/version.ts`) y la actualización de `CLAUDE.md` (§8/§10 y §14.1), realiza el commit y despliega a **Staging** (`develop` → `zr-staging`).
+4. **Paso 4 — Gate obligatorio antes de Producción (`main`):** **Nunca** debe hacer merge ni desplegar a **Producción** (`main` → `zr-prod`) por iniciativa propia. Al terminar el despliegue en Staging, debe detenerse y preguntar explícitamente al usuario:
+   > *"Ya quedó auditado, pulido y desplegado en Staging. ¿Quieres que lo monte en Producción ahora o esperamos a que hagas las pruebas?"*
+
+   Solo si el usuario responde afirmativamente, ejecuta el merge y despliegue hacia **Producción** (incluyendo migraciones/Edge Functions en `zr-prod` cuando aplique, siguiendo `CLAUDE.md` A1).
+
 ---
 
 ## Cierre del bloque (ambos agentes)
 
 Antes de dar por terminada una tarea o PR (`CLAUDE.md` §0.2, §12.1bis y §12.4):
-- Confirmar que el código pasó la revisión del Agente 2 y que `npm run typecheck` y los tests aplicables están en verde.
+- Confirmar que el código pasó los Pasos 1 y 2 del Agente 2 (`npm run build`, `npm run typecheck` y tests aplicables en verde).
 - Confirmar que `APP_VERSION` en `lib/version.ts` fue incrementada.
 - Actualizar `CLAUDE.md` en el mismo PR si cambió el alcance o estado de un épico/sprint (§8 / §10) y añadir una fila en **§14.1 Historial por sesión de trabajo** con fecha, resumen breve y reportes generados en `docs/reportes/` (si aplica).
+- Respetar el gate obligatorio del Paso 4: Staging (`develop`) primero; Producción (`main`) **únicamente** tras confirmación explícita del usuario.
 - Cuando el coordinador pida un **"chequeo total"**, seguir exactamente el procedimiento definido en `CLAUDE.md` §12.10.

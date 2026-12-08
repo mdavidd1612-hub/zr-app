@@ -1708,9 +1708,10 @@ Si eres **Claude Code** u otra IA de código trabajando con Marco en `C:\Dev\ZR 
 ### 12.1 Lo primero cada sesión
 
 1. Lee este documento (`CLAUDE.md`, en la raíz del repo) completo si es tu primera sesión del día — ya se carga solo al abrir el repo, pero igual confírmalo.
-2. Lee el **§14.1 Historial por sesión de trabajo** — ahí están, en orden, todas las sesiones anteriores con lo que hicieron y los documentos que generaron en `docs/reportes/`. Léelo siempre, no solo el primer día.
-3. Mira en qué sprint estamos (§10) y qué micro-actividades toca hoy.
-4. Si hay un reporte abierto de sprint anterior, léelo (`docs/reportes/reporte_sprint_N.md`).
+2. Revisa **`AGENTS.md`** en la raíz si estás operando bajo el protocolo de equipo multi-agente (Agente 1 Builder Principal / Agente 2 Auditor QA y UI/UX): complementa a este documento sin reemplazarlo.
+3. Lee el **§14.1 Historial por sesión de trabajo** — ahí están, en orden, todas las sesiones anteriores con lo que hicieron y los documentos que generaron en `docs/reportes/`. Léelo siempre, no solo el primer día.
+4. Mira en qué sprint estamos (§10) y qué micro-actividades toca hoy.
+5. Si hay un reporte abierto de sprint anterior, léelo (`docs/reportes/reporte_sprint_N.md`).
 
 ### 12.1bis Lo último de cada sesión — dejar rastro en el historial
 
@@ -1728,6 +1729,8 @@ Antes de cerrar cualquier sesión que hizo trabajo real (no una pregunta rápida
 | 6 | **`metodologia/`** | Por qué el modelo es así |
 
 `docs/26_PAQUETE_COMPLETO_TECNICO_OCT2026.md` ya no se edita — es un archivo histórico que redirige aquí (ver nota al inicio del documento).
+
+`AGENTS.md` (en la raíz) **complementa** a `CLAUDE.md` definiendo el protocolo operativo del equipo multi-agente (Agente 1 Builder Principal y Agente 2 Auditor QA / UI/UX) y el formato de traspaso (*handoff*). No duplica ni reemplaza el roadmap ni las reglas de negocio; ante cualquier conflicto manda la jerarquía de la tabla superior.
 
 ### 12.3 Cuando algo contradice este documento
 
@@ -1957,6 +1960,7 @@ Cuando el coordinador pide un **"chequeo total"** se refiere exactamente a esto:
 | 2026-11-21 | v1.99: pantalla de "actualización obligatoria" con animación antes del tutorial, y tutorial sin "Omitir" con lectura mínima por paso. Ver §8.29ter. | — |
 | 2026-11-21 | **v2.00: PASO A PRODUCCIÓN.** Respaldo completo, ensayo repetido sobre el respaldo (67 migraciones, app recorrida por perfil en la copia), comparación con staging (migr. 242 para alinear una política cambiada a mano), aplicación en `zr-prod`, traslado del material, 5 Edge Functions y `main` = `develop`. Producción quedó idéntica al ensayo. Ver §8.29quater. | `docs/reportes/paso_a_produccion_2026-11-21.md` |
 | 2026-11-21 | v2.01 (staging y producción): en Inicio, el sábado, una sola tarjeta de asistencia (antes salía repetida); en Unidades el nombre del módulo se ve aunque el estudiante tenga uno solo (PTMA-III). Migr. 243 (`v_exam_best_score` con `security_invoker`). | `supabase/migrations/243_v_exam_best_score_security_invoker.sql` |
+| 2026-12-07 | Actualización de `AGENTS.md` con el Protocolo de Equipo Multi-Agente (Agente 1 Builder Principal — Gemini 4 Neon High; Agente 2 Auditor QA y Especialista UI/UX — Claude Sonnet 5.5 / Opus 5.5) respetando la jerarquía de `CLAUDE.md`, más sincronización de referencias en §12.1 y §12.2. | `AGENTS.md` |
 
 ---
 

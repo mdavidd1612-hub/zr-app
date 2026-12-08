@@ -4,7 +4,7 @@
  * (commit, migracion, ajuste), para saber a simple vista que el telefono o la
  * computadora ya tiene lo ultimo. Esta es la unica fuente del numero.
  */
-export const APP_VERSION = '2.02'
+export const APP_VERSION = '2.03'
 
 /**
  * Pantalla de "actualización obligatoria" del estudiante (21-nov-2026, pedido

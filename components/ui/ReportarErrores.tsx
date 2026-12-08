@@ -10,13 +10,19 @@ import { APP_VERSION } from '@/lib/version'
  * super admin sepan cuántos hubo y cuál se repite. No guarda datos personales,
  * solo la ruta, el mensaje y la versión. Máximo 5 por sesión y sin repetir el mismo.
  */
+// Ruido externo conocido que NO proviene de ZR App:
+// - `WebViewJavascriptBridge`: script inyectado por el navegador interno de WhatsApp/Instagram en iOS.
+// - `setPhotoOptions failed` / `The associated Track is in an invalid state`: rechazo interno no fatal
+//   de ImageCapture autofocus en cámaras Android dentro de @zxing/browser (el escáner sigue operando).
+const RUIDO_EXTERNO = /WebViewJavascriptBridge is not defined|setPhotoOptions failed|The associated Track is in an invalid state/i
+
 export function ReportarErrores() {
   useEffect(() => {
     const enviados = new Set<string>()
 
     async function reportar(mensaje: string) {
       const texto = mensaje.slice(0, 300)
-      if (!texto || enviados.has(texto) || enviados.size >= 5) return
+      if (!texto || RUIDO_EXTERNO.test(texto) || enviados.has(texto) || enviados.size >= 5) return
       enviados.add(texto)
       try {
         const supabase = createClient()

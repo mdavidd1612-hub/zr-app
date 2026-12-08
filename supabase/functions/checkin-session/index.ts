@@ -95,12 +95,20 @@ Deno.serve(async (req: Request) => {
     // Fase 0: administración no abre ni cierra sesiones desde la pantalla
     // de QR — basta con que exista la sesión de hoy para tu cohorte (la
     // programación de sesiones es un proceso aparte, fuera de esta pantalla).
-    const { data: session } = await admin
+    const buscarSesion = () => admin
       .from('class_sessions')
       .select('id, status')
       .eq('cohort_id', student.cohort_id)
       .eq('session_date', hoy)
       .maybeSingle()
+    let { data: session } = await buscarSesion()
+    // Si el calendario del corte cambió después del cron de las 4 a. m., la
+    // sesión de hoy puede no existir aún: se crea aquí si de verdad hay clase
+    // (migración 245). Si no hay clase hoy, la función no crea nada.
+    if (!session) {
+      await admin.rpc('fn_asegurar_sesion_de_hoy', { p_cohort: student.cohort_id })
+      ;({ data: session } = await buscarSesion())
+    }
     if (!session) return errorResponse('SIN_CLASE_HOY', 'No tienes clase programada hoy')
     if (session.status === 'cancelada') return errorResponse('CLASE_CANCELADA', 'Tu clase de hoy fue cancelada')
 

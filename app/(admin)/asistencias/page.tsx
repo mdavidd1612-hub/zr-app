@@ -44,7 +44,11 @@ interface Celda {
   hora: string | null
   justificacion: string | null
   esHoy: boolean
+  eventoId: string | null
+  refrigerio: boolean
 }
+
+interface Confirmacion { tipo: 'marcar' | 'quitar'; estudianteId: string; nombre: string; eventoId: string | null }
 
 const RAZON_MANUAL = 'Registrado a mano desde el panel de administración'
 
@@ -64,13 +68,17 @@ export default function Asistencias() {
   const [sesiones, setSesiones] = useState<Sesion[]>([])
   const [moduloFiltro, setModuloFiltro] = useState('')
   const [estudiantes, setEstudiantes] = useState<Estudiante[]>([])
-  const [eventos, setEventos] = useState<Map<string, { hora: string; estado: Estado }>>(new Map())
+  const [eventos, setEventos] = useState<Map<string, { id: string; hora: string; estado: Estado; refrigerio: boolean }>>(new Map())
   const [justificaciones, setJustificaciones] = useState<Map<string, string>>(new Map())
   const [busqueda, setBusqueda] = useState('')
   const [cargando, setCargando] = useState(true)
   const [cargandoCuadro, setCargandoCuadro] = useState(false)
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
   const [marcando, setMarcando] = useState<string | null>(null)
+  // Barrera antes de marcar o quitar a mano (pedido del coordinador, 21-nov-2026:
+  // se marcó por error a un estudiante que no vino).
+  const [confirmar, setConfirmar] = useState<Confirmacion | null>(null)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
 
   const hoyISO = hoyLocalISO()
   const sesionHoy = sesiones.find((s) => s.fecha === hoyISO) ?? null
@@ -186,7 +194,7 @@ export default function Asistencias() {
     const [{ data: eventosRaw }, { data: justifsRaw }] = await Promise.all([
       supabase
         .from('attendance_events')
-        .select('session_id, student_id, scanned_at, status')
+        .select('id, session_id, student_id, scanned_at, status, snack_claimed_at')
         .in('session_id', sessionIds),
       supabase
         .from('attendance_justifications')
@@ -195,8 +203,10 @@ export default function Asistencias() {
     ])
 
     setEventos(new Map(
-      ((eventosRaw ?? []) as { session_id: string; student_id: string; scanned_at: string; status: string | null }[])
+      ((eventosRaw ?? []) as { id: string; session_id: string; student_id: string; scanned_at: string; status: string | null; snack_claimed_at: string | null }[])
         .map((e) => [`${e.session_id}|${e.student_id}`, {
+          id: e.id,
+          refrigerio: e.snack_claimed_at !== null,
           hora: new Date(e.scanned_at).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' }),
           estado: (e.status === 'tarde' ? 'tarde' : 'presente') as Estado,
         }]),
@@ -238,6 +248,23 @@ export default function Asistencias() {
 
     await cargarCuadro()
     setMarcando(null)
+  }
+
+  async function quitarAsistencia(estudianteId: string, eventoId: string) {
+    setMarcando(estudianteId)
+    const { error } = await createClient().rpc('fn_quitar_asistencia' as never, { p_event_id: eventoId } as never)
+    if (error) setErrorAccion(error.message)
+    await cargarCuadro()
+    setMarcando(null)
+  }
+
+  async function confirmarAccion() {
+    const c = confirmar
+    if (!c) return
+    setConfirmar(null)
+    setErrorAccion(null)
+    if (c.tipo === 'marcar') await marcarAMano(c.estudianteId)
+    else if (c.eventoId) await quitarAsistencia(c.estudianteId, c.eventoId)
   }
 
   async function justificar(sessionId: string, estudianteId: string) {
@@ -307,6 +334,8 @@ export default function Asistencias() {
         hora: evento?.hora ?? null,
         justificacion,
         esHoy: s.fecha === hoyISO,
+        eventoId: evento?.id ?? null,
+        refrigerio: evento?.refrigerio ?? false,
       }
     }),
   })), [estudiantes, sesionesVista, eventos, justificaciones, hoyISO])
@@ -527,7 +556,8 @@ export default function Asistencias() {
                             key={c.sessionId}
                             celda={c}
                             marcando={marcando === f.id}
-                            onMarcar={() => marcarAMano(f.id)}
+                            onMarcar={() => setConfirmar({ tipo: 'marcar', estudianteId: f.id, nombre: f.nombre, eventoId: null })}
+                            onQuitar={() => setConfirmar({ tipo: 'quitar', estudianteId: f.id, nombre: f.nombre, eventoId: c.eventoId })}
                             onJustificar={() => justificar(c.sessionId, f.id)}
                           />
                         ))}
@@ -551,7 +581,8 @@ export default function Asistencias() {
                           key={c.sessionId}
                           celda={c}
                           marcando={marcando === f.id}
-                          onMarcar={() => marcarAMano(f.id)}
+                          onMarcar={() => setConfirmar({ tipo: 'marcar', estudianteId: f.id, nombre: f.nombre, eventoId: null })}
+                          onQuitar={() => setConfirmar({ tipo: 'quitar', estudianteId: f.id, nombre: f.nombre, eventoId: c.eventoId })}
                           onJustificar={() => justificar(c.sessionId, f.id)}
                         />
                       ))}
@@ -562,6 +593,38 @@ export default function Asistencias() {
             </>
           )}
         </>
+      )}
+
+      {errorAccion && (
+        <p role="alert" className="fixed inset-x-4 bottom-[calc(7rem+env(safe-area-inset-bottom))] z-[60] mx-auto max-w-md rounded-lg border border-zr-error/40 bg-zr-surface px-4 py-3 text-sm text-zr-error shadow-lg" onClick={() => setErrorAccion(null)}>
+          {errorAccion}
+        </p>
+      )}
+
+      {confirmar && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="titulo-confirmar-asistencia">
+          <div className="zr-card w-full max-w-sm p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-5">
+            <p id="titulo-confirmar-asistencia" className="text-base font-bold text-zr-text">
+              {confirmar.tipo === 'marcar' ? '¿Marcar asistencia a mano?' : '¿Quitar esta asistencia?'}
+            </p>
+            <p className="mt-2 text-sm text-zr-text-muted">
+              {confirmar.tipo === 'marcar'
+                ? <>Confirma que <strong className="text-zr-text">{confirmar.nombre}</strong> está hoy en el salón. Si no vino, no lo marques: para eso está Justificar.</>
+                : <>Se quitará la asistencia de hoy de <strong className="text-zr-text">{confirmar.nombre}</strong>. Úsalo solo si se marcó por error. Queda registrado quién la quitó.</>}
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button onClick={() => setConfirmar(null)} className="min-h-[44px] flex-1 rounded-lg border border-zr-border px-4 text-sm font-bold text-zr-text">
+                Cancelar
+              </button>
+              <button
+                onClick={() => void confirmarAccion()}
+                className={`min-h-[44px] flex-1 rounded-lg px-4 text-sm font-bold text-white ${confirmar.tipo === 'marcar' ? 'bg-zr-blue' : 'bg-zr-error'}`}
+              >
+                {confirmar.tipo === 'marcar' ? 'Sí, está presente' : 'Sí, quitarla'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
@@ -582,15 +645,30 @@ function TiraDeFechas({ className, cantidad, children }: { className: string; ca
   return <div ref={ref} className={className}>{children}</div>
 }
 
+/** Solo se quita la asistencia de hoy y si todavía no se entregó el refrigerio
+ * (lo mismo que exige `fn_quitar_asistencia`, migración 244). */
+function puedeQuitar(celda: Celda) {
+  return celda.esHoy && celda.eventoId !== null && !celda.refrigerio
+}
+
 function CeldaAsistencia({
-  celda, marcando, onMarcar, onJustificar,
-}: { celda: Celda; marcando: boolean; onMarcar: () => void; onJustificar: () => void }) {
+  celda, marcando, onMarcar, onQuitar, onJustificar,
+}: { celda: Celda; marcando: boolean; onMarcar: () => void; onQuitar: () => void; onJustificar: () => void }) {
   if (celda.estado === 'presente' || celda.estado === 'tarde') {
     return (
       <td className="border-l border-zr-border px-2 py-3 text-center" title={ETIQUETA_ESTADO[celda.estado]}>
         <div className="flex flex-col items-center gap-0.5">
           <IconoCheck size={16} className={celda.estado === 'tarde' ? 'text-zr-warning' : 'text-zr-success'} />
           <span className="text-[10px] text-zr-text-muted">{celda.hora}</span>
+          {puedeQuitar(celda) && (
+            <button
+              onClick={onQuitar}
+              disabled={marcando}
+              className="mt-0.5 text-[10px] font-bold text-zr-error/80 underline decoration-dotted disabled:opacity-50"
+            >
+              {marcando ? '…' : 'Quitar'}
+            </button>
+          )}
         </div>
       </td>
     )
@@ -629,8 +707,8 @@ function CeldaAsistencia({
 }
 
 function ChipAsistencia({
-  celda, marcando, onMarcar, onJustificar,
-}: { celda: Celda; marcando: boolean; onMarcar: () => void; onJustificar: () => void }) {
+  celda, marcando, onMarcar, onQuitar, onJustificar,
+}: { celda: Celda; marcando: boolean; onMarcar: () => void; onQuitar: () => void; onJustificar: () => void }) {
   const base = 'flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg px-2.5 py-2 text-center min-w-[52px]'
 
   if (celda.estado === 'presente' || celda.estado === 'tarde') {
@@ -638,6 +716,15 @@ function ChipAsistencia({
       <div className={`${base} bg-zr-success/12`}>
         <IconoCheck size={14} className={celda.estado === 'tarde' ? 'text-zr-warning' : 'text-zr-success'} />
         <span className="text-[10px] font-semibold text-zr-text-muted">{fechaCorta(celda.fecha)}</span>
+        {puedeQuitar(celda) && (
+          <button
+            onClick={onQuitar}
+            disabled={marcando}
+            className="text-[10px] font-bold text-zr-error/80 underline decoration-dotted disabled:opacity-50"
+          >
+            {marcando ? '…' : 'Quitar'}
+          </button>
+        )}
       </div>
     )
   }

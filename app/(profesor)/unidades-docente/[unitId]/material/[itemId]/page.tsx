@@ -76,6 +76,7 @@ export default function MaterialDocente() {
           tipo={material.type}
           storagePath={material.storage_path ?? ''}
           externalUrl={material.external_url}
+          registrarProgreso={false}
         />
       </div>
     </div>

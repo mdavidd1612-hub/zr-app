@@ -8,8 +8,9 @@ import { IconoDocumento, IconoVideo, IconoAviso, IconoCarpeta, IconoProgreso, Ic
 import { BotonVolver } from '@/components/ui/BotonVolver'
 import { EtiquetaTipoArchivo } from '@/components/ui/EtiquetaTipoArchivo'
 import {
-  nombreDescarga, registrarEvento, urlDelVisor, visorDe,
+  nombreDescarga, registrarEvento, visorDe, type TipoMaterial,
 } from '@/lib/material'
+import { VisorMaterial } from '@/components/ui/VisorMaterial'
 import { esAdmin } from '@/lib/auth-helpers'
 import { leerCohorteVistaRecorridoCookie, leerModuloVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import type { UserRole } from '@/lib/types'
@@ -70,11 +71,8 @@ export default function Contenido() {
   const [materiales, setMateriales] = useState<Material[]>([])
   const [cargando, setCargando] = useState(true)
   const [descargando, setDescargando] = useState<string | null>(null)
-  const [abriendo, setAbriendo] = useState<string | null>(null)
+  const [viendo, setViendo] = useState<Material | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // Último material abierto con un visor externo: si no cargó, se ofrece
-  // descargarlo y se anota el fallo (métrica de visores).
-  const [sinAbrir, setSinAbrir] = useState<Material | null>(null)
 
   // Desde la migración 123 el estudiante ve el material de todos los módulos
   // que ya cursó de su programa (nunca los que aún no le tocan). La raíz
@@ -323,66 +321,22 @@ export default function Contenido() {
     else window.open(firmada.signedUrl, '_blank', 'noopener,noreferrer')
   }
 
-  // "Ver" (pedido explícito del coordinador, sept. 2026): pestaña nueva de
-  // verdad, no un iframe dentro de esta pantalla (eso fue lo que se rompió
-  // en Android la primera vez). PDF y video los abre el navegador
-  // directamente -- los sabe mostrar solo. Una presentación (.pptx) nadie
-  // la puede renderizar en un navegador, así que la URL firmada se le pasa
-  // al visor de Office de Microsoft, que la convierte él mismo del lado del
-  // servidor -- el estudiante no necesita tener PowerPoint instalado.
-  async function ver(m: Material) {
+  // "Ver": abre el material dentro de la app usando VisorMaterial (PDF
+  // progresivo con zoom y ampliación, imágenes, Word, video/audio y
+  // presentaciones convertidas a PDF), sin depender de pestañas ni visores
+  // externos que provocaban descargas inesperadas en móviles.
+  function ver(m: Material) {
     setError(null)
-    setSinAbrir(null)
-    setAbriendo(m.id)
-
-    const pestañaNueva = window.open('', '_blank')
-
-    const supabase = createClient()
-    const { data: item } = await supabase
-      .from('content_items').select('storage_path').eq('id', m.id).single()
-
-    if (!item?.storage_path) {
-      pestañaNueva?.close()
-      void registrarEvento({ contentId: m.id, event: 'ver', outcome: 'error_url', fileType: m.tipo })
-      setAbriendo(null)
+    if (!m.rutaStorage) {
       setError('No se pudo abrir el archivo. Intenta de nuevo.')
       return
     }
-
-    // Sin `download: true` -- así el navegador (o el visor de Office) la
-    // puede mostrar directo en vez de forzar la descarga. Un PDF pesado se
-    // va pidiendo por trozos mientras se lee, así que su URL dura 1 hora;
-    // el resto, 5 minutos (el visor de Office la baja de una sola vez).
-    const { data: firmada } = await supabase.storage
-      .from('contenido')
-            .createSignedUrl(item.storage_path, m.tipo === 'pdf' ? 3600 : 300)
-
-    setAbriendo(null)
-    const visor = visorDe(m.tipo, item.storage_path)
-    if (!firmada?.signedUrl) {
-      pestañaNueva?.close()
-      void registrarEvento({ contentId: m.id, event: 'ver', outcome: 'error_url', viewer: visor, fileType: m.tipo })
-      setError('No se pudo abrir el archivo. Intenta de nuevo.')
-      return
-    }
-
-    // PDF: reportado por Dirección Académica (sept. 2026) -- en teléfonos
-    // Android (ej. Tecno 30) el navegador no trae visor de PDF propio: lo
-    // descarga, o lo muestra con un visor básico que deforma la proporción.
-    // Se abre en el visor pdf.js de Mozilla, que corre dentro del propio
-    // navegador del teléfono (el archivo NO pasa por servidores de
-    // terceros), se adapta al ancho de pantalla y pide el archivo por
-    // trozos -- importa con PDFs pesados como la presentación de 38 MB.
-    // Storage ya permite CORS desde cualquier origen.
-    const urlFinal = urlDelVisor(visor, firmada.signedUrl)
+    const visor = visorDe(m.tipo, m.rutaStorage)
     void registrarEvento({
       contentId: m.id, event: 'ver', outcome: 'abierto', viewer: visor,
       fileType: m.tipo, sizeBytes: m.tamañoKB ? m.tamañoKB * 1024 : null,
     })
-    if (visor !== 'nativo') setSinAbrir(m)
-
-    if (pestañaNueva) pestañaNueva.location.href = urlFinal
-    else window.open(urlFinal, '_blank', 'noopener,noreferrer')
+    setViendo(m)
   }
 
   return (
@@ -522,11 +476,12 @@ export default function Contenido() {
                   </div>
                   <div className="mt-3 flex gap-2">
                     <button
+                      type="button"
                       onClick={() => ver(m)}
-                      disabled={abriendo === m.id}
+                      disabled={!m.rutaStorage}
                       className="flex min-h-11 flex-1 items-center justify-center rounded-lg bg-zr-blue text-sm font-bold text-white disabled:opacity-50"
                     >
-                      {abriendo === m.id ? 'Abriendo…' : 'Ver'}
+                      Ver
                     </button>
                     <button
                       onClick={() => descargar(m)}
@@ -542,32 +497,25 @@ export default function Contenido() {
           </div>
         )}
 
-        {sinAbrir && (
-          <div className="space-y-3 rounded-lg border border-zr-blue/30 bg-zr-blue/10 p-4">
-            <p className="text-sm text-zr-text">
-              ¿&ldquo;{sinAbrir.titulo}&rdquo; no se abrió o se ve mal? Descárgalo y ábrelo desde tu teléfono.
-            </p>
-            <div className="flex gap-2">
-              <button
-                onClick={() => {
-                  const m = sinAbrir
-                  setSinAbrir(null)
-                  void registrarEvento({
-                    contentId: m.id, event: 'ver', outcome: 'visor_fallo',
-                    viewer: visorDe(m.tipo, m.nombreOriginal ?? ''), fileType: m.tipo,
-                  })
-                  void descargar(m)
-                }}
-                className="flex min-h-11 flex-1 items-center justify-center rounded-lg bg-zr-blue text-sm font-bold text-white"
-              >
-                Descargar
-              </button>
-              <button
-                onClick={() => setSinAbrir(null)}
-                className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-zr-border text-sm font-bold text-zr-text"
-              >
-                Se abrió bien
-              </button>
+        {viendo && viendo.rutaStorage && (
+          <div className="fixed inset-0 z-[80] overflow-y-auto bg-zr-bg px-4 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+            <div className="mx-auto max-w-3xl space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="min-w-0 truncate text-base font-bold text-zr-text">{viendo.titulo}</p>
+                <button
+                  type="button"
+                  onClick={() => setViendo(null)}
+                  className="min-h-11 shrink-0 rounded-lg border border-zr-border px-4 text-sm font-bold text-zr-text"
+                >
+                  Cerrar
+                </button>
+              </div>
+              <VisorMaterial
+                contentItemId={viendo.id}
+                tipo={viendo.tipo as TipoMaterial}
+                storagePath={viendo.rutaStorage}
+                registrarProgreso={false}
+              />
             </div>
           </div>
         )}

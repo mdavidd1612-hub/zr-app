@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { descargarUnidad, borrarDescarga, unidadDescargada, mb, type ItemDescargable, type UnidadGuardada } from '@/lib/offline-unidades'
+import { descargarUnidad, borrarDescarga, unidadDescargada, precachearEntornoOffline, mb, type ItemDescargable, type UnidadGuardada } from '@/lib/offline-unidades'
 import { IconoDocumento } from '@/components/ui/Iconos'
 
 /**
@@ -15,7 +15,14 @@ export function BotonDescargarUnidad({ unitId, titulo, items }: { unitId: string
   const [progreso, setProgreso] = useState<string | null>(null)
   const [aviso, setAviso] = useState('')
 
-  useEffect(() => { unidadDescargada(unitId).then(setGuardada).catch(() => {}) }, [unitId])
+  useEffect(() => {
+    unidadDescargada(unitId)
+      .then((u) => {
+        setGuardada(u)
+        if (u) precachearEntornoOffline()
+      })
+      .catch(() => {})
+  }, [unitId])
 
   async function descargar() {
     setAviso('')
@@ -23,12 +30,12 @@ export function BotonDescargarUnidad({ unitId, titulo, items }: { unitId: string
     try {
       const r = await descargarUnidad(unitId, titulo, items, (h, t) => setProgreso(`Descargando ${h} de ${t}…`))
       setGuardada(await unidadDescargada(unitId))
-      // Deja lista la pantalla "Sin conexión" en el caché del teléfono para abrirla sin internet.
-      void fetch('/descargas').catch(() => {})
+      // Deja lista la pantalla "Sin conexión", sus scripts y el worker de PDF en el caché del SW.
+      precachearEntornoOffline()
       setAviso(
         r.guardados + items.filter((i) => i.esTexto).length === 0
-          ? 'Esta unidad no tiene nada que se pueda descargar (video, audio y presentaciones necesitan internet).'
-          : r.omitidos > 0 ? `Listo. ${r.omitidos} material${r.omitidos === 1 ? '' : 'es'} (video, audio, presentaciones o muy pesados) necesitan internet.` : '',
+          ? 'Esta unidad no tiene nada que se pueda descargar (video, audio y enlaces necesitan internet).'
+          : r.omitidos > 0 ? `Listo. ${r.omitidos} material${r.omitidos === 1 ? '' : 'es'} (video, audio, enlaces o muy pesados) necesitan internet.` : '',
       )
     } catch (e) {
       setAviso((e as Error).message === 'espacio' ? 'No hay espacio suficiente en el teléfono.' : 'No se pudo descargar. Revisa tu conexión e inténtalo otra vez.')

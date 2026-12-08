@@ -10,6 +10,7 @@ import { Recorrido, Paso, type EstadoPaso } from '@/components/ui/Recorrido'
 import { BotonVolver } from '@/components/ui/BotonVolver'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { IconoCalendario, IconoExamen, IconoDocumento } from '@/components/ui/Iconos'
+import { esErrorDeRed, listarDescargas, mb, precachearEntornoOffline, type UnidadGuardada } from '@/lib/offline-unidades'
 
 /**
  * Aula Virtual — las unidades del módulo como un recorrido, no una lista de
@@ -36,15 +37,31 @@ export default function Unidades() {
   const [menuModulos, setMenuModulos] = useState(false)
   // Módulos virtuales en curso en paralelo (migración 223), p. ej. Inglés Técnico.
   const [virtuales, setVirtuales] = useState<string[]>([])
+  const [modoSinConexion, setModoSinConexion] = useState(false)
+  const [descargasLocales, setDescargasLocales] = useState<UnidadGuardada[]>([])
 
   useEffect(() => {
     async function cargar() {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setDescargasLocales(await listarDescargas().catch(() => []))
+        setModoSinConexion(true)
+        setCargando(false)
+        return
+      }
       const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user }, error: errUser } = await supabase.auth.getUser()
+      if (errUser && esErrorDeRed(errUser)) {
+        setDescargasLocales(await listarDescargas().catch(() => []))
+        setModoSinConexion(true)
+        setCargando(false)
+        return
+      }
       if (!user) {
         router.replace('/login')
         return
       }
+      // Mantiene listo el entorno offline en segundo plano si el estudiante tiene descargas.
+      listarDescargas().then((lista) => { if (lista.length > 0) precachearEntornoOffline() }).catch(() => {})
 
       const { data } = await supabase
         .from('v_units_status')
@@ -106,10 +123,65 @@ export default function Unidades() {
       setUnidades(corteVista ? filas.filter((u) => !u.cohort_id || u.cohort_id === corteVista) : filas)
       setCargando(false)
     }
-    cargar()
+    cargar().catch(async () => {
+      setDescargasLocales(await listarDescargas().catch(() => []))
+      setModoSinConexion(true)
+      setCargando(false)
+    })
   }, [router])
 
   if (cargando) return <PantallaEsqueleto variante="lista" />
+
+  if (modoSinConexion) {
+    return (
+      <div className="min-h-dvh bg-zr-bg px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
+        <div className="space-y-7">
+          <BotonVolver href="/" />
+          <Encabezado
+            sobretitulo="Sin conexión"
+            titulo="Tus descargas"
+            descripcion="No tienes internet ahora. Aquí tienes las unidades guardadas en tu dispositivo."
+            accion={(
+              <Link
+                href="/descargas"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-zr-blue px-4 py-2 text-xs font-bold text-white"
+              >
+                <IconoDocumento size={16} />
+                Abrir Sin conexión
+              </Link>
+            )}
+          />
+          <Regla delay={60} />
+          {descargasLocales.length === 0 ? (
+            <div className="zr-card space-y-2 p-6 text-center">
+              <p className="text-base font-bold text-zr-text">No tienes unidades descargadas</p>
+              <p className="text-sm text-zr-text-muted">
+                Cuando vuelva el internet, entra a una unidad y toca &ldquo;Descargar unidad&rdquo; para poder leerla sin conexión.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {descargasLocales.map((u) => (
+                <Link
+                  key={u.unitId}
+                  href={`/descargas?unidad=${encodeURIComponent(u.unitId)}`}
+                  className="zr-card flex min-h-16 items-center justify-between gap-3 p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-base font-bold text-zr-text">{u.titulo}</p>
+                    <p className="text-xs text-zr-text-muted">
+                      {u.items.length} material{u.items.length === 1 ? '' : 'es'} · {mb(u.bytes)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-bold text-zr-blue">Leer ›</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   // "Dónde vas": la primera unidad abierta y no bloqueada se marca como activa
   // (nodo resaltado), para que el recorrido tenga un punto de atención claro.

@@ -94,16 +94,24 @@ export function useTour(
       setEstado({ cargando: false, pasos: null, incremental: false })
       return
     }
-
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setEstado({ cargando: false, pasos: null, incremental: false })
       return
     }
 
-    const { data: perfil } = await supabase
+    const supabase = createClient()
+    const { data: { user }, error: errUser } = await supabase.auth.getUser()
+    if (errUser || !user) {
+      setEstado({ cargando: false, pasos: null, incremental: false })
+      return
+    }
+
+    const { data: perfil, error: errPerfil } = await supabase
       .from('profiles').select('tour_pasos_vistos').eq('id', user.id).maybeSingle()
+    if (errPerfil) {
+      setEstado({ cargando: false, pasos: null, incremental: false })
+      return
+    }
     const vistos = new Set(perfil?.tour_pasos_vistos ?? [])
     const pendientes = pasosDelRol.filter((p) => !vistos.has(p.id))
 

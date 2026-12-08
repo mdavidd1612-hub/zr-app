@@ -13,6 +13,7 @@ import { BannerNoSolvente, ModalNoSolvente } from '@/components/ui/AvisoSolvenci
 import { ResultadoModulo } from '@/components/ui/ResultadoModulo'
 import { ActualizacionObligatoria } from '@/components/ui/ActualizacionObligatoria'
 import { ACTUALIZACION_OBLIGATORIA } from '@/lib/version'
+import { esErrorDeRed } from '@/lib/offline-unidades'
 import {
   IconoInicio, IconoPerfil, IconoVideo, IconoDuda, IconoNotas,
 } from '@/components/ui/Iconos'
@@ -107,7 +108,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const supabase = createClient()
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_evento, sesion) => {
-      if (!sesion) router.replace('/login')
+      // Sin internet, un refresco fallido de token no debe expulsar al
+      // estudiante de sus materiales descargados (`/descargas`).
+      if (!sesion && (typeof navigator === 'undefined' || navigator.onLine)) {
+        router.replace('/login')
+      }
     })
     return () => subscription?.unsubscribe()
   }, [router])
@@ -115,76 +120,76 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const supabase = createClient()
     async function cargarRol() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      const { data: { user }, error: errUser } = await supabase.auth.getUser()
+      if (errUser || !user) return
+      const { data: perfil, error: errPerfil } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+      if (errPerfil) return
       setRol((perfil?.role as UserRole) ?? null)
     }
-    cargarRol()
+    void cargarRol().catch(() => {})
+    const alReconectar = () => { void cargarRol().catch(() => {}) }
+    window.addEventListener('online', alReconectar)
+    return () => window.removeEventListener('online', alReconectar)
   }, [])
 
   // Formulario del primer login (Sprint 6, docs/17_...): mientras el
   // estudiante no lo llene, no puede usar el resto de la app.
-  //
-  // OJO: esto NO se puede leer de students.onboarding_status. Ese campo es
-  // de antes de este sprint (registro/registro/consentimiento ya lo ponían
-  // en 'completo' apenas terminaba el registro básico, sin pasar por este
-  // formulario) — reusarlo aquí hacía que cualquiera que se registrara
-  // entrara derecho a la app sin llenar nada. La señal real es si ya existe
-  // su fila en student_profile_details.
   useEffect(() => {
     if (rol === undefined || simulando) return
-    if (pathname === '/completar-perfil') return
+    if (pathname === '/completar-perfil' || pathname === '/descargas') return
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return
     const supabase = createClient()
     async function verificarPerfilCompleto() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const { data: yaLleno } = await supabase
+      const { data: { user }, error: errUser } = await supabase.auth.getUser()
+      if (errUser || !user) return
+      const { data: yaLleno, error } = await supabase
         .from('student_profile_details').select('id').eq('student_id', user.id).maybeSingle()
-      if (!yaLleno) router.replace('/completar-perfil')
+      if (error && esErrorDeRed(error)) return
+      if (!error && !yaLleno) router.replace('/completar-perfil')
     }
-    verificarPerfilCompleto()
+    void verificarPerfilCompleto().catch(() => {})
   }, [pathname, router, rol, simulando])
 
   // Términos y condiciones (B-1, docs/18_BRECHAS_SPEC_FUNCIONAL_ZRM.md, spec
-  // §20): independiente del formulario de arriba. Si system_config sube
-  // terms.version, el estudiante cae aquí de nuevo en su próximo ingreso,
-  // sin importar que ya haya aceptado una versión anterior.
+  // §20): independiente del formulario de arriba.
   useEffect(() => {
     if (rol === undefined || simulando) return
-    if (pathname === '/completar-perfil' || pathname === '/aceptar-terminos') return
+    if (pathname === '/completar-perfil' || pathname === '/aceptar-terminos' || pathname === '/descargas') return
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return
     const supabase = createClient()
     async function verificarTerminos() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+      const { data: { user }, error: errUser } = await supabase.auth.getUser()
+      if (errUser || !user) return
 
-      const { data: version } = await supabase
+      const { data: version, error: errVer } = await supabase
         .from('system_config').select('value').eq('key', 'terms.version').maybeSingle()
+      if (errVer && esErrorDeRed(errVer)) return
       const versionVigente = Number(version?.value ?? 1)
 
-      const { data: aceptado } = await supabase
+      const { data: aceptado, error: errAcep } = await supabase
         .from('terms_acceptances').select('id')
         .eq('user_id', user.id).eq('terms_version', versionVigente).maybeSingle()
+      if (errAcep && esErrorDeRed(errAcep)) return
 
-      if (!aceptado) router.replace('/aceptar-terminos')
+      if (!errAcep && !aceptado) router.replace('/aceptar-terminos')
     }
-    verificarTerminos()
+    void verificarTerminos().catch(() => {})
   }, [pathname, router, rol, simulando])
 
-  // Validación de administración (firma física de la planilla): es
-  // INDEPENDIENTE de lo de arriba — el estudiante puede llenar su formulario
-  // y aceptar términos mientras espera. Lo que sí se restringe es la
-  // navegación: sin validar, solo Inicio y Perfil tienen sentido, y
-  // cualquier otra ruta de estudiante rebota a Inicio.
+  // Validación de administración (firma física de la planilla).
   useEffect(() => {
     if (rol === undefined) return
     if (simulando) { setValidado(true); return }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return
     const supabase = createClient()
     async function verificarValidacion() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const { data: est } = await supabase
+      const { data: { user }, error: errUser } = await supabase.auth.getUser()
+      if (errUser || !user) return
+      const { data: est, error } = await supabase
         .from('students').select('validated_at').eq('id', user.id).maybeSingle()
+      if (error && esErrorDeRed(error)) return
+      if (error) return
       const yaValidado = Boolean(est?.validated_at)
       setValidado(yaValidado)
       const rutasPermitidasPendiente = ['/', '/perfil', '/completar-perfil', '/aceptar-terminos']
@@ -192,16 +197,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         router.replace('/')
       }
     }
-    verificarValidacion()
+    void verificarValidacion().catch(() => {})
   }, [pathname, router, rol, simulando])
 
   useEffect(() => {
     if (rol === undefined || simulando) return
     const supabase = createClient()
     async function revisarSolvencia() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const { data: est } = await supabase.from('students').select('payment_status').eq('id', user.id).maybeSingle()
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      const { data: { user }, error: errUser } = await supabase.auth.getUser()
+      if (errUser || !user) return
+      const { data: est, error } = await supabase.from('students').select('payment_status').eq('id', user.id).maybeSingle()
+      if (error) return
       const bloqueado = est?.payment_status === 'no_solvente'
       setNoSolvente(bloqueado)
       if (bloqueado) {
@@ -210,9 +217,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         if (cfg?.value) setWhatsapp(String(cfg.value))
       }
     }
-    revisarSolvencia()
-    // Administración puede cambiar el estado mientras la app está abierta.
-    const alVolver = () => { if (document.visibilityState === 'visible') revisarSolvencia() }
+    void revisarSolvencia().catch(() => {})
+    const alVolver = () => { if (document.visibilityState === 'visible') void revisarSolvencia().catch(() => {}) }
     document.addEventListener('visibilitychange', alVolver)
     window.addEventListener('focus', alVolver)
     return () => {
@@ -223,23 +229,22 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (rol === undefined || actualizacion !== 'revisando') return
-    if (rol !== 'estudiante' || simulando) { setActualizacion('no'); return } // eslint-disable-line react-hooks/set-state-in-effect
-    // Mientras llena su perfil, acepta términos o espera validación, el
-    // tutorial tampoco corre: se decide después.
+    if (pathname === '/descargas' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setActualizacion('no') // eslint-disable-line react-hooks/set-state-in-effect
+      return
+    }
+    if (rol !== 'estudiante' || simulando) { setActualizacion('no'); return }
     if (!validado || enOnboarding) return
-    // Un estudiante sin solvencia no puede abrir lo que enseña el tutorial; la
-    // verá cuando vuelva a estar solvente.
     if (noSolvente) { setActualizacion('no'); return }
     const supabase = createClient()
     async function revisarActualizacion() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const { data: perfil } = await supabase
+      const { data: { user }, error: errUser } = await supabase.auth.getUser()
+      if (errUser || !user) return
+      const { data: perfil, error } = await supabase
         .from('profiles').select('tour_pasos_vistos').eq('id', user.id).maybeSingle()
+      if (error) return
       const vistos: string[] = perfil?.tour_pasos_vistos ?? []
       if (vistos.includes(claveActualizacion)) { setActualizacion('no'); return }
-      // Estudiante nuevo (nunca vio el tutorial): no hay nada que "actualizar";
-      // ve la bienvenida normal y no se le muestra esta pantalla.
       if (vistos.length === 0) {
         await supabase.rpc('fn_marcar_pasos_tour_vistos', { p_pasos: [claveActualizacion] })
         setActualizacion('no')
@@ -247,8 +252,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       }
       setActualizacion('mostrar')
     }
-    revisarActualizacion()
-  }, [rol, simulando, validado, enOnboarding, noSolvente, actualizacion, claveActualizacion])
+    void revisarActualizacion().catch(() => {})
+  }, [rol, simulando, validado, enOnboarding, noSolvente, actualizacion, claveActualizacion, pathname])
 
   async function terminarActualizacion() {
     await createClient().rpc('fn_marcar_pasos_tour_vistos', { p_pasos: [claveActualizacion] })

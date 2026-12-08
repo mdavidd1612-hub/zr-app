@@ -5,94 +5,38 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import type { TipoMaterial } from '@/lib/material'
 import { urlDelVisor, visorDe, embedDeEnlace, enlaceWebValido, esImagenDirecta, esGoogleFotos } from '@/lib/material'
+import { obtenerPdfPresentacion, obtenerUrlFirmada } from '@/lib/material-cache'
+import { BarraZoomVisor, ModalVisorAmpliado, VisorPdf, useGestosZoom } from '@/components/ui/VisorPdf'
 import { IconoDocumento, IconoCheck } from '@/components/ui/Iconos'
-
-/**
- * Botones flotantes de acercar/alejar -- en imagen, PDF y Word.
- *
- * Bug real reportado en vivo (8-nov-2026): con `position: absolute` dentro
- * del contenedor con scroll, el botón quedaba al final de TODO el contenido
- * (la última página de un PDF largo), no a la vista. `fixed` lo clava en un
- * lugar fijo de la PANTALLA, sin importar cuánto se haya desplazado el
- * documento -- "un botón flotante que esté siempre fijo", como se pidió.
- */
-function ControlZoom({ zoom, onAcercar, onAlejar }: { zoom: number; onAcercar: () => void; onAlejar: () => void }) {
-  return (
-    <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-5 z-[65] flex items-center gap-1 rounded-full bg-black/70 p-1 text-white shadow-lg backdrop-blur">
-      <button
-        type="button"
-        onClick={onAlejar}
-        disabled={zoom <= 1}
-        aria-label="Alejar"
-        className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-bold disabled:opacity-30"
-      >
-        −
-      </button>
-      <span className="min-w-10 text-center text-xs font-bold tabular-nums">{Math.round(zoom * 100)}%</span>
-      <button
-        type="button"
-        onClick={onAcercar}
-        disabled={zoom >= 3}
-        aria-label="Acercar"
-        className="flex h-9 w-9 items-center justify-center rounded-full text-lg font-bold disabled:opacity-30"
-      >
-        +
-      </button>
-    </div>
-  )
-}
-
-/**
- * El pellizco con dos dedos hecho a mano (addEventListener de touch, con
- * `touch-action` ajustado) se probó dos rondas (8-nov-2026) y nunca terminó
- * de sentirse bien en el teléfono real. En vez de seguir afinando un gesto
- * reinventado, se optó por reactivar el zoom NATIVO del navegador -- el
- * mismo que `app/layout.tsx` apaga en TODA la app a propósito
- * (`userScalable: false`) -- pero solo en las pantallas que usan este
- * visor: cada una tiene su propio `layout.tsx` con un `viewport` que
- * reemplaza al de la raíz para esa rama (`app/(app)/unidades/[unitId]/
- * material/[itemId]/layout.tsx` y los dos equivalentes del profesor). El
- * pellizco de dos dedos ahora es el del propio navegador -- confiable,
- * sin código propio que mantener -- y los botones +/- se quedan igual,
- * como alternativa sin gestos (mouse, accesibilidad).
- */
 
 /**
  * Visor incrustado DENTRO de la pantalla, sin iframe a un sitio externo.
  *
- * Bug real de producción (sept. 2026, app/(app)/contenido/page.tsx): un
- * <iframe> con la página del visor se quedaba en blanco para siempre en
- * Android, y se cambió por "abrir en pestaña nueva". Este componente no
- * repite ese error porque no es un iframe a otra página: el PDF se
- * descarga y se dibuja en un <canvas> con pdfjs-dist (la MISMA librería
- * que ya está instalada), el video es un <video> nativo y la imagen un
- * <img> normal -- nada de eso navega a un dominio ajeno. Solo la
- * presentación (.pptx) sigue sin forma segura de incrustarse (ningún
- * navegador la renderiza solo) y usa el mismo patrón ya probado de
- * contenido/page.tsx: pestaña nueva al visor de Office de Microsoft.
- *
- * Mide el progreso real para Aula Virtual (spec/07_AULA_VIRTUAL.md §6.1):
- * video/audio por segmentos vistos (timeupdate), PDF por página alcanzada.
- * Se guarda en material_progress cada ~15s (system_config
- * aula.material_progress_guardar_cada_seg) y al desmontar la pantalla.
+ * - PDF (y PowerPoint convertido a PDF): renderizado progresivo con pdfjs-dist
+ *   usando el worker local (`/pdf.worker.min.mjs`), zoom nítido hasta 300 %
+ *   (botones, doble toque y pellizco 2 dedos) y vista ampliada interna.
+ * - Imágenes y Word (.docx): misma experiencia de zoom y vista ampliada.
+ * - Video y audio: reproductores nativos con seguimiento real por segmentos.
+ * - Enlaces YouTube/Drive: embed controlado con opción de pantalla completa.
+ * - Mide el progreso real para Aula Virtual (`spec/07_AULA_VIRTUAL.md` §6.1) y
+ *   lo guarda en `material_progress` cada ~15 s y al desmontar.
  */
 
 interface Props {
   contentItemId: string
   tipo: TipoMaterial
-  /** Vacío para tipo='enlace' (video de YouTube) -- no hay archivo que firmar. */
+  /** Vacío para tipo='enlace' (video de YouTube/Drive) -- no hay archivo que firmar. */
   storagePath: string
   /** Solo para tipo='enlace': el link que pegó el profesor. */
   externalUrl?: string | null
   bucket?: string
   /**
    * false para visores que no son "material del estudiante" -- p. ej. el
-   * profesor viendo la entrega de una tarea (components/ui/VisorEntrega.tsx):
-   * ahí no hay content_item_id real que medir, y nunca debe escribirse en
-   * material_progress. Default true (comportamiento de siempre).
+   * profesor viendo la entrega de una tarea o su propia vista previa, o el
+   * modo sin conexión: nunca escribe en `material_progress`. Default true.
    */
   registrarProgreso?: boolean
-  /** Archivo ya descargado en el teléfono (lib/offline-unidades.ts): se usa en vez de pedirlo a Storage. */
+  /** Archivo ya descargado en el teléfono (`lib/offline-unidades.ts`): se usa en vez de pedirlo a Storage. */
   archivoLocal?: Blob
 }
 
@@ -110,18 +54,15 @@ const SEGUNDOS_CONFIRMAR = 30
 
 /**
  * Para lo que no se puede medir desde la app (video de Google Drive, un enlace
- * a una página, una presentación que se abre en otra pestaña): se exige
- * quedarse al menos 30 s con la pantalla visible y confirmar a mano.
+ * a una página, una presentación sin conversor): exige quedarse al menos 30 s
+ * con la pantalla visible y confirmar a mano.
  */
 function ConfirmacionManual({ onTick, onConfirmar }: { onTick: (seg: number) => void; onConfirmar: () => void }) {
   const [seg, setSeg] = useState(0)
   useEffect(() => {
     const id = setInterval(() => {
       if (document.hidden) return
-      setSeg((v) => {
-        const n = Math.min(SEGUNDOS_CONFIRMAR, v + 1)
-        return n
-      })
+      setSeg((v) => Math.min(SEGUNDOS_CONFIRMAR, v + 1))
     }, 1000)
     return () => clearInterval(id)
   }, [])
@@ -147,6 +88,61 @@ function ConfirmacionManual({ onTick, onConfirmar }: { onTick: (seg: number) => 
 /** Solo .docx (Open XML) -- mammoth no sabe leer el .doc binario viejo. */
 function esDocx(storagePath: string): boolean {
   return storagePath.toLowerCase().endsWith('.docx')
+}
+
+/** Visor reutilizable de imagen con zoom, gestos y pantalla completa interna. */
+function VisorImagen({
+  src,
+  alt = '',
+  referrerPolicy,
+  onLoad,
+  onError,
+}: {
+  src: string
+  alt?: string
+  referrerPolicy?: React.HTMLAttributeReferrerPolicy
+  onLoad?: () => void
+  onError?: () => void
+}) {
+  const [zoom, setZoom] = useState(1)
+  const [ampliado, setAmpliado] = useState(false)
+  const contRef = useRef<HTMLDivElement>(null)
+  useGestosZoom(contRef, zoom, setZoom, ampliado)
+
+  const barra = (
+    <BarraZoomVisor
+      zoom={zoom}
+      onCambiarZoom={setZoom}
+      ampliado={ampliado}
+      onAlternarAmpliado={() => setAmpliado((v) => !v)}
+      etiquetaIzquierda="Imagen"
+    />
+  )
+
+  const renderImg = (alturaClase: string) => (
+    <div ref={contRef} className={`zr-scroll ${alturaClase} overflow-auto rounded-xl bg-zr-surface p-2`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={alt}
+        referrerPolicy={referrerPolicy}
+        style={{ width: `${zoom * 100}%`, maxWidth: 'none' }}
+        className="mx-auto block rounded-lg object-contain"
+        onLoad={onLoad}
+        onError={onError}
+      />
+    </div>
+  )
+
+  return (
+    <div className="space-y-2">
+      {!ampliado && barra}
+      {!ampliado && renderImg('max-h-[75vh]')}
+      <ModalVisorAmpliado abierto={ampliado} onCerrar={() => setAmpliado(false)} barra={barra}>
+        {renderImg('h-full')}
+      </ModalVisorAmpliado>
+    </div>
+  )
 }
 
 /** Imagen que viene de un link (foto directa o Google Fotos), mostrada dentro de la app. */
@@ -177,14 +173,12 @@ function ImagenDeEnlace({ url, alCargar }: { url: string; alCargar: () => void }
   }
   if (!src) return <div className="zr-skel h-64 w-full rounded-xl" />
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <VisorImagen
       src={src}
       alt="Imagen del material"
       referrerPolicy="no-referrer"
       onLoad={alCargar}
       onError={() => setFallo(true)}
-      className="mx-auto max-h-[85dvh] w-full rounded-xl bg-zr-surface object-contain"
     />
   )
 }
@@ -192,58 +186,54 @@ function ImagenDeEnlace({ url, alCargar }: { url: string; alCargar: () => void }
 function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'contenido', registrarProgreso = true, onMedido, yaCompleto = false, urlFirmada, archivoLocal }: PropsBase) {
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [numPaginas, setNumPaginas] = useState(0)
-  const [paginaMaxVista, setPaginaMaxVista] = useState(0)
-  const canvasRefs = useRef<Map<number, HTMLCanvasElement>>(new Map())
+  const [reintento, setReintento] = useState(0)
   const percentRef = useRef(0)
+  const userIdRef = useRef<string | null>(null)
   const marcoEnlaceRef = useRef<HTMLDivElement>(null)
-  // Videos por enlace: por defecto el marco ocupa casi toda la pantalla (un video
-  // vertical del celular se extiende; uno horizontal queda centrado). Se puede
-  // pasar a marco horizontal 16:9.
   const [marcoVertical, setMarcoVertical] = useState(true)
   const ultimaPercentGuardada = useRef(-1)
   const videoRef = useRef<HTMLVideoElement>(null)
-  // Word (.docx) -- pedido explícito del coordinador (8-nov-2026): "todos los
-  // archivos se tienen que abrir directo en la aplicación". PDF/video/audio/
-  // imagen ya lo hacían; PowerPoint se queda en pestaña aparte (sin forma
-  // confiable de incrustarse gratis), pero Word sí -- se convierte a HTML en
-  // el navegador (mammoth) y se limpia con DOMPurify antes de mostrarlo.
   const [htmlWord, setHtmlWord] = useState<string | null>(null)
-  // Acercar/alejar imagen y PDF (pedido real, 8-nov-2026): la app desactiva
-  // el pellizco nativo del navegador a propósito en toda la app
-  // (app/layout.tsx, viewport.userScalable=false, "para que se sienta como
-  // app") -- así que aquí, solo en el visor, se arma un acercamiento propio
-  // con botones. Cambiar el ANCHO (no un transform) para que el contenedor
-  // con overflow-auto genere scroll de verdad.
-  const [zoom, setZoom] = useState(1)
-  const ZOOM_MIN = 1
-  const ZOOM_MAX = 3
+  const [zoomWord, setZoomWord] = useState(1)
+  const [wordAmpliado, setWordAmpliado] = useState(false)
   const maxFraccionWord = useRef(0)
   const maxFraccionPdf = useRef(0)
   const wordRef = useRef<HTMLDivElement>(null)
-  const pdfRef = useRef<HTMLDivElement>(null)
   const [imagenLista, setImagenLista] = useState(false)
   const [enlaceAbierto, setEnlaceAbierto] = useState(false)
   const iframeYtRef = useRef<HTMLIFrameElement>(null)
   const segundosYt = useRef<Set<number>>(new Set())
   const duracionYt = useRef(0)
 
-  async function guardarProgreso(percent: number) {
+  // Resolver el userId una sola vez cuando hay que registrar progreso (evita
+  // pedir auth.getUser() por red cada 15 s).
+  useEffect(() => {
     if (!registrarProgreso) return
+    let vigente = true
+    createClient().auth.getSession().then(({ data: { session } }) => {
+      if (vigente) userIdRef.current = session?.user?.id ?? null
+    }).catch(() => {})
+    return () => { vigente = false }
+  }, [registrarProgreso])
+
+  async function guardarProgreso(percent: number) {
+    if (!registrarProgreso || !contentItemId) return
     percentRef.current = percent
     if (Math.abs(percent - ultimaPercentGuardada.current) < 2) return
+    const userId = userIdRef.current
+    if (!userId) return
     ultimaPercentGuardada.current = percent
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-    await supabase.from('material_progress').upsert(
-      { student_id: user.id, content_item_id: contentItemId, percent },
-      { onConflict: 'student_id,content_item_id' },
-    )
+    try {
+      await createClient().from('material_progress').upsert(
+        { student_id: userId, content_item_id: contentItemId, percent },
+        { onConflict: 'student_id,content_item_id' },
+      )
+    } catch {
+      // Si falla por un corte de red, se reintentará en el siguiente guardado.
+      ultimaPercentGuardada.current = -1
+    }
   }
 
-  // Avance real + si ya cumplió. Hasta cumplir, lo que se guarda en la base
-  // nunca llega al umbral de "completado" (90 %): entrar y salir no cambia nada.
   function medir(real: number, cumplido: boolean) {
     if (!registrarProgreso || yaCompleto) return
     const r = Math.max(0, Math.min(100, Math.round(real)))
@@ -254,8 +244,7 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
   medirRef.current = medir
   const medirEstable = useCallback((real: number, cumplido: boolean) => medirRef.current(real, cumplido), [])
 
-  // Imagen: tiene que estar a la vista 30 segundos (solo cuenta con la
-  // pantalla visible).
+  // Imagen: tiene que estar a la vista 30 segundos (solo cuenta con la pantalla visible).
   useEffect(() => {
     if (!imagenLista || yaCompleto || !registrarProgreso) return
     let seg = 0
@@ -268,8 +257,7 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
     return () => clearInterval(id)
   }, [imagenLista, yaCompleto, registrarProgreso, medirEstable])
 
-  // YouTube: el reproductor avisa por postMessage dónde va; se cuentan los
-  // segundos realmente reproducidos (adelantar no suma).
+  // YouTube: segundos realmente reproducidos (adelantar no suma).
   useEffect(() => {
     if (tipo !== 'enlace' || !externalUrl || yaCompleto || !registrarProgreso) return
     const emb = embedDeEnlace(externalUrl)
@@ -292,10 +280,10 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
     return () => window.removeEventListener('message', alMensaje)
   }, [tipo, externalUrl, yaCompleto, registrarProgreso, medirEstable])
 
-  // URL firmada: 1h para PDF (se pide por trozos mientras se lee, igual que
-  // contenido/page.tsx), 10 min para lo demás.
+  // URL firmada (cacheada en memoria) o Blob local (offline).
   useEffect(() => {
     if (tipo === 'enlace') return
+    setError(null)
     if (urlFirmada) { setUrl(urlFirmada); return }
     if (archivoLocal) {
       const local = URL.createObjectURL(archivoLocal)
@@ -303,72 +291,32 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
       return () => URL.revokeObjectURL(local)
     }
     let cancelado = false
+    setUrl(null)
     async function cargar() {
-      const supabase = createClient()
-      const { data, error: err } = await supabase.storage
-        .from(bucket)
-        .createSignedUrl(storagePath, tipo === 'pdf' ? 3600 : 600)
+      const firmada = await obtenerUrlFirmada(bucket, storagePath, tipo === 'pdf' ? 3600 : 600)
       if (cancelado) return
-      if (err || !data?.signedUrl) {
-        setError('No se pudo cargar el material. Intenta de nuevo.')
+      if (!firmada) {
+        setError('No se pudo cargar el material. Revisa tu conexión e intenta de nuevo.')
         return
       }
-      setUrl(data.signedUrl)
+      setUrl(firmada)
     }
-    cargar()
+    void cargar()
     return () => { cancelado = true }
-  }, [storagePath, bucket, tipo, urlFirmada, archivoLocal])
+  }, [storagePath, bucket, tipo, urlFirmada, archivoLocal, reintento])
 
-  // Guardado periódico, cada ~15s mientras la pantalla está abierta.
+  // Guardado periódico cada ~15 s mientras la pantalla está abierta.
   useEffect(() => {
+    if (!registrarProgreso) return
     const id = setInterval(() => { void guardarProgreso(percentRef.current) }, 15_000)
     return () => {
       clearInterval(id)
       void guardarProgreso(percentRef.current)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [registrarProgreso])
 
-  // ---- PDF: pdfjs-dist, páginas en canvas, sin ningún iframe -----------
-  useEffect(() => {
-    if (tipo !== 'pdf' || !url) return
-    let cancelado = false
-
-    async function render() {
-      const pdfjsLib = await import('pdfjs-dist')
-      pdfjsLib.GlobalWorkerOptions.workerSrc =
-        `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`
-
-      const doc = await pdfjsLib.getDocument({ url: url as string }).promise
-      if (cancelado) return
-      setNumPaginas(doc.numPages)
-
-      for (let n = 1; n <= doc.numPages; n++) {
-        if (cancelado) return
-        const pagina = await doc.getPage(n)
-        const canvas = canvasRefs.current.get(n)
-        if (!canvas) continue
-        // Nitidez: se dibuja con el doble de la resolucion de la pantalla
-        // (antes escala fija 1.3: borroso, sobre todo en tareas escaneadas o
-        // a mano). El canvas se muestra al ancho de la columna (w-full).
-        const base = pagina.getViewport({ scale: 1 })
-        const anchoPantalla = Math.min(pdfRef.current?.clientWidth || window.innerWidth, 1200)
-        const dpr = Math.min(window.devicePixelRatio || 1, 3)
-        const escala = Math.min(4, Math.max(1.5, (anchoPantalla * dpr * 1.5) / base.width))
-        const viewport = pagina.getViewport({ scale: escala })
-        canvas.width = viewport.width
-        canvas.height = viewport.height
-        const ctx = canvas.getContext('2d')
-        if (!ctx) continue
-        await pagina.render({ canvasContext: ctx, viewport, canvas }).promise
-      }
-    }
-
-    render().catch(() => { if (!cancelado) setError('No se pudo mostrar el PDF. Intenta de nuevo.') })
-    return () => { cancelado = true }
-  }, [tipo, url])
-
-  // ---- Word (.docx): mammoth -> HTML, limpiado con DOMPurify -------------
+  // ---- Word (.docx): mammoth -> HTML saneado con DOMPurify -------------
   useEffect(() => {
     if (tipo !== 'documento' || !esDocx(storagePath) || !url) return
     let cancelado = false
@@ -378,7 +326,9 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
         import('mammoth'),
         import('dompurify'),
       ])
-      const datos = await fetch(url as string).then((r) => r.arrayBuffer())
+      const resp = await fetch(url as string)
+      if (!resp.ok) throw new Error('fetch_word')
+      const datos = await resp.arrayBuffer()
       const { value: html } = await mammoth.convertToHtml({ arrayBuffer: datos })
       if (cancelado) return
       setHtmlWord(DOMPurify.sanitize(html))
@@ -389,45 +339,33 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
   }, [tipo, storagePath, url])
 
   // Documento: solo cuenta como visto al llegar al FINAL (97 %).
-  function medirDesplazamiento(el: HTMLDivElement, maxRef: { current: number }) {
+  const medirDesplazamiento = useCallback((el: HTMLDivElement, maxRef: { current: number }) => {
     const fraccion = el.scrollHeight <= el.clientHeight + 4 ? 1 : (el.scrollTop + el.clientHeight) / el.scrollHeight
     if (fraccion > maxRef.current) maxRef.current = fraccion
-    medir(maxRef.current * 100, maxRef.current >= 0.97)
-  }
+    medirEstable(maxRef.current * 100, maxRef.current >= 0.97)
+  }, [medirEstable])
 
-  function alDesplazarWord(e: React.UIEvent<HTMLDivElement>) {
+  const alDesplazarWord = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     medirDesplazamiento(e.currentTarget, maxFraccionWord)
-  }
+  }, [medirDesplazamiento])
 
-  // Un documento corto que cabe entero en la pantalla ya se vio completo.
+  const alAvancePdf = useCallback((el: HTMLDivElement) => {
+    medirDesplazamiento(el, maxFraccionPdf)
+  }, [medirDesplazamiento])
+
+  const alErrorPdf = useCallback((mensaje: string) => {
+    setError(mensaje)
+  }, [])
+
   useEffect(() => {
     if (!htmlWord) return
     const t = setTimeout(() => { if (wordRef.current) medirDesplazamiento(wordRef.current, maxFraccionWord) }, 800)
     return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [htmlWord])
+  }, [htmlWord, wordAmpliado, medirDesplazamiento])
 
-  useEffect(() => {
-    if (tipo !== 'pdf' || numPaginas === 0) return
-    const t = setTimeout(() => { if (pdfRef.current) medirDesplazamiento(pdfRef.current, maxFraccionPdf) }, 2500)
-    return () => clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tipo, numPaginas])
-
-  // Qué tan abajo se ha desplazado el estudiante decide qué página
-  // "alcanzó" -- el % de avance es paginaMaxVista / numPaginas.
-  function alDesplazar(e: React.UIEvent<HTMLDivElement>) {
-    if (tipo !== 'pdf' || numPaginas === 0) return
-    const el = e.currentTarget
-    const fraccion = (el.scrollTop + el.clientHeight) / el.scrollHeight
-    const pagina = Math.min(numPaginas, Math.max(1, Math.ceil(fraccion * numPaginas)))
-    if (pagina > paginaMaxVista) setPaginaMaxVista(pagina)
-    medirDesplazamiento(el, maxFraccionPdf)
-  }
+  useGestosZoom(wordRef, zoomWord, setZoomWord, `${Boolean(htmlWord)}-${wordAmpliado}`)
 
   // ---- Video/audio: elemento nativo, segmentos realmente vistos --------
-  // No basta con la posición final (spec §6.1: adelantar con la barra no
-  // debe contar como visto) -- se suman los tramos reproducidos de verdad.
   const segmentos = useRef<Array<[number, number]>>([])
   const inicioSegmento = useRef<number | null>(null)
 
@@ -446,7 +384,6 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
   }
   function medirSegmentos(duracion: number) {
     if (!duracion || !isFinite(duracion)) return
-    // Fusiona tramos solapados para no contar dos veces el mismo segundo.
     const ordenados = [...segmentos.current].sort((a, b) => a[0] - b[0])
     const fusionados: Array<[number, number]> = []
     for (const [ini, fin] of ordenados) {
@@ -459,19 +396,12 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
     medir(pct, pct >= 97)
   }
 
-  // Video de YouTube (pedido explícito del coordinador, 8-nov-2026): no hay
-  // archivo que firmar -- el embed va directo con el id extraído del link
-  // que pegó el profesor, en youtube-nocookie.com (sin cookies de rastreo).
-  // Único caso legítimo de iframe aquí: a diferencia del visor de Office que
-  // sí dio problemas en Android, el embed de YouTube está hecho para esto.
   if (tipo === 'enlace') {
     const embed = externalUrl ? embedDeEnlace(externalUrl) : null
     if (!embed && externalUrl && (esImagenDirecta(externalUrl) || esGoogleFotos(externalUrl))) {
       return <ImagenDeEnlace url={externalUrl} alCargar={() => setImagenLista(true)} />
     }
     if (!embed) {
-      // Reunión 14-nov-2026: cualquier otro link (Google Fotos, una página...)
-      // se abre en su propia pestaña en vez de dar "no válido".
       const web = externalUrl ? enlaceWebValido(externalUrl) : null
       if (web) {
         return (
@@ -507,50 +437,51 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
     }
     return (
       <div className="space-y-2">
-      <div
-        ref={marcoEnlaceRef}
-        className={`w-full overflow-hidden rounded-xl bg-black ${marcoVertical ? 'h-[68dvh]' : 'aspect-video max-h-[80dvh]'}`}
-      >
-        <iframe
-          ref={iframeYtRef}
-          src={embed.proveedor === 'youtube' ? `${embed.src}${embed.src.includes('?') ? '&' : '?'}enablejsapi=1` : embed.src}
-          title={embed.proveedor === 'drive' ? 'Video de Google Drive' : 'Video de YouTube'}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          className="h-full w-full"
-          onLoad={() => {
-            if (embed.proveedor === 'youtube') {
-              // Pide al reproductor que avise dónde va (currentTime, estado).
-              iframeYtRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*')
-            }
-          }}
-        />
-      </div>
-      {embed.proveedor === 'drive' && registrarProgreso && !yaCompleto && (
-        <ConfirmacionManual
-          onTick={(seg) => medirEstable((seg / SEGUNDOS_CONFIRMAR) * 90, false)}
-          onConfirmar={() => medirEstable(100, true)}
-        />
-      )}
-      <div className="flex flex-wrap items-center gap-3 text-xs">
-        <button
-          onClick={() => void marcoEnlaceRef.current?.requestFullscreen?.()}
-          className="rounded-full border border-zr-border px-4 py-2 font-semibold text-zr-text"
+        <div
+          ref={marcoEnlaceRef}
+          className={`w-full overflow-hidden rounded-xl bg-black ${marcoVertical ? 'h-[68dvh]' : 'aspect-video max-h-[80dvh]'}`}
         >
-          Pantalla completa
-        </button>
-        <button
-          onClick={() => setMarcoVertical((v) => !v)}
-          className="rounded-full border border-zr-border px-4 py-2 font-semibold text-zr-text"
-        >
-          {marcoVertical ? 'Marco horizontal' : 'Marco vertical'}
-        </button>
-        {externalUrl && (
-          <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-zr-blue">
-            ¿No se ve? Abrir en otra pestaña
-          </a>
+          <iframe
+            ref={iframeYtRef}
+            src={embed.proveedor === 'youtube' ? `${embed.src}${embed.src.includes('?') ? '&' : '?'}enablejsapi=1` : embed.src}
+            title={embed.proveedor === 'drive' ? 'Video de Google Drive' : 'Video de YouTube'}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            className="h-full w-full"
+            onLoad={() => {
+              if (embed.proveedor === 'youtube') {
+                iframeYtRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*')
+              }
+            }}
+          />
+        </div>
+        {embed.proveedor === 'drive' && registrarProgreso && !yaCompleto && (
+          <ConfirmacionManual
+            onTick={(seg) => medirEstable((seg / SEGUNDOS_CONFIRMAR) * 90, false)}
+            onConfirmar={() => medirEstable(100, true)}
+          />
         )}
-      </div>
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <button
+            type="button"
+            onClick={() => void marcoEnlaceRef.current?.requestFullscreen?.()}
+            className="min-h-11 rounded-full border border-zr-border px-4 py-2 font-semibold text-zr-text"
+          >
+            Pantalla completa
+          </button>
+          <button
+            type="button"
+            onClick={() => setMarcoVertical((v) => !v)}
+            className="min-h-11 rounded-full border border-zr-border px-4 py-2 font-semibold text-zr-text"
+          >
+            {marcoVertical ? 'Marco horizontal' : 'Marco vertical'}
+          </button>
+          {externalUrl && (
+            <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-zr-blue">
+              ¿No se ve? Abrir en otra pestaña
+            </a>
+          )}
+        </div>
       </div>
     )
   }
@@ -560,6 +491,13 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
       <div className="zr-card flex flex-col items-center gap-3 p-8 text-center">
         <IconoDocumento size={28} className="text-zr-text-muted" />
         <p className="text-sm text-zr-text-muted">{error}</p>
+        <button
+          type="button"
+          onClick={() => { setError(null); setReintento((r) => r + 1) }}
+          className="min-h-11 rounded-xl bg-zr-blue px-5 text-sm font-bold text-white"
+        >
+          Reintentar
+        </button>
       </div>
     )
   }
@@ -577,6 +515,7 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
         controlsList="nodownload noremoteplayback"
         disablePictureInPicture
         playsInline
+        preload="metadata"
         className="mx-auto max-h-[85dvh] w-full rounded-xl bg-black object-contain"
         onPlay={alReproducir}
         onPause={alPausarOFin}
@@ -593,6 +532,7 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
         src={url}
         controls
         controlsList="nodownload"
+        preload="metadata"
         className="w-full"
         onPlay={alReproducir}
         onPause={alPausarOFin}
@@ -602,83 +542,63 @@ function VisorBase({ contentItemId, tipo, storagePath, externalUrl, bucket = 'co
     )
   }
 
-  // Pedido explícito (8-nov-2026): el acercar/alejar tiene que valer para
-  // TODOS los documentos que se ven dentro de la app, no solo imagen/PDF --
-  // se agregó también a Word. PowerPoint se queda sin zoom: se abre en una
-  // pestaña del navegador, fuera de nuestro control.
-  // 17-nov-2026: sin zoom en toda la app (pedido del coordinador, que se
-  // sienta como app). Los PDF se dibujan en alta resolucion para leerse bien.
-  void ControlZoom
-  void setZoom
-  const controlZoomComun = null
-
   if (tipo === 'imagen') {
-    return (
-      <div className="relative max-h-[75vh] overflow-auto rounded-xl bg-zr-surface">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={url}
-          alt=""
-          style={{ width: `${zoom * 100}%`, maxWidth: 'none' }}
-          className="rounded-xl"
-          onLoad={() => setImagenLista(true)}
-        />
-        {controlZoomComun}
-      </div>
-    )
+    return <VisorImagen src={url} onLoad={() => setImagenLista(true)} />
   }
 
   if (tipo === 'pdf') {
-    return (
-      <div ref={pdfRef} onScroll={alDesplazar} className="max-h-[75vh] overflow-auto rounded-xl bg-zr-surface p-2">
-        {numPaginas === 0 && <div className="zr-skel h-64 w-full rounded-xl" />}
-        <div style={{ width: `${zoom * 100}%` }} className="space-y-3">
-          {Array.from({ length: numPaginas }, (_, i) => i + 1).map((n) => (
-            <canvas
-              key={n}
-              ref={(el) => { if (el) canvasRefs.current.set(n, el); else canvasRefs.current.delete(n) }}
-              className="mx-auto block w-full rounded-lg shadow"
-            />
-          ))}
-        </div>
-        {controlZoomComun}
-      </div>
-    )
+    return <VisorPdf url={url} onAvanceScroll={alAvancePdf} onError={alErrorPdf} />
   }
 
   if (tipo === 'documento' && esDocx(storagePath)) {
     if (!htmlWord) return <div className="zr-skel h-64 w-full rounded-xl" />
-    return (
-      <div ref={wordRef} onScroll={alDesplazarWord} className="zr-card max-h-[75vh] overflow-auto p-6">
+    const barraWord = (
+      <BarraZoomVisor
+        zoom={zoomWord}
+        onCambiarZoom={setZoomWord}
+        ampliado={wordAmpliado}
+        onAlternarAmpliado={() => setWordAmpliado((v) => !v)}
+        etiquetaIzquierda="Documento"
+      />
+    )
+    const renderWord = (alturaClase: string) => (
+      <div ref={wordRef} onScroll={alDesplazarWord} className={`zr-card zr-scroll ${alturaClase} overflow-auto p-6`}>
         <div
-          style={{ width: `${zoom * 100}%` }}
+          style={{ width: `${zoomWord * 100}%` }}
           className="text-sm leading-relaxed text-zr-text [&_h1]:zr-display [&_h1]:text-xl [&_h2]:text-lg [&_h2]:font-bold [&_p]:my-2 [&_table]:w-full [&_td]:border [&_td]:border-zr-border [&_td]:p-2 [&_img]:max-w-full"
           dangerouslySetInnerHTML={{ __html: htmlWord }}
         />
-        {controlZoomComun}
+      </div>
+    )
+    return (
+      <div className="space-y-2">
+        {!wordAmpliado && barraWord}
+        {!wordAmpliado && renderWord('max-h-[75vh]')}
+        <ModalVisorAmpliado abierto={wordAmpliado} onCerrar={() => setWordAmpliado(false)} barra={barraWord}>
+          {renderWord('h-full')}
+        </ModalVisorAmpliado>
       </div>
     )
   }
 
-  // Presentación (.pptx): sin forma segura de incrustarse gratis -- mismo
-  // patrón ya probado en contenido/page.tsx, pestaña nueva al visor de
-  // Office. El progreso aquí es "lo abrió", no granular.
+  // Fallback controlado para formatos no embebibles sin conversor (p. ej. .pptx sin CloudConvert o .xls/.doc viejos).
   const visor = visorDe(tipo, storagePath)
   return (
     <div className="space-y-3">
       <div className="zr-card flex flex-col items-center gap-4 p-8 text-center">
         <IconoDocumento size={28} className="text-zr-text-muted" />
         <p className="text-sm text-zr-text-muted">
-          Este tipo de archivo se abre en una pestaña aparte.
+          Este formato necesita abrirse en el visor web externo para mostrarse correctamente.
         </p>
         <button
+          type="button"
           onClick={() => {
             window.open(urlDelVisor(visor, url), '_blank', 'noopener,noreferrer')
             setEnlaceAbierto(true)
           }}
           className="min-h-12 rounded-lg bg-zr-blue px-6 text-sm font-bold text-white"
         >
-          Abrir material
+          Abrir en visor web
         </button>
       </div>
       {enlaceAbierto && registrarProgreso && !yaCompleto && (
@@ -700,15 +620,11 @@ function textoDeExigencia(tipo: TipoMaterial, externalUrl?: string | null): stri
 }
 
 /**
- * Marca de agua (18-nov-2026): el logo de la academia, fijo sobre todo lo que se
- * ve dentro de la app (video, PDF, imagen, Word). No se puede quitar tocándola
- * (pointer-events-none), el menú de "guardar como" está apagado y el video no
- * ofrece descarga. No impide grabar la pantalla, pero deja la marca en la copia.
+ * Marca de agua (logo ZR Mecademy) fija sobre todo lo que se ve dentro de la
+ * app. Para presentaciones `.pptx`, intenta convertirlas a PDF en servidor (con
+ * caché en memoria) para mostrarlas con el mismo VisorPdf con zoom y ampliación.
  */
 function VisorMarcado(props: PropsBase) {
-  // PowerPoint (18-nov-2026): se intenta convertir a PDF en el servidor para verlo
-  // dentro de la app. Si no se puede (sin conversor o se acabó el cupo), se
-  // muestra como siempre: botón para abrirlo en una pestaña aparte.
   const { contentItemId, tipo } = props
   const esPpt = tipo === 'presentacion' && !!contentItemId && !props.archivoLocal
   const [conv, setConv] = useState<{ url: string } | 'fallo' | null>(null)
@@ -716,13 +632,8 @@ function VisorMarcado(props: PropsBase) {
   useEffect(() => {
     if (!esPpt) return
     let vigente = true
-    fetch('/api/convertir-pptx', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contentItemId }),
-    })
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: { url?: string }) => { if (vigente) setConv(d.url ? { url: d.url } : 'fallo') })
+    obtenerPdfPresentacion(contentItemId)
+      .then((url) => { if (vigente) setConv(url ? { url } : 'fallo') })
       .catch(() => { if (vigente) setConv('fallo') })
     return () => { vigente = false }
   }, [esPpt, contentItemId])
@@ -745,7 +656,7 @@ function VisorMarcado(props: PropsBase) {
         src="/logo-zr-mecademy.png"
         alt=""
         draggable={false}
-        className="pointer-events-none absolute right-3 top-3 z-20 w-16 opacity-40 sm:w-24"
+        className="pointer-events-none absolute right-3 top-20 z-20 w-16 opacity-35 sm:top-16 sm:w-24"
       />
     </div>
   )
@@ -753,10 +664,6 @@ function VisorMarcado(props: PropsBase) {
 
 /**
  * Envoltura con la barra de avance y el aviso de "material visto".
- * Pedido del coordinador (16-nov-2026): un material no se marca como visto
- * hasta que de verdad se vea completo -- documento hasta el final, video y
- * audio completos, imagen 30 s -- sea precargado o por enlace. Entrar y salir
- * no cambia nada. Al cumplirlo sale un aviso y la barra llega al 100 %.
  */
 export function VisorMaterial(props: Props) {
   const router = useRouter()
@@ -773,7 +680,8 @@ export function VisorMaterial(props: Props) {
     let vigente = true
     async function leer() {
       const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
       if (!user) { if (vigente) setListo(true); return }
       const { data } = await supabase
         .from('material_progress')
@@ -825,7 +733,7 @@ export function VisorMaterial(props: Props) {
       <VisorMarcado {...props} onMedido={alMedir} yaCompleto={previo} />
 
       {aviso && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 px-5" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 px-5" role="dialog" aria-modal="true">
           <div className="w-full max-w-sm space-y-4 rounded-2xl border border-zr-border bg-zr-surface p-6 text-center shadow-2xl">
             <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-zr-success/15 text-zr-success">
               <IconoCheck size={28} />

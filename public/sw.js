@@ -1,31 +1,77 @@
 // Service Worker para ZR App
 // Permite que la app funcione sin conexión:
-// - El carnet se genera del IndexedDB local
+// - Acceso a unidades y materiales descargados (/descargas + IndexedDB)
+// - Worker local de PDF.js (/pdf.worker.min.mjs) y marca de agua cacheados
+// - Chunks de Next.js (/_next/static/*) disponibles en caché local
 // - La cola de escaneos se sincroniza cuando vuelve la conexión
 
-// Subir este número (oct. 2026, bug real de producción -- ver
-// lib/use-service-worker.ts) es lo que hace que el navegador detecte una
-// versión nueva del Service Worker y disparen los eventos de actualización:
-// el archivo tiene que cambiar de bytes para que lo note. Sin esto, alguien
-// que ya tenía la app instalada podía quedarse corriendo el código viejo
-// indefinidamente después de un despliegue.
-const CACHE_NAME = 'zr-app-v2'
-const URLS_TO_CACHE = [
-  '/',
-  '/offline',
-  '/app.css',
-  '/app.js',
+// Subir este número hace que el navegador detecte una versión nueva del
+// Service Worker y dispare la actualización sin dejar código viejo pegado.
+const CACHE_NAME = 'zr-app-v3'
+const URLS_PUBLICAS_INICIALES = [
+  '/pdf.worker.min.mjs',
+  '/logo-zr-mecademy.png',
+  '/icon-192.png',
 ]
 
-// Instalación: cachear recursos críticos
+function esEstaticoCacheable(pathname) {
+  return (
+    pathname.startsWith('/_next/static/') ||
+    pathname.endsWith('.css') ||
+    pathname.endsWith('.js') ||
+    pathname.endsWith('.mjs') ||
+    pathname.endsWith('.woff') ||
+    pathname.endsWith('.woff2') ||
+    pathname.endsWith('.png') ||
+    pathname.endsWith('.svg') ||
+    pathname.endsWith('.ico')
+  )
+}
+
+function esRespuestaHtml(resp) {
+  return Boolean(resp && (resp.headers.get('content-type') || '').includes('text/html'))
+}
+
+async function cachearConActivosHtml(cache, url) {
+  try {
+    const resp = await fetch(url, { credentials: 'same-origin' })
+    // Nunca cachear redirecciones (p. ej. un 307 a /login) ni respuestas de error.
+    if (!resp.ok || resp.redirected || resp.status !== 200) return
+    const u = new URL(url, self.location.origin)
+    if (u.pathname.startsWith('/login')) return
+    const copia = resp.clone()
+    await cache.put(u.origin + u.pathname, copia)
+
+    const ct = resp.headers.get('content-type') || ''
+    if (!ct.includes('text/html')) return
+    const html = await resp.text()
+    const refs = new Set()
+    const regex = /(?:src|href)=["'](\/_next\/static\/[^"']+)["']/g
+    let match
+    while ((match = regex.exec(html)) !== null) {
+      refs.add(match[1])
+    }
+    await Promise.allSettled(
+      Array.from(refs).map(async (assetUrl) => {
+        const ya = await cache.match(assetUrl)
+        if (ya) return
+        const r = await fetch(assetUrl, { credentials: 'same-origin' })
+        if (r.ok && !r.redirected && r.status === 200) {
+          await cache.put(assetUrl, r)
+        }
+      }),
+    )
+  } catch {
+    // Sin red o recurso no disponible: se ignora sin romper el SW.
+  }
+}
+
+// Instalación: precachear recursos críticos (worker PDF + marca de agua)
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(URLS_TO_CACHE).catch(() => {
-        // Si alguna URL no existe, continuar igualmente
-        // El Service Worker sigue funcionando
-      })
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(URLS_PUBLICAS_INICIALES.map((u) => cachearConActivosHtml(cache, u))),
+    ),
   )
   self.skipWaiting()
 })
@@ -33,98 +79,118 @@ self.addEventListener('install', (event) => {
 // Activación: limpiar cachés viejos
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((name) => {
-          if (name !== CACHE_NAME) {
-            return caches.delete(name)
-          }
-        })
-      )
-    })
+    caches.keys().then((cacheNames) =>
+      Promise.all(
+        cacheNames.map((name) => (name !== CACHE_NAME ? caches.delete(name) : Promise.resolve())),
+      ),
+    ),
   )
   self.clients.claim()
 })
 
-// Red-first, cache-fallback:
-// - Intenta la red primero
-// - Si falla, usa la versión en caché
 self.addEventListener('fetch', (event) => {
-  // Solo cachear GET
-  if (event.request.method !== 'GET') {
-    return
-  }
+  if (event.request.method !== 'GET') return
 
-  // Cualquier llamada a otro origen (Supabase, en producción o local, y
-  // cualquier otra API) va solo por red — nunca por la estrategia de caché
-  // de este service worker, que es para los recursos DE ESTA APP. Antes
-  // solo se excluía por texto ("supabase.co", "/auth/", "/functions/"), lo
-  // que dejaba pasar /rest/v1/ sin querer — inofensivo en producción
-  // (mismo dominio supabase.co que sí calzaba), pero en desarrollo local
-  // (Supabase en 127.0.0.1) el service worker interceptaba esas llamadas y,
-  // ante cualquier tropiezo de red, devolvía su "Sin conexión" en vez de
-  // dejarlas pasar — parecía que el backend local fallaba constantemente,
-  // y era esto.
-  if (new URL(event.request.url).origin !== self.location.origin) {
-    return
-  }
+  const url = new URL(event.request.url)
 
-  // Recursos estáticos: cache-first
-  if (
-    event.request.url.includes('.css') ||
-    event.request.url.includes('.js') ||
-    event.request.url.includes('.woff') ||
-    event.request.url.includes('.png') ||
-    event.request.url.includes('.svg')
-  ) {
+  // Solo recursos de esta app; nunca Supabase ni orígenes externos.
+  if (url.origin !== self.location.origin) return
+
+  // Rutas API siempre van directo a red.
+  if (url.pathname.startsWith('/api/')) return
+
+  // Recursos estáticos (incluye /_next/static/* y /pdf.worker.min.mjs): cache-first
+  if (esEstaticoCacheable(url.pathname)) {
     event.respondWith(
-      caches.match(event.request).then((response) => {
-        return (
-          response ||
-          fetch(event.request).then((response) => {
-            // Cachear la respuesta si es éxito
-            if (response.status === 200) {
-              const cache = caches.open(CACHE_NAME)
-              cache.then((c) => c.put(event.request, response.clone()))
-            }
-            return response
-          })
-        )
-      })
+      caches.match(event.request).then((enCache) => {
+        if (enCache) return enCache
+        return fetch(event.request).then((resp) => {
+          if (resp.ok && !resp.redirected && resp.status === 200) {
+            const clon = resp.clone()
+            caches.open(CACHE_NAME).then((c) => c.put(event.request, clon))
+          }
+          return resp
+        })
+      }),
     )
     return
   }
 
-  // Documentos HTML: network-first
+  // Navegaciones de página HTML: network-first con respaldo a caché local
+  // (priorizando la ruta pedida y, si no existe offline, cayendo a /descargas).
+  if (event.request.mode === 'navigate') {
+    const clavePagina = url.origin + url.pathname
+    event.respondWith(
+      fetch(event.request)
+        .then((resp) => {
+          if (resp.ok && !resp.redirected && resp.status === 200 && esRespuestaHtml(resp) && !url.pathname.startsWith('/login')) {
+            const clon = resp.clone()
+            caches.open(CACHE_NAME).then((c) => c.put(clavePagina, clon))
+          }
+          return resp
+        })
+        .catch(async () => {
+          const cache = await caches.open(CACHE_NAME)
+          const exacta = await cache.match(clavePagina)
+          if (esRespuestaHtml(exacta)) return exacta
+          const descargas = await cache.match('/descargas')
+          if (esRespuestaHtml(descargas)) return descargas
+          const inicio = await cache.match('/')
+          if (esRespuestaHtml(inicio)) return inicio
+          return new Response('Sin conexión. Abre la app con internet al menos una vez para habilitar tus descargas.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          })
+        }),
+    )
+    return
+  }
+
+  // Peticiones RSC / datos de navegación interna de Next.js: network-first,
+  // nunca se guardan bajo el caché HTML para evitar mezclar payloads text/x-component
+  // con documentos HTML; sin red devuelven 503 limpio para que Next.js haga
+  // fallback automático a navegación HTML (resuelta por el bloque de arriba).
+  const esRsc = url.searchParams.has('_rsc') || event.request.headers.get('RSC') === '1'
+  if (esRsc) {
+    event.respondWith(
+      fetch(event.request).catch(() => new Response('Sin conexión', { status: 503 })),
+    )
+    return
+  }
+
   event.respondWith(
     fetch(event.request)
-      .then((response) => {
-        // Cachear si es éxito
-        if (response.status === 200 && event.request.method === 'GET') {
-          const cache = caches.open(CACHE_NAME)
-          cache.then((c) => c.put(event.request, response.clone()))
+      .then((resp) => {
+        if (resp.ok && !resp.redirected && resp.status === 200) {
+          const clon = resp.clone()
+          caches.open(CACHE_NAME).then((c) => c.put(event.request, clon))
         }
-        return response
+        return resp
       })
-      .catch(() => {
-        // Si la red falla, intentar caché
-        return caches.match(event.request).then((response) => {
-          return response || new Response('Sin conexión', { status: 503 })
-        })
-      })
+      .catch(async () => {
+        const enCache = await caches.match(event.request)
+        return enCache || new Response('Sin conexión', { status: 503 })
+      }),
   )
 })
 
-// Message API: permitir que el cliente fuerce actualización
+// Mensajes desde el cliente:
+// - SKIP_WAITING: activar SW nuevo
+// - CACHE_URLS: precachear rutas autenticadas (ej. /descargas) junto con sus chunks JS/CSS
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  if (!event.data) return
+  if (event.data.type === 'SKIP_WAITING') {
     self.skipWaiting()
+  } else if (event.data.type === 'CACHE_URLS' && Array.isArray(event.data.urls)) {
+    event.waitUntil(
+      caches.open(CACHE_NAME).then((cache) =>
+        Promise.allSettled(event.data.urls.map((u) => cachearConActivosHtml(cache, u))),
+      ),
+    )
   }
 })
 
-// Web Push: send-push (Edge Function, corre cada 5 min por pg_cron) manda el
-// payload como JSON con { title, body, payload }. payload trae los datos para
-// saber a dónde navegar al tocar la notificación (ej. exam_id).
+// Web Push
 self.addEventListener('push', (event) => {
   if (!event.data) return
 
@@ -139,17 +205,12 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(datos.title || 'ZR App', {
       body: datos.body || '',
       icon: '/icon-192.png',
-      // badge = iconito monocromático de la barra de estado de Android (como
-      // el de WhatsApp): el logo ZR en blanco sobre transparente. Android lo
-      // pinta como silueta; por eso no sirve el icono a color.
       badge: '/badge-96.png',
       data: datos.payload || {},
     }),
   )
 })
 
-// Al tocar la notificación: si ya hay una pestaña abierta, la enfoca en vez
-// de abrir una nueva — en un teléfono, dos pestañas de la misma app confunden.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
 

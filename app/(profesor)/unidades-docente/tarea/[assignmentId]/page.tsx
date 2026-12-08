@@ -78,10 +78,21 @@ export default function CalificarTarea() {
 
   useEffect(() => { cargar() }, [assignmentId]) // eslint-disable-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
 
-  async function descargar(filePath: string) {
+  async function descargar(filePath: string, nombreArchivo: string) {
+    setErrorNota(null)
     const supabase = createClient()
-    const { data } = await supabase.storage.from('tareas').createSignedUrl(filePath, 300)
-    if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+    const limpio = `${nombreArchivo.replace(/[^\p{L}\p{N} .\-_]/gu, '').trim() || 'entrega'}.pdf`
+    const { data, error } = await supabase.storage.from('tareas').createSignedUrl(filePath, 300, { download: limpio })
+    if (error || !data?.signedUrl) {
+      setErrorNota('No se pudo descargar la entrega. Intenta de nuevo.')
+      return
+    }
+    const a = document.createElement('a')
+    a.href = data.signedUrl
+    a.download = limpio
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
   }
 
   // G-7 (spec §8): descargar TODAS las entregas en un ZIP. Se arma en el
@@ -196,7 +207,7 @@ export default function CalificarTarea() {
                       {viendoId === f.submission_id ? 'Ocultar entrega' : 'Ver entrega'}
                     </button>
                     <button
-                      onClick={() => descargar(f.file_path!)}
+                      onClick={() => descargar(f.file_path!, `${f.cedula} ${f.full_name}`)}
                       className="inline-flex items-center gap-2 text-xs font-bold text-zr-text-muted"
                     >
                       <IconoDescargar size={14} />

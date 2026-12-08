@@ -1,8 +1,10 @@
 'use client'
 
+import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { esErrorDeRed, unidadDescargada, type UnidadGuardada } from '@/lib/offline-unidades'
 import { Etiqueta } from '@/components/ui/Editorial'
 import { Recorrido, Paso, type EstadoPaso } from '@/components/ui/Recorrido'
 import { BotonVolver } from '@/components/ui/BotonVolver'
@@ -11,7 +13,7 @@ import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { BannerUnidad, type ColorBanner } from '@/components/ui/BannerUnidad'
 import { acentoDe } from '@/lib/banner-unidad'
 import { PestanasUnidad, type PestanaUnidad } from '@/components/ui/PestanasUnidad'
-import { IconoDocumento, IconoExamen, IconoDuda, IconoLapiz, IconoCandado } from '@/components/ui/Iconos'
+import { IconoExamen, IconoDuda, IconoLapiz, IconoCandado } from '@/components/ui/Iconos'
 import { iconoDeMaterial } from '@/components/ui/IconoMaterial'
 import { eyebrowMaterial } from '@/lib/material'
 import { BotonDescargarUnidad } from '@/components/ui/BotonDescargarUnidad'
@@ -76,11 +78,25 @@ export default function UnidadDetalle() {
   const [bannerUrl, setBannerUrl] = useState<string | null>(null)
   const [bannerPosicion, setBannerPosicion] = useState(50)
   const [bannerColor, setBannerColor] = useState<ColorBanner | null>(null)
+  const [modoSinConexion, setModoSinConexion] = useState(false)
+  const [copiaLocal, setCopiaLocal] = useState<UnidadGuardada | null>(null)
 
   useEffect(() => {
     async function cargar() {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setCopiaLocal(await unidadDescargada(unitId).catch(() => null))
+        setModoSinConexion(true)
+        setCargando(false)
+        return
+      }
       const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user }, error: errUser } = await supabase.auth.getUser()
+      if (errUser && esErrorDeRed(errUser)) {
+        setCopiaLocal(await unidadDescargada(unitId).catch(() => null))
+        setModoSinConexion(true)
+        setCargando(false)
+        return
+      }
       if (!user) {
         router.replace('/login')
         return
@@ -205,10 +221,40 @@ export default function UnidadDetalle() {
       )
       setCargando(false)
     }
-    cargar()
+    cargar().catch(async () => {
+      setCopiaLocal(await unidadDescargada(unitId).catch(() => null))
+      setModoSinConexion(true)
+      setCargando(false)
+    })
   }, [unitId, router])
 
   if (cargando) return <PantallaEsqueleto variante="lista" />
+
+  if (modoSinConexion) {
+    return (
+      <div className="min-h-dvh bg-zr-bg px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
+        <div className="space-y-6">
+          <BotonVolver href="/unidades" />
+          <div className="zr-card space-y-4 p-6 text-center">
+            <p className="text-base font-bold text-zr-text">
+              {copiaLocal ? `Tienes "${copiaLocal.titulo}" guardada sin conexión` : 'Sin conexión a internet'}
+            </p>
+            <p className="text-sm text-zr-text-muted">
+              {copiaLocal
+                ? 'Puedes abrir sus materiales descargados ahora mismo sin internet.'
+                : 'Esta unidad no está descargada en tu dispositivo. Puedes ver las que sí guardaste en Sin conexión.'}
+            </p>
+            <Link
+              href={copiaLocal ? `/descargas?unidad=${encodeURIComponent(unitId)}` : '/descargas'}
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-zr-blue px-5 text-sm font-bold text-white"
+            >
+              {copiaLocal ? 'Abrir copia sin conexión' : 'Ver mis descargas'}
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   // Compuerta: unidad bloqueada por no aprobar la certificación anterior.
   if (bloqueada) {

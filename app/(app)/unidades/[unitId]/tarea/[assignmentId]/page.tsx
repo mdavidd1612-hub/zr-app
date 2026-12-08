@@ -8,7 +8,8 @@ import { TextoRico } from '@/components/ui/TextoRico'
 import { BotonVolver } from '@/components/ui/BotonVolver'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { IconoDocumento, IconoCheck, IconoReloj, IconoCalendario } from '@/components/ui/Iconos'
-import { prepararArchivo } from '@/lib/subida'
+import { prepararArchivo, subirAlBucket } from '@/lib/subida'
+import { esPdfArchivo } from '@/lib/material'
 import { descargarEventoICS } from '@/lib/ics'
 
 /**
@@ -107,62 +108,59 @@ export default function TareaDeUnidad() {
       )
       return
     }
-    if (archivoOriginal.type !== 'application/pdf') {
+    if (!esPdfArchivo(archivoOriginal)) {
       setError('Solo se aceptan archivos PDF.')
       return
     }
     setSubiendo(true)
 
-    // Bug real de la reunión 7-nov-2026: la entrega de tareas subía el PDF
-    // tal cual, sin pasar por el mismo comprimidor que ya tiene el material
-    // del profesor -- un PDF pesado rechazaba con "excede el tamaño máximo"
-    // en vez de intentar reducirlo primero.
-    const { archivo, mensaje } = await prepararArchivo(archivoOriginal)
-    setAviso(mensaje)
+    try {
+      // Bug real de la reunión 7-nov-2026: la entrega de tareas pasa por el
+      // mismo comprimidor que el material del profesor antes de validar max_mb.
+      const { archivo, mensaje } = await prepararArchivo(archivoOriginal)
+      setAviso(mensaje)
 
-    if (tarea && archivo.size > tarea.max_mb * 1024 * 1024) {
-      setError(`El archivo pesa más de ${tarea.max_mb} MB incluso comprimido.`)
+      if (tarea && archivo.size > tarea.max_mb * 1024 * 1024) {
+        setError(`El archivo pesa más de ${tarea.max_mb} MB incluso comprimido.`)
+        return
+      }
+      const supabase = createClient()
+      const ruta = `${userId}/${assignmentId}-${crypto.randomUUID()}.pdf`
+
+      const { error: subErr } = await subirAlBucket(ruta, archivo, 3, 'tareas')
+
+      if (subErr) {
+        setError('No se pudo subir el archivo. Revisa tu conexión e intenta de nuevo.')
+        return
+      }
+
+      const { error: insErr } = await supabase.from('submissions').insert({
+        assignment_id: assignmentId,
+        student_id: userId,
+        file_path: ruta,
+        mime_type: 'application/pdf',
+        size_bytes: archivo.size,
+      })
+
+      if (insErr) {
+        await supabase.storage.from('tareas').remove([ruta])
+        setError(insErr.message)
+      } else {
+        setArchivoSel(null)
+        await cargar()
+      }
+    } catch {
+      setError('No se pudo procesar el PDF. Intenta de nuevo.')
+    } finally {
       setSubiendo(false)
-      return
     }
-    const supabase = createClient()
-    const ruta = `${userId}/${assignmentId}-${crypto.randomUUID()}.pdf`
-
-    const { error: subErr } = await supabase.storage
-      .from('tareas')
-      .upload(ruta, archivo, { contentType: 'application/pdf' })
-
-    if (subErr) {
-      setError('No se pudo subir el archivo. Intenta de nuevo.')
-      setSubiendo(false)
-      return
-    }
-
-    // La validación real del tipo (no solo la extensión) y el servidor
-    // deciden si se acepta (fecha límite, versión) -- el insert puede
-    // rechazarse con el mensaje real del disparador (178).
-    const { error: insErr } = await supabase.from('submissions').insert({
-      assignment_id: assignmentId,
-      student_id: userId,
-      file_path: ruta,
-      mime_type: 'application/pdf',
-      size_bytes: archivo.size,
-    })
-
-    if (insErr) {
-      await supabase.storage.from('tareas').remove([ruta])
-      setError(insErr.message)
-    } else {
-      setArchivoSel(null)
-      await cargar()
-    }
-    setSubiendo(false)
   }
 
   // Al elegir un archivo NO se sube: se valida y se deja a la vista para que
   // el estudiante confirme (ver nota en el estado archivoSel).
   function elegirArchivo(archivo: File) {
     setError(null)
+    setAviso(null)
     if (entregaEstaCerrada()) {
       setArchivoSel(null)
       setError(
@@ -172,13 +170,12 @@ export default function TareaDeUnidad() {
       )
       return
     }
-    if (archivo.type !== 'application/pdf') {
+    if (!esPdfArchivo(archivo)) {
       setError('Solo se aceptan archivos PDF.')
       return
     }
     if (tarea && archivo.size > tarea.max_mb * 1024 * 1024) {
-      setError(`El archivo pesa más de ${tarea.max_mb} MB.`)
-      return
+      setAviso(`Este PDF pesa ${(archivo.size / 1024 / 1024).toFixed(1)} MB (el tope es ${tarea.max_mb} MB). Al enviar, intentaremos comprimirlo automáticamente.`)
     }
     setArchivoSel(archivo)
   }

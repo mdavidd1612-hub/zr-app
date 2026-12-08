@@ -31,6 +31,7 @@ const CALIDAD_IMAGEN = 0.7
 const MIN_BYTES_IMAGEN = 150 * 1024
 const ANCHO_PAGINA_PX = 1400
 const CALIDAD_PAGINA = 0.72
+const MAX_PAGINAS_RASTER = 120
 
 async function canvasABytes(canvas: HTMLCanvasElement, calidad: number): Promise<Uint8Array | null> {
   const blob: Blob | null = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', calidad))
@@ -128,6 +129,10 @@ async function paginasComoImagenesInterno(datos: ArrayBuffer): Promise<Uint8Arra
 
   const tarea = pdfjs.getDocument({ data: new Uint8Array(datos.slice(0)) })
   const doc = await tarea.promise
+  if (doc.numPages > MAX_PAGINAS_RASTER) {
+    await tarea.destroy()
+    return null
+  }
   const salida = await PDFDocument.create()
 
   try {
@@ -141,13 +146,18 @@ async function paginasComoImagenesInterno(datos: ArrayBuffer): Promise<Uint8Arra
       canvas.width = Math.ceil(vista.width)
       canvas.height = Math.ceil(vista.height)
       const ctx = canvas.getContext('2d')
-      if (!ctx) return null
+      if (!ctx) {
+        canvas.width = 0
+        canvas.height = 0
+        return null
+      }
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       await pagina.render({ canvasContext: ctx, viewport: vista, canvas }).promise
 
       const jpg = await canvasABytes(canvas, CALIDAD_PAGINA)
       canvas.width = 0
+      canvas.height = 0
       pagina.cleanup()
       if (!jpg) return null
 

@@ -14,9 +14,9 @@ import type { UserRole } from '@/lib/types'
 import { prepararArchivo, subirAlBucket } from '@/lib/subida'
 import { EtiquetaTipoArchivo } from '@/components/ui/EtiquetaTipoArchivo'
 import {
-  ACCEPT_MATERIAL, ETIQUETA_TIPO, MENSAJE_FORMATOS, nombreDescarga, rutaDeStorage, tipoDeArchivo,
-  urlDelVisor, visorDe,
+  ACCEPT_MATERIAL, ETIQUETA_TIPO, MENSAJE_FORMATOS, nombreDescarga, rutaDeStorage, tipoDeArchivo, mimeDeArchivo,
 } from '@/lib/material'
+import { invalidarUrlCache } from '@/lib/material-cache'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { VisorMaterial } from '@/components/ui/VisorMaterial'
 import type { TipoMaterial } from '@/lib/material'
@@ -409,6 +409,7 @@ export default function MaterialAdmin() {
 
     // Si pesa mucho, se comprime solo (lib/comprimir.ts) antes de subir.
     const prep = await prepararArchivo(archivo, () => setComprimiendo(true))
+    setComprimiendo(false)
     const aSubir = prep.archivo
 
     // El tope de tamaño es de negocio (regla 5 de CLAUDE.md): vive en
@@ -447,7 +448,7 @@ export default function MaterialAdmin() {
       type: tipo,
       storage_path: ruta,
       original_name: archivo.name,
-      mime_type: aSubir.type || null,
+      mime_type: mimeDeArchivo(aSubir) ?? null,
       size_bytes: aSubir.size,
       uploaded_by: user.id,
       is_published: true,
@@ -612,23 +613,11 @@ export default function MaterialAdmin() {
     setVersion((v) => v + 1)
   }
 
-  // Vista previa desde la edición: pestaña nueva (un iframe dentro de la app
-  // fue lo que se quedó en blanco en Android, ver pantalla del estudiante).
-  async function vistaPrevia(m: Material) {
+  // Vista previa desde la edición o explorador: abre dentro de la app usando
+  // VisorMaterial (zoom, pantalla completa y sin depender de visores externos).
+  function vistaPrevia(m: Material) {
     if (!m.rutaStorage) return
-    const pestaña = window.open('', '_blank')
-    const visor = visorDe(m.tipo, m.rutaStorage)
-    const { data: firmada } = await createClient().storage
-      .from('contenido')
-      .createSignedUrl(m.rutaStorage, m.tipo === 'pdf' ? 3600 : 300)
-    if (!firmada?.signedUrl) {
-      pestaña?.close()
-      setError('No se pudo abrir la vista previa. Intenta de nuevo.')
-      return
-    }
-    const url = urlDelVisor(visor, firmada.signedUrl)
-    if (pestaña) pestaña.location.href = url
-    else window.open(url, '_blank', 'noopener,noreferrer')
+    setViendo(m)
   }
 
   // Reemplazar el archivo conserva la misma fila: mismo id, carpeta,
@@ -648,6 +637,7 @@ export default function MaterialAdmin() {
 
     // Si pesa mucho, se comprime solo antes de subir (lib/comprimir.ts).
     const prep = await prepararArchivo(nuevo, () => setComprimiendo(true))
+    setComprimiendo(false)
     const aSubir = prep.archivo
 
     const { data: configTamano } = await supabase
@@ -677,7 +667,7 @@ export default function MaterialAdmin() {
     const { error: falloFila } = await supabase.from('content_items').update({
       storage_path: rutaNueva,
       original_name: nuevo.name,
-      mime_type: aSubir.type || null,
+      mime_type: mimeDeArchivo(aSubir) ?? null,
       size_bytes: aSubir.size,
       type: tipo,
     }).eq('id', m.id)
@@ -689,7 +679,10 @@ export default function MaterialAdmin() {
     }
 
     // Solo cuando la fila ya apunta al archivo nuevo se borra el viejo.
-    if (m.rutaStorage) await supabase.storage.from('contenido').remove([m.rutaStorage])
+    if (m.rutaStorage) {
+      invalidarUrlCache('contenido', m.rutaStorage, m.id)
+      await supabase.storage.from('contenido').remove([m.rutaStorage, `${m.rutaStorage}.pdf`])
+    }
 
     setReemplazando(false)
     setConfirmacionReemplazo(`Archivo reemplazado: ${m.nombreOriginal ?? m.titulo} → ${nuevo.name}${prep.mensaje ? `. ${prep.mensaje}` : ''}`)
@@ -702,7 +695,8 @@ export default function MaterialAdmin() {
     const supabase = createClient()
 
     if (m.rutaStorage) {
-      await supabase.storage.from('contenido').remove([m.rutaStorage])
+      invalidarUrlCache('contenido', m.rutaStorage, m.id)
+      await supabase.storage.from('contenido').remove([m.rutaStorage, `${m.rutaStorage}.pdf`])
     }
     const { error: fallo } = await supabase.from('content_items').delete().eq('id', m.id)
 
@@ -766,11 +760,11 @@ export default function MaterialAdmin() {
       )}
 
       {viendo && viendo.rutaStorage && (
-        <div className="fixed inset-0 z-[80] overflow-y-auto bg-zr-bg px-4 pb-10 pt-[calc(1rem+env(safe-area-inset-top))]">
+        <div className="fixed inset-0 z-[80] overflow-y-auto bg-zr-bg px-4 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
           <div className="mx-auto max-w-3xl space-y-4">
             <div className="flex items-center justify-between gap-3">
               <p className="min-w-0 truncate text-base font-bold text-zr-text">{viendo.titulo}</p>
-              <button onClick={() => setViendo(null)} className="shrink-0 rounded-lg border border-zr-border px-4 py-2 text-sm font-bold text-zr-text">
+              <button onClick={() => setViendo(null)} className="min-h-11 shrink-0 rounded-lg border border-zr-border px-4 py-2 text-sm font-bold text-zr-text">
                 Cerrar
               </button>
             </div>
@@ -781,8 +775,12 @@ export default function MaterialAdmin() {
               registrarProgreso={false}
             />
             <div className="flex gap-2">
-              <button onClick={() => { const m = viendo; setViendo(null); void aprobar(m) }} className="flex-1 rounded-lg bg-zr-success py-3 text-sm font-bold text-white">Aprobar</button>
-              <button onClick={() => { const m = viendo; setViendo(null); void rechazar(m) }} className="flex-1 rounded-lg border border-zr-error/40 py-3 text-sm font-bold text-zr-error">Rechazar</button>
+              {viendo.estadoAprobacion === 'pendiente' && (
+                <>
+                  <button onClick={() => { const m = viendo; setViendo(null); void aprobar(m) }} className="flex-1 rounded-lg bg-zr-success py-3 text-sm font-bold text-white">Aprobar</button>
+                  <button onClick={() => { const m = viendo; setViendo(null); void rechazar(m) }} className="flex-1 rounded-lg border border-zr-error/40 py-3 text-sm font-bold text-zr-error">Rechazar</button>
+                </>
+              )}
               <button onClick={() => descargar(viendo)} className="rounded-lg border border-zr-border px-4 py-3 text-sm font-semibold text-zr-text">Descargar</button>
             </div>
           </div>

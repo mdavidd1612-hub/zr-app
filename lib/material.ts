@@ -31,6 +31,30 @@ const POR_MIME_EXACTO: Record<string, TipoMaterial> = {
   'text/plain': 'documento',
 }
 
+const MIME_POR_EXTENSION: Record<string, string> = {
+  pdf: 'application/pdf',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  txt: 'text/plain',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  aac: 'audio/aac',
+}
+
 export const ACCEPT_MATERIAL =
   '.pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.txt,.jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.mov,.mp3,.m4a,.wav,.ogg,.aac'
 
@@ -48,6 +72,25 @@ export function tipoDeArchivo(archivo: File): TipoMaterial | null {
   if (archivo.type.startsWith('video/')) return POR_EXTENSION[extensionDe(archivo.name)] === 'video' ? 'video' : null
   if (archivo.type.startsWith('audio/')) return POR_EXTENSION[extensionDe(archivo.name)] === 'audio' ? 'audio' : null
   return POR_EXTENSION[extensionDe(archivo.name)] ?? null
+}
+
+/**
+ * Resuelve el MIME real de un archivo aunque el navegador móvil (Android/iOS)
+ * lo envíe vacío o como `application/octet-stream` (frecuente con PDFs
+ * descargados desde WhatsApp o Drive).
+ */
+export function mimeDeArchivo(archivo: File): string | undefined {
+  const mime = archivo.type?.trim()
+  if (mime && mime !== 'application/octet-stream') return mime
+  return MIME_POR_EXTENSION[extensionDe(archivo.name)]
+}
+
+/** Valida que un archivo sea PDF tolerando MIME vacío en navegadores móviles. */
+export function esPdfArchivo(archivo: File): boolean {
+  const mime = archivo.type?.trim().toLowerCase()
+  if (mime === 'application/pdf') return true
+  if (!mime || mime === 'application/octet-stream') return extensionDe(archivo.name) === 'pdf'
+  return false
 }
 
 export const ETIQUETA_TIPO: Record<string, string> = {

@@ -1,15 +1,16 @@
 'use client'
 
 import { createClient } from '@/lib/supabase/client'
+import { obtenerPdfPresentacion } from '@/lib/material-cache'
 
 /**
- * Unidades descargadas para ver sin internet (18-nov-2026, pedido del coordinador:
- * en la academia a veces no hay internet). Se guardan DENTRO de la app (IndexedDB),
- * no en el gestor de archivos del teléfono, y se leen con el mismo visor.
+ * Unidades descargadas para ver sin internet (pedido del coordinador: en la
+ * academia a veces no hay señal). Se guardan DENTRO de la app (IndexedDB), no
+ * en el gestor de archivos del teléfono, y se leen con el mismo `VisorMaterial`.
  *
- * Qué se descarga: PDF, imágenes, documentos Word y los bloques de texto.
- * Video, audio, presentaciones y enlaces no (pesan mucho o viven fuera de la app).
- * Exámenes y tareas siguen necesitando internet.
+ * Qué se descarga: PDF, imágenes, documentos Word, bloques de texto y
+ * presentaciones `.pptx` que ya puedan convertirse a PDF en servidor.
+ * Video, audio y enlaces externos siguen necesitando internet.
  */
 
 const DB = 'zr_offline'
@@ -32,7 +33,13 @@ export interface UnidadGuardada {
   items: { id: string; titulo: string; tipo: string | null; esTexto: boolean; cuerpoTexto: string | null; hayArchivo: boolean }[]
 }
 
-interface ArchivoGuardado { itemId: string; unitId: string; blob: Blob; tipo: string | null; storagePath: string }
+export interface ArchivoGuardado {
+  itemId: string
+  unitId: string
+  blob: Blob
+  tipo: string | null
+  storagePath: string
+}
 
 function abrir(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -56,29 +63,63 @@ function pedir<T>(db: IDBDatabase, store: string, modo: IDBTransactionMode, fn: 
   })
 }
 
-export const SE_DESCARGAN = new Set(['pdf', 'imagen', 'documento'])
+export const SE_DESCARGAN = new Set(['pdf', 'imagen', 'documento', 'presentacion'])
 
 export async function listarDescargas(): Promise<UnidadGuardada[]> {
+  if (typeof indexedDB === 'undefined') return []
   const db = await abrir()
   const todas = await pedir<UnidadGuardada[]>(db, 'unidades', 'readonly', (s) => s.getAll())
   return todas.sort((a, b) => b.savedAt - a.savedAt)
 }
 
 export async function unidadDescargada(unitId: string): Promise<UnidadGuardada | null> {
+  if (typeof indexedDB === 'undefined') return null
   const db = await abrir()
   return (await pedir<UnidadGuardada | undefined>(db, 'unidades', 'readonly', (s) => s.get(unitId))) ?? null
 }
 
 export async function leerArchivoLocal(itemId: string): Promise<ArchivoGuardado | null> {
+  if (typeof indexedDB === 'undefined') return null
   const db = await abrir()
   return (await pedir<ArchivoGuardado | undefined>(db, 'archivos', 'readonly', (s) => s.get(itemId))) ?? null
 }
 
 export async function borrarDescarga(unitId: string): Promise<void> {
+  if (typeof indexedDB === 'undefined') return
   const db = await abrir()
   const u = await unidadDescargada(unitId)
   for (const it of u?.items ?? []) await pedir(db, 'archivos', 'readwrite', (s) => s.delete(it.id))
   await pedir(db, 'unidades', 'readwrite', (s) => s.delete(unitId))
+}
+
+/**
+ * Deja cacheados en el Service Worker los archivos necesarios para abrir
+ * `/descargas` y leer PDFs/imágenes/Word sin internet (HTML, chunks JS/CSS y
+ * `/pdf.worker.min.mjs`). Se ejecuta silenciosamente cuando hay red.
+ */
+export function precachearEntornoOffline() {
+  if (typeof window === 'undefined' || !navigator.onLine) return
+  const urls = ['/', '/descargas', '/unidades', '/pdf.worker.min.mjs', '/logo-zr-mecademy.png']
+  try {
+    if (navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'CACHE_URLS', urls })
+      return
+    }
+    navigator.serviceWorker?.ready
+      .then((reg) => reg.active?.postMessage({ type: 'CACHE_URLS', urls }))
+      .catch(() => {})
+  } catch {
+    // Sin SW activo (ej. modo incógnito): no es bloqueante.
+  }
+}
+
+/** Detecta si un error de Supabase/fetch corresponde a pérdida de conexión. */
+export function esErrorDeRed(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true
+  const msg = typeof err === 'string'
+    ? err
+    : (err as { message?: string } | null)?.message ?? ''
+  return /failed to fetch|network|offline|load failed|abort|timeout/i.test(msg)
 }
 
 /** Descarga lo que se pueda de la unidad. Devuelve cuántos archivos y cuántos se omitieron. */
@@ -107,22 +148,42 @@ export async function descargarUnidad(
 
   let bytes = 0
   let omitidos = 0
-  const guardadosIds = new Set<string>()
+  const guardadosMeta = new Map<string, { tipo: string; storagePath: string }>()
   let hechos = 0
+
   for (const it of conArchivo) {
     const ruta = rutaDe.get(it.contentItemId)
     hechos++
     alAvanzar?.(hechos, conArchivo.length)
     if (!ruta) { omitidos++; continue }
-    const { data: firma } = await supabase.storage.from('contenido').createSignedUrl(ruta, 600)
-    if (!firma?.signedUrl) { omitidos++; continue }
-    const resp = await fetch(firma.signedUrl)
+
+    let urlDescarga: string | null = null
+    let tipoGuardado = it.tipo ?? 'pdf'
+    let rutaGuardada = ruta
+
+    if (it.tipo === 'presentacion') {
+      // Si el servidor puede entregar la presentación convertida a PDF, la
+      // guardamos como PDF para que se vea offline con zoom y ampliación.
+      urlDescarga = await obtenerPdfPresentacion(it.contentItemId)
+      if (!urlDescarga) { omitidos++; continue }
+      tipoGuardado = 'pdf'
+      rutaGuardada = `${ruta}.pdf`
+    } else {
+      const { data: firma } = await supabase.storage.from('contenido').createSignedUrl(ruta, 600)
+      urlDescarga = firma?.signedUrl ?? null
+    }
+
+    if (!urlDescarga) { omitidos++; continue }
+    const resp = await fetch(urlDescarga)
     if (!resp.ok) { omitidos++; continue }
     const blob = await resp.blob()
     if (blob.size > MAX_ARCHIVO || bytes + blob.size > MAX_TOTAL) { omitidos++; continue }
-    await pedir(db, 'archivos', 'readwrite', (s) => s.put({ itemId: it.contentItemId, unitId, blob, tipo: it.tipo, storagePath: ruta } satisfies ArchivoGuardado))
+
+    await pedir(db, 'archivos', 'readwrite', (s) =>
+      s.put({ itemId: it.contentItemId, unitId, blob, tipo: tipoGuardado, storagePath: rutaGuardada } satisfies ArchivoGuardado),
+    )
     bytes += blob.size
-    guardadosIds.add(it.contentItemId)
+    guardadosMeta.set(it.contentItemId, { tipo: tipoGuardado, storagePath: rutaGuardada })
   }
 
   const guardar: UnidadGuardada = {
@@ -131,11 +192,23 @@ export async function descargarUnidad(
     savedAt: Date.now(),
     bytes,
     items: items
-      .filter((i) => i.esTexto || guardadosIds.has(i.contentItemId))
-      .map((i) => ({ id: i.contentItemId, titulo: i.titulo, tipo: i.tipo, esTexto: i.esTexto, cuerpoTexto: i.cuerpoTexto, hayArchivo: guardadosIds.has(i.contentItemId) })),
+      .filter((i) => i.esTexto || guardadosMeta.has(i.contentItemId))
+      .map((i) => ({
+        id: i.contentItemId,
+        titulo: i.titulo,
+        tipo: guardadosMeta.get(i.contentItemId)?.tipo ?? i.tipo,
+        esTexto: i.esTexto,
+        cuerpoTexto: i.cuerpoTexto,
+        hayArchivo: guardadosMeta.has(i.contentItemId),
+      })),
   }
   await pedir(db, 'unidades', 'readwrite', (s) => s.put(guardar))
-  return { guardados: guardadosIds.size, omitidos: omitidos + items.filter((i) => !i.esTexto && !(i.tipo && SE_DESCARGAN.has(i.tipo))).length, bytes }
+  precachearEntornoOffline()
+  return {
+    guardados: guardadosMeta.size,
+    omitidos: omitidos + items.filter((i) => !i.esTexto && !(i.tipo && SE_DESCARGAN.has(i.tipo))).length,
+    bytes,
+  }
 }
 
 export function mb(bytes: number): string {

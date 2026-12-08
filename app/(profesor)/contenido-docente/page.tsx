@@ -8,11 +8,12 @@ import { siguienteOrdenUnidad } from '@/lib/unidad-orden'
 import { cohorteParaModulo } from '@/lib/cohorte-unidad'
 import { Encabezado, Regla, Seccion, Etiqueta } from '@/components/ui/Editorial'
 import { BotonVolver } from '@/components/ui/BotonVolver'
-import { prepararArchivo, subirAlBucket } from '@/lib/subida'
+import { prepararArchivo, subirAlBucket, leerMaxTamanoMB } from '@/lib/subida'
 import { EtiquetaTipoArchivo } from '@/components/ui/EtiquetaTipoArchivo'
 import {
-  ACCEPT_MATERIAL, MENSAJE_FORMATOS, nombreDescarga, rutaDeStorage, tipoDeArchivo, enlaceWebValido,
+  ACCEPT_MATERIAL, MENSAJE_FORMATOS, nombreDescarga, rutaDeStorage, tipoDeArchivo, mimeDeArchivo, enlaceWebValido, type TipoMaterial,
 } from '@/lib/material'
+import { VisorMaterial } from '@/components/ui/VisorMaterial'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { ContextoDocente, type ContextoSel } from '@/components/ui/ContextoDocente'
 import { IconoCerrar, IconoDescargar, IconoChevron, IconoDocumento } from '@/components/ui/Iconos'
@@ -208,97 +209,99 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
     }
 
     setSubiendo(true)
-
     setComprimiendo(false)
     setError(null)
     setAvisoSubida(null)
 
-    // Si pesa mucho, se comprime solo (lib/comprimir.ts) antes de subir.
-    const prep = await prepararArchivo(archivo, () => setComprimiendo(true))
-    const aSubir = prep.archivo
+    try {
+      // Si pesa mucho, se comprime solo (lib/comprimir.ts) antes de subir.
+      const prep = await prepararArchivo(archivo, () => setComprimiendo(true))
+      setComprimiendo(false)
+      const aSubir = prep.archivo
 
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-      setSubiendo(false)
-      return
-    }
-
-    const destino = await destinoDeSubida(supabase)
-    if (!destino) { setSubiendo(false); return }
-    const [cohorteSel, moduloSel] = destino
-    const ruta = rutaDeStorage(moduloSel, aSubir.name)
-
-    const { error: falloSubida } = await subirAlBucket(ruta, aSubir)
-
-    if (falloSubida) {
-      setError(`No se pudo subir el archivo: ${mensajeDeError(falloSubida.message)}`)
-      setSubiendo(false)
-      return
-    }
-
-    // Fase 0 (docs/16_FASE0_PLAN_PROFESOR.md, Sprint E): lo que sube el
-    // profesor queda pendiente hasta que administración lo revise — nunca
-    // se publica solo, aunque el profesor lo marque como listo.
-    // Excepción (pedido del coordinador, 16-nov-2026): Dirección Académica y
-    // super_admin SON quienes aprueban -- lo que ellos suben se publica solo.
-    const { data: perfilSube } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-    const apruebaSolo = perfilSube?.role === 'direccion_academica' || perfilSube?.role === 'super_admin'
-
-    const { data: nuevoItem, error: falloRegistro } = await supabase.from('content_items').insert({
-      module_id: moduloSel,
-      cohort_id: cohorteSel,
-      week_number: semana === '' ? null : semana,
-      title: titulo.trim(),
-      description: descripcionMat.trim() || null,
-      type: tipo,
-      storage_path: ruta,
-      original_name: archivo.name,
-      mime_type: aSubir.type || null,
-      size_bytes: aSubir.size,
-      uploaded_by: user.id,
-      is_published: apruebaSolo,
-      approval_status: apruebaSolo ? 'aprobado' : 'pendiente',
-    }).select('id').single()
-
-    if (falloRegistro || !nuevoItem) {
-      // El archivo ya se subió; se limpia para no dejar huérfanos en el bucket.
-      await supabase.storage.from('contenido').remove([ruta])
-      setError(falloRegistro ? mensajeDeError(falloRegistro.message) : 'No se pudo registrar el material.')
-      setSubiendo(false)
-      return
-    }
-
-    // Pedido explícito del coordinador (reunión 31-oct-2026): viene de una
-    // unidad (Aula Virtual) -- se engancha solo y se vuelve ahí, sin tener
-    // que ir a buscarlo después en "Agregar material ya subido".
-    if (unitId) {
-      const { error: falloEnlace } = await supabase.from('unit_items').insert({
-        unit_id: unitId,
-        type: 'material',
-        order_index: await siguienteOrdenUnidad(supabase, unitId),
-        content_item_id: nuevoItem.id,
-        required: obligatorio,
-      } as never)
-      if (falloEnlace) {
-        setError(`El archivo se subió pero no se pudo agregar a la unidad: ${falloEnlace.message}`)
-        setSubiendo(false)
+      const maxMB = await leerMaxTamanoMB()
+      if (aSubir.size > maxMB * 1024 * 1024) {
+        setError(`El archivo pesa más de ${maxMB} MB${prep.comprimido ? ' incluso comprimido' : ''}. Comprímelo o súbelo en partes.`)
         return
       }
-      await guardarComoPlantilla()
-      router.push(`/unidades-docente/${unitId}`)
-      return
-    }
 
-    setArchivo(null)
-    setTitulo('')
-    setDescripcionMat('')
-    setSemana('')
-    setAvisoSubida(prep.mensaje)
-    setFormAbierto(false)
-    await guardarComoPlantilla()
-    setSubiendo(false)
-    setVersion((v) => v + 1)
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+
+      const destino = await destinoDeSubida(supabase)
+      if (!destino) return
+      const [cohorteSel, moduloSel] = destino
+      const ruta = rutaDeStorage(moduloSel, aSubir.name)
+
+      const { error: falloSubida } = await subirAlBucket(ruta, aSubir)
+
+      if (falloSubida) {
+        setError(`No se pudo subir el archivo: ${mensajeDeError(falloSubida.message)}`)
+        return
+      }
+
+      // Fase 0 (docs/16_FASE0_PLAN_PROFESOR.md, Sprint E): lo que sube el
+      // profesor queda pendiente hasta que administración lo revise (salvo
+      // profesor asignado auto-aprobado por trigger en la base, migr. 232).
+      // Dirección Académica y super_admin aprueban directo.
+      const { data: perfilSube } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+      const apruebaSolo = perfilSube?.role === 'direccion_academica' || perfilSube?.role === 'super_admin'
+
+      const { data: nuevoItem, error: falloRegistro } = await supabase.from('content_items').insert({
+        module_id: moduloSel,
+        cohort_id: cohorteSel,
+        week_number: semana === '' ? null : semana,
+        title: titulo.trim(),
+        description: descripcionMat.trim() || null,
+        type: tipo,
+        storage_path: ruta,
+        original_name: archivo.name,
+        mime_type: mimeDeArchivo(aSubir) ?? null,
+        size_bytes: aSubir.size,
+        uploaded_by: user.id,
+        is_published: apruebaSolo,
+        approval_status: apruebaSolo ? 'aprobado' : 'pendiente',
+      }).select('id').single()
+
+      if (falloRegistro || !nuevoItem) {
+        // El archivo ya se subió; se limpia para no dejar huérfanos en el bucket.
+        await supabase.storage.from('contenido').remove([ruta])
+        setError(falloRegistro ? mensajeDeError(falloRegistro.message) : 'No se pudo registrar el material.')
+        return
+      }
+
+      if (unitId) {
+        const { error: falloEnlace } = await supabase.from('unit_items').insert({
+          unit_id: unitId,
+          type: 'material',
+          order_index: await siguienteOrdenUnidad(supabase, unitId),
+          content_item_id: nuevoItem.id,
+          required: obligatorio,
+        } as never)
+        if (falloEnlace) {
+          setError(`El archivo se subió pero no se pudo agregar a la unidad: ${falloEnlace.message}`)
+          return
+        }
+        await guardarComoPlantilla()
+        router.push(`/unidades-docente/${unitId}`)
+        return
+      }
+
+      setArchivo(null)
+      setTitulo('')
+      setDescripcionMat('')
+      setSemana('')
+      setAvisoSubida(prep.mensaje)
+      setFormAbierto(false)
+      await guardarComoPlantilla()
+      setVersion((v) => v + 1)
+    } catch {
+      setError('No se pudo procesar o subir el archivo. Revisa tu conexión e inténtalo otra vez.')
+    } finally {
+      setComprimiendo(false)
+      setSubiendo(false)
+    }
   }
 
   async function subirYoutube() {
@@ -370,25 +373,25 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
   }
 
   const [descargando, setDescargando] = useState<string | null>(null)
+  const [viendo, setViendo] = useState<Material | null>(null)
 
   async function descargar(m: Material) {
     if (!m.rutaStorage) return
     setDescargando(m.id)
-    // window.open después de un await lo bloquea casi siempre el navegador
-    // del teléfono (ya no cuenta como gesto del usuario) y el botón "no
-    // hace nada". Se abre la pestaña ANTES de esperar y después se le pone
-    // la URL -- mismo arreglo que ya usa la pantalla del estudiante.
-    const pestañaNueva = window.open('', '_blank')
     const { data: firmada } = await createClient().storage
       .from('contenido')
       .createSignedUrl(m.rutaStorage, 300, { download: nombreDescarga({ originalName: m.nombreOriginal, titulo: m.titulo, rutaStorage: m.rutaStorage }) })
     setDescargando(null)
     if (!firmada?.signedUrl) {
-      pestañaNueva?.close()
+      setError('No se pudo descargar el archivo. Intenta de nuevo.')
       return
     }
-    if (pestañaNueva) pestañaNueva.location.href = firmada.signedUrl
-    else window.open(firmada.signedUrl, '_blank', 'noopener,noreferrer')
+    const a = document.createElement('a')
+    a.href = firmada.signedUrl
+    a.download = nombreDescarga({ originalName: m.nombreOriginal, titulo: m.titulo, rutaStorage: m.rutaStorage })
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
   }
 
   if (cargando) {
@@ -437,6 +440,29 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
       </Link>
 
       <Regla delay={60} />
+
+      {viendo && viendo.rutaStorage && (
+        <div className="fixed inset-0 z-[80] overflow-y-auto bg-zr-bg px-4 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+          <div className="mx-auto max-w-3xl space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 truncate text-base font-bold text-zr-text">{viendo.titulo}</p>
+              <button
+                type="button"
+                onClick={() => setViendo(null)}
+                className="min-h-11 shrink-0 rounded-lg border border-zr-border px-4 text-sm font-bold text-zr-text"
+              >
+                Cerrar
+              </button>
+            </div>
+            <VisorMaterial
+              contentItemId={viendo.id}
+              tipo={viendo.tipo as TipoMaterial}
+              storagePath={viendo.rutaStorage}
+              registrarProgreso={false}
+            />
+          </div>
+        </div>
+      )}
 
       {avisoSubida && (
         <p className="rounded-lg border border-zr-blue/30 bg-zr-blue/10 px-4 py-3 text-sm font-medium text-zr-text">
@@ -675,11 +701,21 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                    {m.tipo !== 'enlace' && m.rutaStorage && (
+                      <button
+                        type="button"
+                        onClick={() => setViendo(m)}
+                        className="inline-flex min-h-11 items-center rounded-full bg-zr-blue px-4 text-xs font-bold text-white"
+                      >
+                        Ver
+                      </button>
+                    )}
                     {m.tipo !== 'enlace' && (
                       <button
+                        type="button"
                         onClick={() => descargar(m)}
                         disabled={descargando === m.id || !m.rutaStorage}
-                        className="rounded-full border border-zr-border px-3 py-1.5 text-xs font-bold text-zr-text disabled:opacity-50"
+                        className="inline-flex min-h-11 items-center rounded-full border border-zr-border px-3.5 text-xs font-bold text-zr-text disabled:opacity-50"
                       >
                         {descargando === m.id ? '…' : 'Descargar'}
                       </button>

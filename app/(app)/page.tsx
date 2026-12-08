@@ -16,6 +16,7 @@ import { leerCohorteVistaRecorridoCookie, leerModuloVistaRecorridoCookie } from 
 import type { UserRole } from '@/lib/types'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { useEsqueletoVisible } from '@/lib/useEsqueletoVisible'
+import { esErrorDeRed, listarDescargas, mb, type UnidadGuardada } from '@/lib/offline-unidades'
 
 interface ProximoSabado {
   sessionId: string
@@ -80,6 +81,8 @@ export default function Inicio() {
   // "Lo próximo" (19-nov-2026, propuesta C): exámenes y entregas por venir de
   // todos sus módulos (presencial y virtual), en una sola lista.
   const [proximos, setProximos] = useState<{ id: string; titulo: string; fecha: string; tipo: string; modulo: string; moduloId: string }[]>([])
+  const [modoSinConexion, setModoSinConexion] = useState(false)
+  const [descargasLocales, setDescargasLocales] = useState<UnidadGuardada[]>([])
 
   const hoy = new Date()
   const diaHoy = simulado ? 6 : diaSemanaISO(hoy)
@@ -104,7 +107,20 @@ export default function Inicio() {
         // sessionStorage puede fallar en modo privado; no es crítico.
       }
 
-      const { data: { user } } = await supabase.auth.getUser()
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setDescargasLocales(await listarDescargas().catch(() => []))
+        setModoSinConexion(true)
+        setCargando(false)
+        return
+      }
+
+      const { data: { user }, error: errUser } = await supabase.auth.getUser()
+      if (errUser && esErrorDeRed(errUser)) {
+        setDescargasLocales(await listarDescargas().catch(() => []))
+        setModoSinConexion(true)
+        setCargando(false)
+        return
+      }
       if (!user) {
         router.replace('/login')
         return
@@ -299,7 +315,11 @@ export default function Inicio() {
       setCargando(false)
     }
 
-    cargar()
+    cargar().catch(async () => {
+      setDescargasLocales(await listarDescargas().catch(() => []))
+      setModoSinConexion(true)
+      setCargando(false)
+    })
   }, [router])
 
   useEffect(() => {
@@ -311,6 +331,46 @@ export default function Inicio() {
   const mostrarEsqueleto = useEsqueletoVisible(cargando)
   if (mostrarEsqueleto) {
     return <PantallaEsqueleto />
+  }
+
+  if (modoSinConexion) {
+    return (
+      <div className="min-h-dvh bg-zr-bg px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
+        <div className="space-y-6">
+          <TarjetaHero
+            sobretitulo="Sin conexión"
+            titulo="Material guardado"
+            texto="No tienes internet ahora. Puedes abrir tus unidades descargadas sin conexión desde aquí."
+            icono={<IconoDocumento size={24} />}
+          />
+          <Link
+            href="/descargas"
+            className="flex min-h-14 w-full items-center justify-center rounded-xl bg-zr-blue px-5 text-base font-bold text-white"
+          >
+            Ir a mis descargas ({descargasLocales.length})
+          </Link>
+          {descargasLocales.length > 0 && (
+            <div className="space-y-3">
+              {descargasLocales.map((u) => (
+                <Link
+                  key={u.unitId}
+                  href={`/descargas?unidad=${encodeURIComponent(u.unitId)}`}
+                  className="zr-card flex min-h-14 items-center justify-between gap-3 p-4"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-zr-text">{u.titulo}</p>
+                    <p className="text-xs text-zr-text-muted">
+                      {u.items.length} material{u.items.length === 1 ? '' : 'es'} · {mb(u.bytes)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-bold text-zr-blue">Abrir ›</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    )
   }
 
   if (!validado) {

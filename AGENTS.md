@@ -33,7 +33,9 @@
   - Regenerar o mantener alineado `lib/database.types.ts` si cambia el esquema.
   - Agregar pasos al tutorial guiado en `lib/tour-pasos.ts` para toda pantalla o función nueva que un rol pueda no descubrir solo (`CLAUDE.md` A2).
   - Subir `APP_VERSION` en `lib/version.ts` cuando el bloque deje un cambio desplegable (`CLAUDE.md` §12.4).
+  - Actualizar `CLAUDE.md` en cada cambio que realice (sección §8/§10 y §14.1), documentando todo lo construido.
   - Correr `npm run typecheck` y las pruebas relevantes (`npm run test` / `npm run test:rls`) antes del traspaso.
+  - **Chequeos masivos / chequeos totales (`CLAUDE.md` §12.10):** NO los ejecuta el Agente 1 — son responsabilidad exclusiva del **Agente 2**. El Agente 1 solo construye, documenta y entrega el traspaso.
 
 ### Formato de traspaso (Handoff hacia el Agente 2)
 Al cerrar un bloque de trabajo, el Agente 1 entrega un resumen técnico conciso con:
@@ -116,4 +118,4 @@ Antes de dar por terminada una tarea o PR (`CLAUDE.md` §0.2, §12.1bis y §12.4
 - Confirmar que `APP_VERSION` en `lib/version.ts` fue incrementada.
 - Actualizar `CLAUDE.md` en el mismo PR si cambió el alcance o estado de un épico/sprint (§8 / §10) y añadir una fila en **§14.1 Historial por sesión de trabajo** con fecha, resumen breve y reportes generados en `docs/reportes/` (si aplica).
 - Respetar el gate obligatorio del Paso 4: Staging (`develop`) primero; Producción (`main`) **únicamente** tras confirmación explícita del usuario.
-- Cuando el coordinador pida un **"chequeo total"**, seguir exactamente el procedimiento definido en `CLAUDE.md` §12.10.
+- Cuando el coordinador pida un **"chequeo total"** o un **chequeo masivo**, lo ejecuta **únicamente el Agente 2**, siguiendo exactamente el procedimiento definido en `CLAUDE.md` §12.10.

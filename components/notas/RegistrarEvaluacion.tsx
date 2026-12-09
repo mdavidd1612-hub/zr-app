@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { BotonVolver } from '@/components/ui/BotonVolver'
 import { IconoReloj, IconoCerrar } from '@/components/ui/Iconos'
 import { esDireccionAcademica } from '@/lib/auth-helpers'
+import { mensajeError } from '@/lib/errores'
 import type { UserRole } from '@/lib/types'
 
 /**
@@ -38,6 +39,7 @@ interface Modulo {
   nombre: string
   orden: number
   programId: string
+  programaSiglas: string | null
 }
 
 interface Evaluacion {
@@ -46,8 +48,10 @@ interface Evaluacion {
   // Cohorte dueña de esta evaluación manual (migr. 198). Nunca null para lo
   // creado desde este formulario -- null es solo para lo sincronizado de un
   // examen/tarea digital compartido entre cohortes (migr. 193), que no se
-  // crea ni edita aquí.
+  // crea aquí, pero sí puede consultarse o ajustarse su porcentaje/escala sin
+  // perder su condición de compartida.
   cohortId: string | null
+  cohorteNombre: string | null
   moduloNombre: string
   examDate: string
   title: string
@@ -73,12 +77,13 @@ const ETIQUETA_KIND: Record<Tipo, string> = {
 const TIPOS: Tipo[] = ['examen', 'practica', 'prepractica', 'exposicion', 'participacion', 'otro']
 
 const CAMPO =
-  'w-full rounded-lg border border-zr-border bg-zr-bg px-3 py-2.5 text-sm text-zr-text focus:border-zr-blue focus:outline-none'
+  'min-h-11 w-full rounded-lg border border-zr-border bg-zr-bg px-3 py-2.5 text-sm text-zr-text focus:border-zr-blue focus:outline-none'
 
 type ExamenCrudo = {
   id: string; module_id: string; cohort_id: string | null; exam_date: string; title: string
   scale_max: number; passing_min: number; weight_pct: number; kind: string; kind_detail: string | null
   modules: { name: string } | null
+  cohorts: { name: string } | null
 }
 
 function aEvaluacion(e: ExamenCrudo): Evaluacion {
@@ -86,6 +91,7 @@ function aEvaluacion(e: ExamenCrudo): Evaluacion {
     id: e.id,
     moduleId: e.module_id,
     cohortId: e.cohort_id,
+    cohorteNombre: e.cohorts?.name ?? null,
     moduloNombre: e.modules?.name ?? '—',
     examDate: e.exam_date,
     title: e.title,
@@ -97,7 +103,7 @@ function aEvaluacion(e: ExamenCrudo): Evaluacion {
   }
 }
 
-const COLUMNAS = 'id, module_id, cohort_id, exam_date, title, scale_max, passing_min, weight_pct, kind, kind_detail, modules(name)'
+const COLUMNAS = 'id, module_id, cohort_id, exam_date, title, scale_max, passing_min, weight_pct, kind, kind_detail, modules(name), cohorts(name)'
 
 /**
  * `modo` 'direccion': Dirección Académica ve todos los programas y módulos.
@@ -129,6 +135,9 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
   const [peso, setPeso] = useState('')
   // Si hay un id, el formulario está editando esa evaluación (no creando una).
   const [editandoId, setEditandoId] = useState<string | null>(null)
+  // Si la evaluación en edición nació compartida en Aula Virtual (cohort_id === null),
+  // debe conservar cohort_id === null al guardar para no quitársela a otras cohortes.
+  const [editandoEsCompartida, setEditandoEsCompartida] = useState(false)
   // Rango del peso de la participación (system_config, en %).
   const [partMin, setPartMin] = useState(5)
   const [partMax, setPartMax] = useState(10)
@@ -184,7 +193,7 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
         idsModulos = ((mios ?? []) as unknown as string[])
       }
 
-      const consultaModulos = supabase.from('modules').select('id, name, order_index, program_id').order('order_index')
+      const consultaModulos = supabase.from('modules').select('id, name, order_index, program_id, programs(siglas)').order('order_index')
       const [{ data: cohs }, { data: mods }, { data: exs }, { data: cfg }] = await Promise.all([
         supabase.from('cohorts').select('id, name, program_id').eq('status', 'activa').order('name'),
         idsModulos ? consultaModulos.in('id', idsModulos.length ? idsModulos : ['00000000-0000-0000-0000-000000000000']) : consultaModulos,
@@ -198,17 +207,35 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
         if (c.key === 'module.participation_weight_min') setPartMin(pct)
         else setPartMax(pct)
       }
-      const listaModulos = (mods ?? []).map((m) => ({ id: m.id, nombre: m.name, orden: m.order_index, programId: m.program_id }))
+      const filasModulos = (mods ?? []) as unknown as {
+        id: string
+        name: string
+        order_index: number
+        program_id: string
+        programs: { siglas: string | null } | null
+      }[]
+      const listaModulos: Modulo[] = filasModulos.map((m) => ({
+        id: m.id,
+        nombre: m.name,
+        orden: m.order_index,
+        programId: m.program_id,
+        programaSiglas: m.programs?.siglas ?? null,
+      }))
       const programasPermitidos = new Set(listaModulos.map((m) => m.programId))
       const listaCohortes = (cohs ?? [])
         .filter((c) => modo === 'direccion' || esDireccion || programasPermitidos.has(c.program_id))
         .map((c) => ({ id: c.id, nombre: c.name, programId: c.program_id }))
       const idsPermitidos = new Set(listaModulos.map((m) => m.id))
+      const idsCohortesPermitidas = new Set(listaCohortes.map((c) => c.id))
       setCohortes(listaCohortes)
       setModulos(listaModulos)
       setEvaluaciones(
         ((exs ?? []) as unknown as ExamenCrudo[])
-          .filter((e) => modo === 'direccion' || esDireccion || idsPermitidos.has(e.module_id))
+          .filter((e) => {
+            if (modo === 'direccion' || esDireccion) return true
+            if (!idsPermitidos.has(e.module_id)) return false
+            return e.cohort_id === null || idsCohortesPermitidas.has(e.cohort_id)
+          })
           .map(aEvaluacion),
       )
       // Si solo hay un programa, se elige solo.
@@ -219,24 +246,89 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
     return () => { vigente = false }
   }, [router, modo])
 
+  useEffect(() => {
+    if (!historialAbierto) return
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHistorialAbierto(false)
+    }
+    window.addEventListener('keydown', alTeclear)
+    return () => window.removeEventListener('keydown', alTeclear)
+  }, [historialAbierto])
+
   const cohorteForm = cohortes.find((c) => c.id === cohorteId)
   const modulosForm = modulos.filter((m) => m.programId === cohorteForm?.programId)
   const unSoloPrograma = modo === 'profesor' && cohortes.length === 1
-  const cohorteFiltro = cohortes.find((c) => c.id === filtroCohorteId)
-  const modulosFiltro = modulos.filter((m) => m.programId === cohorteFiltro?.programId)
-  const idsModulosFiltro = new Set(modulosFiltro.map((m) => m.id))
 
+  // Incluye cohortes activas + cualquier cohorte histórica presente en evaluaciones
+  // (p. ej. cohortes ya finalizadas) para que nunca queden huérfanas en el filtro.
+  const cohortesFiltro: Cohorte[] = (() => {
+    const mapa = new Map<string, Cohorte>()
+    for (const c of cohortes) mapa.set(c.id, c)
+    for (const ev of evaluaciones) {
+      if (ev.cohortId && !mapa.has(ev.cohortId)) {
+        const mod = modulos.find((m) => m.id === ev.moduleId)
+        mapa.set(ev.cohortId, {
+          id: ev.cohortId,
+          nombre: ev.cohorteNombre ?? 'Cohorte anterior',
+          programId: mod?.programId ?? '',
+        })
+      }
+    }
+    return Array.from(mapa.values())
+  })()
+
+  const cohorteFiltro = cohortesFiltro.find((c) => c.id === filtroCohorteId)
+  const modulosDelProgramaFiltro = cohorteFiltro
+    ? modulos.filter((m) => m.programId === cohorteFiltro.programId)
+    : modulos
+  const idsModulosProgramaFiltro = new Set(modulosDelProgramaFiltro.map((m) => m.id))
+  const idsModulosEnEvaluacionesCohorte = filtroCohorteId
+    ? new Set(evaluaciones.filter((e) => e.cohortId === filtroCohorteId).map((e) => e.moduleId))
+    : null
+  const modulosFiltro = filtroCohorteId
+    ? modulos.filter((m) => idsModulosProgramaFiltro.has(m.id) || Boolean(idsModulosEnEvaluacionesCohorte?.has(m.id)))
+    : modulos
+  const hayVariosProgramas = new Set(modulos.map((m) => m.programId)).size > 1
+
+  function cambiarFiltroCohorte(nuevoCohorteId: string) {
+    setFiltroCohorteId(nuevoCohorteId)
+    if (!nuevoCohorteId || !filtroModuloId) return
+    const nuevaCohorte = cohortesFiltro.find((c) => c.id === nuevoCohorteId)
+    const modActual = modulos.find((m) => m.id === filtroModuloId)
+    const pertenecePorPrograma = Boolean(nuevaCohorte?.programId && modActual?.programId === nuevaCohorte.programId)
+    const pertenecePorEval = evaluaciones.some(
+      (e) => e.cohortId === nuevoCohorteId && e.moduleId === filtroModuloId,
+    )
+    if (!pertenecePorPrograma && !pertenecePorEval) {
+      setFiltroModuloId('')
+    }
+  }
+
+  function etiquetaModuloFiltro(m: Modulo): string {
+    const prefijo = !filtroCohorteId && hayVariosProgramas && m.programaSiglas ? `${m.programaSiglas} · ` : ''
+    return `${prefijo}Módulo ${m.orden} · ${m.nombre}`
+  }
+
+  // Filtra respetando AMBOS selectores y sin mezclar cohortes del mismo programa
+  // (p. ej. PTMA-2026-II vs PTMA-2026-III). Las evaluaciones compartidas
+  // (cohortId === null, Aula Virtual migr. 193) se incluyen solo para cohortes
+  // cuyo programa contiene ese módulo.
   const visibles = evaluaciones.filter((e) => {
-    if (filtroModuloId) return e.moduleId === filtroModuloId
-    if (filtroCohorteId) return idsModulosFiltro.has(e.moduleId)
+    if (filtroCohorteId) {
+      const perteneceACohorte = e.cohortId === filtroCohorteId
+        || (e.cohortId === null && idsModulosProgramaFiltro.has(e.moduleId))
+      if (!perteneceACohorte) return false
+    }
+    if (filtroModuloId && e.moduleId !== filtroModuloId) return false
     return true
   })
 
   // FIX dic-2026: solo cuenta evaluaciones de ESTA cohorte + las compartidas
-  // (cohort_id null, de Aula Virtual, migr. 193). Nunca las de otra cohorte
-  // del mismo programa aunque compartan module_id (p. ej. PTMA-2026-II y III).
+  // (cohort_id null, de Aula Virtual, migr. 193). Si se está editando una
+  // evaluación compartida (cohort_id === null), respeta el mismo tope global del
+  // trigger fn_validar_suma_pesos en Postgres.
   const evalsDelModulo = evaluaciones.filter(
-    (e) => e.moduleId === moduloId && (e.cohortId === cohorteId || e.cohortId === null),
+    (e) => e.moduleId === moduloId && ((editandoId && editandoEsCompartida) || e.cohortId === cohorteId || e.cohortId === null),
   )
   const sumaEvals = evalsDelModulo.filter((e) => e.id !== editandoId).reduce((t, e) => t + e.pesoPct, 0)
   const pesoNuevo = Number(peso.replace(',', '.')) || 0
@@ -244,6 +336,7 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
 
   function limpiarFormulario() {
     setEditandoId(null)
+    setEditandoEsCompartida(false)
     setTitulo('')
     setKindDetail('')
     setFecha('')
@@ -254,11 +347,21 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
   }
 
   function empezarEdicion(e: Evaluacion) {
-    // Usa la cohorte REAL de la evaluación (migr. 198) -- antes se adivinaba
-    // por programId, y con dos cohortes activas del mismo programa (p. ej.
-    // PTMA-2026-II y PTMA-2026-III) podía escoger la equivocada.
+    // Usa la cohorte REAL de la evaluación (migr. 198) -- y si es compartida
+    // (cohortId === null, Aula Virtual migr. 193), marca editandoEsCompartida
+    // para conservar cohort_id === null al guardar.
+    const esCompartida = e.cohortId === null
     setEditandoId(e.id)
-    if (e.cohortId) setCohorteId(e.cohortId)
+    setEditandoEsCompartida(esCompartida)
+    if (e.cohortId) {
+      setCohorteId(e.cohortId)
+    } else if (filtroCohorteId) {
+      setCohorteId(filtroCohorteId)
+    } else {
+      const mod = modulos.find((m) => m.id === e.moduleId)
+      const cohDelPrograma = mod ? cohortes.find((c) => c.programId === mod.programId) : undefined
+      if (cohDelPrograma) setCohorteId(cohDelPrograma.id)
+    }
     setModuloId(e.moduleId)
     setTitulo(e.title)
     setKind(e.kind)
@@ -273,7 +376,8 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
   }
 
   async function crear() {
-    if (!titulo.trim() || !cohorteId || !moduloId || !fecha) {
+    const requiereCohorte = !(editandoId && editandoEsCompartida)
+    if (!titulo.trim() || (requiereCohorte && !cohorteId) || !moduloId || !fecha) {
       setError('El nombre, el programa, el módulo y la fecha son obligatorios.')
       return
     }
@@ -282,7 +386,7 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
       return
     }
     if (kind === 'participacion' && (pesoNuevo < partMin || pesoNuevo > partMax)) {
-      setError(`La participación debe valer entre ${partMin} % y ${partMax } %.`)
+      setError(`La participación debe valer entre ${partMin} % y ${partMax} %.`)
       return
     }
     if (sumaTotal > 100) {
@@ -299,10 +403,10 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
     const supabase = createClient()
     const campos = {
       module_id: moduloId,
-      // Toda evaluación creada aquí es manual, de UNA cohorte (migr. 198) --
-      // nunca compartida (eso es solo para lo sincronizado de un examen/
-      // tarea digital, migr. 193, que no pasa por este formulario).
-      cohort_id: cohorteId,
+      // Toda evaluación nueva creada aquí es manual, de UNA cohorte (migr. 198).
+      // Si se edita una evaluación compartida de Aula Virtual (migr. 193),
+      // conserva cohort_id: null para que ninguna cohorte del programa la pierda.
+      cohort_id: editandoId && editandoEsCompartida ? null : cohorteId,
       exam_date: fecha,
       title: titulo.trim(),
       scale_max: Number(escala.replace(',', '.')) || 20,
@@ -316,7 +420,7 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
       : await supabase.from('manual_exam_definitions').insert(campos).select(COLUMNAS).single()
 
     if (fallo) {
-      setError(fallo.message)
+      setError(mensajeError(fallo.message))
       setGuardando(false)
       return
     }
@@ -352,10 +456,12 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
       if (fa) { setError('No se pudo borrar la tarea de Unidades. Intenta de nuevo.'); return }
     }
     const { error: fallo } = await supabase.from('manual_exam_definitions').delete().eq('id', id)
-    if (!fallo || origen?.source_exam_id) {
-      setEvaluaciones((ex) => ex.filter((e) => e.id !== id))
-      setTocadas((prev) => { const s = new Set(prev); s.delete(id); return s })
+    if (fallo && !origen?.source_exam_id) {
+      setError(mensajeError(fallo.message))
+      return
     }
+    setEvaluaciones((ex) => ex.filter((e) => e.id !== id))
+    setTocadas((prev) => { const s = new Set(prev); s.delete(id); return s })
     if (editandoId === id) limpiarFormulario()
   }
 
@@ -378,34 +484,47 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
   // Evaluaciones de esta sesión (modo direccion): solo las que se tocaron ahora.
   const listaSesion = evaluaciones.filter((e) => tocadas.has(e.id))
 
-  const tarjetaEval = (e: Evaluacion) => (
-    <div key={e.id} className="zr-card flex items-center justify-between gap-3 p-4">
-      <div className="min-w-0">
-        <p className="text-sm font-semibold text-zr-text">
-          {e.title}{' '}
-          <span className="text-xs font-normal text-zr-text-muted">
-            · {e.kind === 'otro' && e.kindDetail ? `Otro: ${e.kindDetail}` : ETIQUETA_KIND[e.kind]}
-          </span>
-        </p>
-        <p className="text-xs text-zr-text-muted">
-          {/* FIX dic-2026: usa cohort_id real en vez de adivinar por programa */}
-          {cohortes.find((c) => c.id === e.cohortId)?.nombre ?? '—'} ·{' '}
-          {e.moduloNombre} · {e.examDate} · Vale {e.pesoPct} % · Escala {e.scaleMax} · Mínimo {e.passingMin}
-        </p>
+  const hayFiltroActivo = Boolean(filtroCohorteId || filtroModuloId)
+
+  const tarjetaEval = (e: Evaluacion) => {
+    const nombreCohorte = e.cohortId
+      ? (e.cohorteNombre ?? cohortesFiltro.find((c) => c.id === e.cohortId)?.nombre ?? 'Cohorte anterior')
+      : 'Compartida (Aula Virtual)'
+    return (
+      <div key={e.id} className="zr-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="break-words text-sm font-semibold text-zr-text">
+            {e.title}{' '}
+            <span className="text-xs font-normal text-zr-text-muted">
+              · {e.kind === 'otro' && e.kindDetail ? `Otro: ${e.kindDetail}` : ETIQUETA_KIND[e.kind]}
+            </span>
+          </p>
+          <p className="mt-0.5 break-words text-xs leading-relaxed text-zr-text-muted">
+            {nombreCohorte} · {e.moduloNombre} · {e.examDate} · Vale {e.pesoPct} % · Escala {e.scaleMax} · Mínimo {e.passingMin}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+          <button
+            type="button"
+            onClick={() => empezarEdicion(e)}
+            className="inline-flex min-h-11 items-center rounded-lg border border-zr-blue/40 bg-zr-blue/10 px-3.5 text-xs font-bold text-zr-blue-mid transition-colors hover:bg-zr-blue/15"
+          >
+            Editar
+          </button>
+          <button
+            type="button"
+            onClick={() => borrar(e.id)}
+            className="inline-flex min-h-11 items-center rounded-lg border border-zr-error/35 px-3.5 text-xs font-bold text-zr-error transition-colors hover:bg-zr-error/10"
+          >
+            Quitar
+          </button>
+        </div>
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        <button onClick={() => empezarEdicion(e)} className="text-xs font-bold text-zr-blue-mid">
-          Editar
-        </button>
-        <button onClick={() => borrar(e.id)} className="text-xs font-bold text-zr-error">
-          Quitar
-        </button>
-      </div>
-    </div>
-  )
+    )
+  }
 
   return (
-    <div className="space-y-8 px-5 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-10">
+    <div className="mx-auto max-w-3xl space-y-8 px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(3.5rem+env(safe-area-inset-top))]">
       <BotonVolver href={modo === 'profesor' ? '/notas-docente' : '/notas-academicas'} />
 
       <header>
@@ -430,7 +549,13 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
           {editandoId ? 'Editando evaluación' : 'Nueva evaluación'}
         </p>
 
-        {!unSoloPrograma && (
+        {editandoId && editandoEsCompartida && (
+          <p className="rounded-lg border border-zr-blue/30 bg-zr-blue/10 px-3.5 py-2.5 text-xs text-zr-text">
+            Evaluación compartida desde Aula Virtual — aplica a todas las cohortes de este módulo.
+          </p>
+        )}
+
+        {!unSoloPrograma && !(editandoId && editandoEsCompartida) && (
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase text-zr-text-muted">Programa</label>
           <Select
@@ -451,11 +576,11 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
           <Select
             value={moduloId}
             onChange={(e) => setModuloId(e.target.value)}
-            disabled={!cohorteId}
+            disabled={(!cohorteId && !(editandoId && editandoEsCompartida)) || Boolean(editandoId && editandoEsCompartida)}
             className={`${CAMPO} disabled:opacity-50`}
           >
-            <option value="">{cohorteId ? 'Elige el módulo…' : 'Primero elige el programa'}</option>
-            {modulosForm.map((m) => (
+            <option value="">{cohorteId || (editandoId && editandoEsCompartida) ? 'Elige el módulo…' : 'Primero elige el programa'}</option>
+            {(editandoId && editandoEsCompartida ? modulos : modulosForm).map((m) => (
               <option key={m.id} value={m.id}>Módulo {m.orden} · {m.nombre}</option>
             ))}
           </Select>
@@ -473,18 +598,24 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
 
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase text-zr-text-muted">Tipo</label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {TIPOS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setKind(k)}
-                className={`min-h-11 rounded-lg border px-1 text-xs font-bold ${kind === k ? 'border-zr-blue bg-zr-blue text-white' : 'border-zr-border text-zr-text-muted'}`}
-              >
-                {ETIQUETA_KIND[k]}
-              </button>
-            ))}
-          </div>
+          {kind === 'tarea' ? (
+            <p className="flex min-h-11 items-center rounded-lg border border-zr-blue/40 bg-zr-blue/12 px-3.5 text-xs font-bold text-zr-text">
+              {ETIQUETA_KIND.tarea}
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {TIPOS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKind(k)}
+                  className={`min-h-11 rounded-lg border px-1 text-xs font-bold ${kind === k ? 'border-zr-blue bg-zr-blue text-white' : 'border-zr-border text-zr-text-muted'}`}
+                >
+                  {ETIQUETA_KIND[k]}
+                </button>
+              ))}
+            </div>
+          )}
           {kind === 'otro' && (
             <input
               value={kindDetail}
@@ -527,11 +658,11 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
 
         <div className="flex gap-2">
           {editandoId && (
-            <button onClick={limpiarFormulario} className="rounded-lg border border-zr-border px-4 py-2.5 text-sm font-bold text-zr-text">
+            <button type="button" onClick={limpiarFormulario} className="min-h-11 rounded-lg border border-zr-border px-4 py-2.5 text-sm font-bold text-zr-text">
               Cancelar
             </button>
           )}
-          <button onClick={crear} disabled={guardando} className="flex-1 rounded-lg bg-zr-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+          <button type="button" onClick={crear} disabled={guardando} className="min-h-11 flex-1 rounded-lg bg-zr-blue px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">
             {guardando ? 'Guardando…' : editandoId ? 'Guardar cambios' : 'Registrar'}
           </button>
         </div>
@@ -539,11 +670,15 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
 
       {esSesion ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
               Evaluaciones registradas ({listaSesion.length})
             </p>
-            <button type="button" onClick={() => setHistorialAbierto(true)} className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-zr-blue-mid">
+            <button
+              type="button"
+              onClick={() => setHistorialAbierto(true)}
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-zr-blue/35 bg-zr-blue/10 px-3 text-xs font-bold text-zr-blue-mid transition-colors hover:bg-zr-blue/15"
+            >
               <IconoReloj size={16} />
               Historial de evaluaciones
             </button>
@@ -559,17 +694,28 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
-            Evaluaciones registradas ({visibles.length})
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <Select value={filtroCohorteId} onChange={(e) => { setFiltroCohorteId(e.target.value); setFiltroModuloId('') }} className={CAMPO}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
+              Evaluaciones registradas ({visibles.length})
+            </p>
+            {hayFiltroActivo && (
+              <button
+                type="button"
+                onClick={() => { setFiltroCohorteId(''); setFiltroModuloId('') }}
+                className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-bold text-zr-blue-mid hover:bg-zr-blue/10"
+              >
+                Ver todas
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+            <Select value={filtroCohorteId} onChange={(e) => cambiarFiltroCohorte(e.target.value)} className={CAMPO}>
               <option value="">Todos los programas</option>
-              {cohortes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              {cohortesFiltro.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </Select>
-            <Select value={filtroModuloId} onChange={(e) => setFiltroModuloId(e.target.value)} disabled={!filtroCohorteId} className={`${CAMPO} disabled:opacity-50`}>
+            <Select value={filtroModuloId} onChange={(e) => setFiltroModuloId(e.target.value)} disabled={modulosFiltro.length === 0} className={`${CAMPO} disabled:opacity-50`}>
               <option value="">Todos los módulos</option>
-              {modulosFiltro.map((m) => <option key={m.id} value={m.id}>Módulo {m.orden} · {m.nombre}</option>)}
+              {modulosFiltro.map((m) => <option key={m.id} value={m.id}>{etiquetaModuloFiltro(m)}</option>)}
             </Select>
           </div>
           {visibles.length === 0 && <p className="text-sm text-zr-text-muted">No hay evaluaciones con ese filtro.</p>}
@@ -579,28 +725,49 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
 
       {historialAbierto && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 backdrop-blur-md sm:items-center sm:p-5" onClick={() => setHistorialAbierto(false)}>
-          <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 rounded-t-2xl border border-white/15 bg-zr-surface/95 p-6 pb-8 shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:rounded-2xl sm:pb-6">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Historial de evaluaciones"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 rounded-t-2xl border border-white/15 bg-zr-surface/95 p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:rounded-2xl sm:p-6 sm:pb-6"
+          >
             <div className="flex items-center justify-between gap-3">
               <p className="zr-display text-xl text-zr-text">Historial de evaluaciones</p>
-              <button type="button" onClick={() => setHistorialAbierto(false)} className="shrink-0 text-zr-text-muted" aria-label="Cerrar">
+              <button
+                type="button"
+                onClick={() => setHistorialAbierto(false)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zr-text-muted transition-colors hover:bg-white/10 hover:text-zr-text"
+                aria-label="Cerrar"
+              >
                 <IconoCerrar size={22} />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Select value={filtroCohorteId} onChange={(e) => { setFiltroCohorteId(e.target.value); setFiltroModuloId('') }} className={CAMPO}>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+              <Select value={filtroCohorteId} onChange={(e) => cambiarFiltroCohorte(e.target.value)} className={CAMPO}>
                 <option value="">Todos los programas</option>
-                {cohortes.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                {cohortesFiltro.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </Select>
-              <Select value={filtroModuloId} onChange={(e) => setFiltroModuloId(e.target.value)} disabled={!filtroCohorteId} className={`${CAMPO} disabled:opacity-50`}>
+              <Select value={filtroModuloId} onChange={(e) => setFiltroModuloId(e.target.value)} disabled={modulosFiltro.length === 0} className={`${CAMPO} disabled:opacity-50`}>
                 <option value="">Todos los módulos</option>
-                {modulosFiltro.map((m) => <option key={m.id} value={m.id}>Módulo {m.orden} · {m.nombre}</option>)}
+                {modulosFiltro.map((m) => <option key={m.id} value={m.id}>{etiquetaModuloFiltro(m)}</option>)}
               </Select>
             </div>
-            <div className="flex flex-col gap-3 overflow-y-auto">
-              <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
-                {visibles.length} evaluación{visibles.length === 1 ? '' : 'es'}
-              </p>
+            <div className="flex flex-col gap-3 overflow-y-auto pr-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
+                  {visibles.length} evaluación{visibles.length === 1 ? '' : 'es'}
+                </p>
+                {hayFiltroActivo && (
+                  <button
+                    type="button"
+                    onClick={() => { setFiltroCohorteId(''); setFiltroModuloId('') }}
+                    className="inline-flex min-h-9 items-center rounded-lg px-2.5 text-xs font-bold text-zr-blue-mid transition-colors hover:bg-zr-blue/10"
+                  >
+                    Ver todas
+                  </button>
+                )}
+              </div>
               {visibles.length === 0
                 ? <p className="text-sm text-zr-text-muted">No hay evaluaciones con ese filtro.</p>
                 : visibles.map(tarjetaEval)}

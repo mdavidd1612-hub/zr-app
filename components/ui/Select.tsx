@@ -76,9 +76,15 @@ export function Select({
 
   useEffect(() => {
     if (!abierto) return
-    const alTeclear = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(false) }
-    window.addEventListener('keydown', alTeclear)
-    return () => window.removeEventListener('keydown', alTeclear)
+    const alTeclear = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        setAbierto(false)
+      }
+    }
+    window.addEventListener('keydown', alTeclear, true)
+    return () => window.removeEventListener('keydown', alTeclear, true)
   }, [abierto])
 
   return (
@@ -90,7 +96,7 @@ export function Select({
         onClick={() => setAbierto(true)}
         aria-haspopup="listbox"
         aria-expanded={abierto}
-        className={`${className} flex items-center justify-between gap-2 text-left`}
+        className={`${className} flex min-h-11 min-w-0 items-center justify-between gap-2 overflow-hidden text-left`}
       >
         <span className={`min-w-0 truncate ${actual && actual.value !== '' ? '' : 'text-zr-text-muted'}`}>
           {actual?.etiqueta ?? ''}
@@ -102,12 +108,17 @@ export function Select({
 
       {abierto && typeof document !== 'undefined' && createPortal(
         <div
-          className="zr-backdrop-in fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-5"
-          onClick={() => setAbierto(false)}
+          className="zr-backdrop-in fixed inset-0 z-[120] flex items-center justify-center bg-black/60 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))]"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            setAbierto(false)
+          }}
         >
           <div
             role="listbox"
-            className="max-h-[70dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-zr-border bg-zr-surface p-2 shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
+            className="max-h-[70dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-zr-surface/95 p-2 shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+            onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
           >
             {opciones.length === 0 && (
@@ -126,12 +137,12 @@ export function Select({
                     onChange({ target: { value: o.value } })
                     setAbierto(false)
                   }}
-                  className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-4 text-left text-sm disabled:opacity-40 ${
+                  className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left text-sm transition-colors hover:bg-white/5 disabled:opacity-40 ${
                     elegida ? 'bg-zr-blue/15 font-bold text-zr-text' : 'font-medium text-zr-text'
                   } ${o.value === '' ? 'text-zr-text-muted' : ''}`}
                 >
-                  <span>{o.etiqueta}</span>
-                  {elegida && <span className="text-zr-blue">✓</span>}
+                  <span className="min-w-0 break-words">{o.etiqueta}</span>
+                  {elegida && <span className="shrink-0 text-zr-blue-mid">✓</span>}
                 </button>
               )
             })}

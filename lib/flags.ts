@@ -18,3 +18,8 @@ export const CASOS_HABILITADO = false
 // no está funcionando. Solo se oculta el acceso del Inicio; la pantalla y su código
 // quedan intactos. Se reactiva con `true`.
 export const ELECTUDE_HABILITADO = false
+
+// Prototipo de casos sintéticos, casos reales de práctica y evaluación práctica
+// digital: retenido exclusivamente en Staging (develop / zr-staging). En Producción
+// (main / zr-prod) permanece apagado en false hasta autorización expresa.
+export const PROTOTIPO_PRACTICAS_HABILITADO = false

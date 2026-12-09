@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { CASOS_HABILITADO } from '@/lib/flags'
+import { CASOS_HABILITADO, PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
 import { Marco } from '@/components/ui/Marco'
 import { BannerSimulacion } from '@/components/ui/BannerSimulacion'
 import { Tour } from '@/components/ui/Tour'
@@ -12,7 +12,7 @@ import { PASOS_POR_ROL, PASOS_DIRECCION_UNIDADES, SIN_PASOS_DE_TOUR } from '@/li
 import { leerVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import { NAV_DIRECCION, NAV_SUPER, TODAS_DIRECCION, TODAS_SUPER } from '@/lib/nav-direccion'
 import {
-  IconoPanel, IconoCalendario, IconoProgreso, IconoVideo, IconoPerfil, IconoExamen,
+  IconoPanel, IconoCalendario, IconoProgreso, IconoVideo, IconoPerfil, IconoExamen, IconoDuda, IconoCalificar,
 } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
@@ -26,13 +26,13 @@ import type { UserRole } from '@/lib/types'
  */
 
 const NAV_BASE: { href: string; label: string; Icono: typeof IconoPanel; tambienEn?: string[] }[] = [
-  { href: '/hoy',                label: 'Hoy',      Icono: IconoPanel },
+  { href: '/hoy',                label: 'Hoy',      Icono: IconoPanel, tambienEn: ['/comunicados'] },
   // "Mi módulo" (19-nov-2026, propuesta A del estudio de unificar pantallas):
   // Unidades, Notas, Dudas y Feedback son pestañas de un mismo lugar
   // (components/ui/ContextoDocente.tsx), así el profesor elige el módulo una
   // sola vez. Antes eran 4 entradas del menú y en cada una volvía a elegir.
   { href: '/unidades-docente',   label: 'Mi módulo', Icono: IconoVideo,
-    tambienEn: ['/notas-docente', '/dudas-docente', '/feedback-modulo-docente', '/temario-docente', '/notas'] },
+    tambienEn: ['/notas-docente', '/dudas-docente', '/feedback-modulo-docente', '/temario-docente', '/notas', ...(PROTOTIPO_PRACTICAS_HABILITADO ? ['/practicas'] : [])] },
   { href: '/calendario-docente', label: 'Calendario', Icono: IconoCalendario },
   // Lista de exámenes para publicar/editar/corregir (crear sigue siendo dentro
   // de una unidad). Ver la historia en git: antes no había acceso desde el menú.
@@ -45,6 +45,16 @@ const NAV_BASE: { href: string; label: string; Icono: typeof IconoPanel; tambien
 // pasó revisión de los profesores. Se quita del menú, no solo de la pantalla
 // — un ícono que lleva a nada confunde más que no tenerlo.
 const NAV = CASOS_HABILITADO ? NAV_BASE : NAV_BASE.filter((i) => i.href !== '/casos-docente')
+
+const TODAS_PROFESOR = [
+  { ...NAV[0], grupo: 'General' },
+  { href: '/comunicados', label: 'Comunicados', Icono: IconoDuda, grupo: 'General' },
+  { ...NAV[1], grupo: 'Docencia' },
+  ...(PROTOTIPO_PRACTICAS_HABILITADO ? [{ href: '/practicas', label: 'Prácticas (prototipo)', Icono: IconoCalificar, grupo: 'Docencia' }] : []),
+  { ...NAV[2], grupo: 'Docencia' },
+  { ...NAV[3], grupo: 'Docencia' },
+  { ...NAV[4], grupo: 'Cuenta' },
+]
 
 export default function ProfesorLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
@@ -163,7 +173,7 @@ export default function ProfesorLayout({ children }: { children: React.ReactNode
   const itemsBarra = propioMenu ? (rolStaff === 'super_admin' ? NAV_SUPER : NAV_DIRECCION) : NAV
   const todasLasSecciones = propioMenu
     ? (rolStaff === 'super_admin' ? TODAS_SUPER : TODAS_DIRECCION)
-    : undefined
+    : TODAS_PROFESOR
 
   return (
     <Marco items={itemsBarra} todasLasSecciones={todasLasSecciones} sinNavegacion={escaneando}>

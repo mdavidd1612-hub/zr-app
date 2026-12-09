@@ -41,11 +41,22 @@ import type { UserRole } from '@/lib/types'
 const NAV: ItemBarra[] = [
   // Barra de 5 (19-nov-2026, propuesta E): "Mi módulo" (con Malla y Mi
   // progreso como pestañas) se abre desde una tarjeta de Inicio.
-  { href: '/',          label: 'Inicio',    Icono: IconoInicio, tambienEn: ['/clases', '/malla', '/progreso'] },
+  { href: '/',          label: 'Inicio',    Icono: IconoInicio, tambienEn: ['/clases', '/malla', '/progreso', '/comunicados'] },
   { href: '/unidades',  label: 'Unidades',  Icono: IconoVideo, tambienEn: ['/examenes', '/descargas', '/calendario'] },
   { href: '/notas',     label: 'Notas',     Icono: IconoNotas },
   { href: '/dudas',     label: 'Dudas',     Icono: IconoDuda },
   { href: '/perfil',    label: 'Perfil',    Icono: IconoPerfil },
+]
+
+// En PC (barra lateral) y menú ☰ se ofrece también acceso directo a Avisos
+// sin romper el límite de 5 botones en la píldora móvil.
+const TODAS_ESTUDIANTE: ItemBarra[] = [
+  { ...NAV[0], grupo: 'General' },
+  { href: '/comunicados', label: 'Avisos', Icono: IconoDuda, grupo: 'General' },
+  { ...NAV[1], grupo: 'Mi formación' },
+  { ...NAV[2], grupo: 'Mi formación' },
+  { ...NAV[3], grupo: 'Mi formación' },
+  { ...NAV[4], grupo: 'Cuenta' },
 ]
 
 // Mientras administración no valida al estudiante (firma física de la
@@ -315,9 +326,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     router.replace('/login')
   }
 
+  const todasVista = noSolvente
+    ? TODAS_ESTUDIANTE.map((i) => (i.href === '/' || i.href === '/perfil' ? i : { ...i, bloqueado: true }))
+    : TODAS_ESTUDIANTE
+
   return (
     <Marco
       items={validado ? itemsVista : NAV_PENDIENTE}
+      todasLasSecciones={validado ? todasVista : NAV_PENDIENTE}
       deslizable={validado}
       sinNavegacion={enExamen || enOnboarding}
       alTocarBloqueado={() => setAvisoAbierto(true)}

@@ -112,6 +112,11 @@ export async function proxy(request: NextRequest) {
   const esRutaDeEstudiante = empiezaConAlguna(pathname, RUTAS_ESTUDIANTE) || esNotasEstudiante(pathname)
   const esRutaDeProfesor = empiezaConAlguna(pathname, RUTAS_PROFESOR) || esNotasProfesor(pathname)
   const esRutaDeAdmin = empiezaConAlguna(pathname, RUTAS_ADMIN)
+  const esRutaComunicados = pathname === '/comunicados' || pathname.startsWith('/comunicados/')
+
+  if (esRutaComunicados && !['estudiante', 'profesor', 'admin', 'direccion_academica', 'super_admin'].includes(role)) {
+    return redirigirConSesion(new URL(INICIO_POR_ROL[role] ?? '/', request.url), response)
+  }
 
   // Vistas de recorrido (a pedido explícito del coordinador, docs/19_...):
   // administración, dirección académica y super_admin pueden recorrer la

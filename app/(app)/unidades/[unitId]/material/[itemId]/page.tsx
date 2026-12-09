@@ -8,16 +8,18 @@ import { Encabezado, Etiqueta } from '@/components/ui/Editorial'
 import { BotonVolver } from '@/components/ui/BotonVolver'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { VisorMaterial } from '@/components/ui/VisorMaterial'
-import { IconoExamen, IconoCheck } from '@/components/ui/Iconos'
-import type { TipoMaterial } from '@/lib/material'
+import { IconoExamen, IconoCheck, IconoDescargar } from '@/components/ui/Iconos'
+import { nombreDescarga, registrarEvento, type TipoMaterial } from '@/lib/material'
 import { esErrorDeRed, leerArchivoLocal, unidadDescargada } from '@/lib/offline-unidades'
 
 interface Material {
   title: string
   type: TipoMaterial
   storage_path: string | null
+  original_name: string | null
   external_url: string | null
   description: string | null
+  allow_download: boolean
   check_quiz_id: string | null
 }
 
@@ -34,6 +36,8 @@ export default function MaterialDeUnidad() {
   const [completado, setCompletado] = useState(false)
   const [validado, setValidado] = useState(false)
   const [copiaLocal, setCopiaLocal] = useState<{ blob: Blob; storagePath: string; tipo: TipoMaterial; titulo: string } | null>(null)
+  const [descargando, setDescargando] = useState(false)
+  const [errorDescarga, setErrorDescarga] = useState<string | null>(null)
   const userIdRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -79,7 +83,7 @@ export default function MaterialDeUnidad() {
 
       const { data, error: errData } = await supabase
         .from('content_items')
-        .select('title, type, storage_path, external_url, description, check_quiz_id, check_quiz:exams!content_items_check_quiz_id_fkey(title)')
+        .select('title, type, storage_path, original_name, external_url, description, allow_download, check_quiz_id, check_quiz:exams!content_items_check_quiz_id_fkey(title)')
         .eq('id', itemId)
         .maybeSingle()
 
@@ -146,6 +150,31 @@ export default function MaterialDeUnidad() {
     return () => clearInterval(id)
   }, [material?.check_quiz_id, completado, itemId])
 
+  async function descargarArchivo() {
+    if (!material?.allow_download || !material.storage_path || material.type === 'enlace') return
+    setErrorDescarga(null)
+    setDescargando(true)
+    const pestañaNueva = window.open('', '_blank')
+    const nombre = nombreDescarga({
+      originalName: material.original_name,
+      titulo: material.title,
+      rutaStorage: material.storage_path,
+    })
+    const { data: firmada } = await createClient().storage
+      .from('contenido')
+      .createSignedUrl(material.storage_path, 300, { download: nombre })
+    setDescargando(false)
+    if (!firmada?.signedUrl) {
+      pestañaNueva?.close()
+      void registrarEvento({ contentId: itemId, event: 'descargar', outcome: 'error_url', viewer: 'descarga', fileType: material.type })
+      setErrorDescarga('No se pudo preparar la descarga. Revisa tu conexión e intenta de nuevo.')
+      return
+    }
+    void registrarEvento({ contentId: itemId, event: 'descargar', outcome: 'abierto', viewer: 'descarga', fileType: material.type })
+    if (pestañaNueva) pestañaNueva.location.href = firmada.signedUrl
+    else window.open(firmada.signedUrl, '_blank', 'noopener,noreferrer')
+  }
+
   if (cargando) return <PantallaEsqueleto />
 
   if (copiaLocal) {
@@ -191,7 +220,28 @@ export default function MaterialDeUnidad() {
       <div className="space-y-8">
         <BotonVolver href={`/unidades/${unitId}`} />
 
-        <Encabezado sobretitulo="Material" titulo={material.title} descripcion={material.description ?? undefined} />
+        <Encabezado
+          sobretitulo="Material"
+          titulo={material.title}
+          descripcion={material.description ?? undefined}
+          accion={material.allow_download && material.storage_path && material.type !== 'enlace' ? (
+            <button
+              type="button"
+              onClick={descargarArchivo}
+              disabled={descargando}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-zr-border bg-zr-surface px-4 text-sm font-bold text-zr-text transition-colors hover:border-zr-blue/60 disabled:opacity-50"
+            >
+              <IconoDescargar size={16} />
+              {descargando ? 'Preparando…' : 'Descargar archivo'}
+            </button>
+          ) : undefined}
+        />
+
+        {errorDescarga && (
+          <p className="rounded-xl border border-zr-error/40 bg-zr-error/10 px-4 py-3 text-sm font-medium text-zr-error">
+            {errorDescarga}
+          </p>
+        )}
 
         <VisorMaterial
           contentItemId={itemId}

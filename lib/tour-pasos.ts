@@ -1,3 +1,4 @@
+import { PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
 import type { UserRole } from '@/lib/types'
 
 /**
@@ -178,6 +179,9 @@ const ESTUDIANTE: PasoTour[] = [
   { id: 'estudiante-dudas', ruta: '/dudas', targetId: 'tour-dudas',
     titulo: 'Dudas',
     texto: 'Si algo no te quedó claro, escríbelo aquí como pregunta. Tu profesor las responde el sábado.' },
+  { id: 'estudiante-comunicados', ruta: '/', targetId: 'tour-comunicados',
+    titulo: 'Avisos importantes',
+    texto: 'Aquí ves los comunicados oficiales de Dirección Académica para tu cohorte o toda la academia, y marcas cuáles ya leíste.' },
   { id: 'estudiante-carnet', ruta: '/perfil', targetId: 'tour-carnet',
     titulo: 'Tu carnet',
     texto: 'Y aquí tu carnet digital. La asistencia la marcas escaneando el código que muestra administración en pantalla.' },
@@ -319,6 +323,14 @@ const PROFESOR: PasoTour[] = [
   { id: 'profesor-mi-modulo', ruta: '/unidades-docente', targetId: null,
     titulo: 'Mi módulo',
     texto: 'Unidades, Notas, Dudas y Feedback están juntos aquí, en pestañas. Eliges el módulo una vez y cambias de pestaña sin volver a elegirlo. Lo que está en curso sale primero.' },
+  { id: 'profesor-permitir-descarga', ruta: '/contenido-docente', targetId: null,
+    titulo: 'Descarga opcional por material',
+    texto: 'Al subir o editar un archivo puedes activar «Permitir descarga a estudiantes». Viene desactivado por defecto para que solo lo vean dentro de la app.' },
+  ...(PROTOTIPO_PRACTICAS_HABILITADO ? [{
+    id: 'profesor-practicas-prototipo', ruta: '/practicas', targetId: 'tour-practicas-tabs',
+    titulo: 'Prácticas y evaluación digital',
+    texto: 'Espacio de prototipado para crear casos sintéticos, documentar el caso real del taller del día y evaluar con checklist observable (70 %) más defensa técnica (30 %).',
+  }] : []),
   ...NOVEDADES_PROFESOR,
 ]
 
@@ -353,6 +365,9 @@ const ADMIN: PasoTour[] = [
   { id: 'admin-planificacion', ruta: '/calendario-general', targetId: null,
     titulo: 'Planificación',
     texto: 'En "Trimestre", "Semestre" o "Año" ves todos los cortes y cursos como en la hoja de Excel: una fila por corte, una columna por semana y cada módulo con su profesor.' },
+  { id: 'admin-comunicados', ruta: '/comunicados', targetId: null,
+    titulo: 'Comunicados académicos',
+    texto: 'Publica avisos oficiales para toda la academia o una cohorte activa, notifica a los destinatarios y revisa cuántos estudiantes ya los leyeron.' },
 ]
 
 const VENDEDOR: PasoTour[] = [

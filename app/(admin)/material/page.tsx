@@ -59,6 +59,7 @@ interface Material {
   subidoPor: string | null
   autor: string | null
   estadoAprobacion: 'aprobado' | 'pendiente' | 'rechazado'
+  permitirDescarga: boolean
 }
 
 export default function MaterialAdmin() {
@@ -90,6 +91,8 @@ export default function MaterialAdmin() {
   const [avisoSubida, setAvisoSubida] = useState<string | null>(null)
   const [titulo, setTitulo] = useState('')
   const [semana, setSemana] = useState<number | ''>('')
+  const [permitirDescarga, setPermitirDescarga] = useState(false)
+  const [cambiandoDescargaId, setCambiandoDescargaId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [formAbierto, setFormAbierto] = useState(false)
 
@@ -136,7 +139,7 @@ export default function MaterialAdmin() {
       const [{ data: pend }, { data: cohs }] = await Promise.all([
         supabase
           .from('content_items')
-          .select('id, title, week_number, is_published, size_bytes, storage_path, original_name, type, created_at, uploaded_by, approval_status, profiles!content_items_uploaded_by_fkey(full_name), modules(name)')
+          .select('id, title, week_number, is_published, size_bytes, storage_path, original_name, type, created_at, uploaded_by, approval_status, allow_download, profiles!content_items_uploaded_by_fkey(full_name), modules(name)')
           .eq('approval_status', 'pendiente')
           .order('created_at', { ascending: false }),
         supabase.from('cohorts').select('id, name, current_module_id, program_id, modules(name)').eq('status', 'activa'),
@@ -149,6 +152,7 @@ export default function MaterialAdmin() {
         id: string; title: string; week_number: number | null
         is_published: boolean; size_bytes: number | null; storage_path: string | null; original_name: string | null; type: string; created_at: string
         uploaded_by: string | null; approval_status: 'aprobado' | 'pendiente' | 'rechazado'
+        allow_download: boolean
         profiles: { full_name: string } | null
         modules: { name: string } | null
       }[]
@@ -168,6 +172,7 @@ export default function MaterialAdmin() {
           subidoPor: m.uploaded_by,
           autor: m.profiles?.full_name ?? null,
           estadoAprobacion: m.approval_status,
+          permitirDescarga: !!m.allow_download,
         })),
       )
 
@@ -206,7 +211,7 @@ export default function MaterialAdmin() {
         .or(`cohort_id.is.null,cohort_id.eq.${programa.id}`)
       const consultaItems = supabase
         .from('content_items')
-        .select('id, title, week_number, is_published, size_bytes, storage_path, original_name, type, created_at, uploaded_by, approval_status, profiles!content_items_uploaded_by_fkey(full_name)')
+        .select('id, title, week_number, is_published, size_bytes, storage_path, original_name, type, created_at, uploaded_by, approval_status, allow_download, profiles!content_items_uploaded_by_fkey(full_name)')
         .eq('module_id', programa.moduloId)
         // Material de este programa (cohorte) o general (sin programa).
         .or(`cohort_id.is.null,cohort_id.eq.${programa.id}`)
@@ -229,6 +234,7 @@ export default function MaterialAdmin() {
         id: string; title: string; week_number: number | null
         is_published: boolean; size_bytes: number | null; storage_path: string | null; original_name: string | null; type: string; created_at: string
         uploaded_by: string | null; approval_status: 'aprobado' | 'pendiente' | 'rechazado'
+        allow_download: boolean
         profiles: { full_name: string } | null
       }[]
 
@@ -247,6 +253,7 @@ export default function MaterialAdmin() {
           subidoPor: m.uploaded_by,
           autor: m.profiles?.full_name ?? null,
           estadoAprobacion: m.approval_status,
+          permitirDescarga: !!m.allow_download,
         })),
       )
       setCargandoCarpeta(false)
@@ -452,6 +459,7 @@ export default function MaterialAdmin() {
       size_bytes: aSubir.size,
       uploaded_by: user.id,
       is_published: true,
+      allow_download: permitirDescarga,
     })
 
     if (falloRegistro) {
@@ -464,6 +472,7 @@ export default function MaterialAdmin() {
     setArchivo(null)
     setTitulo('')
     setSemana('')
+    setPermitirDescarga(false)
     setFormAbierto(false)
     setSubiendo(false)
     setAvisoSubida(prep.mensaje)
@@ -521,7 +530,7 @@ export default function MaterialAdmin() {
   const [editandoMaterialId, setEditandoMaterialId] = useState<string | null>(null)
   const [reemplazando, setReemplazando] = useState(false)
   const [confirmacionReemplazo, setConfirmacionReemplazo] = useState<string | null>(null)
-  const [formEdicionMaterial, setFormEdicionMaterial] = useState<{ titulo: string; semana: number | '' }>({ titulo: '', semana: '' })
+  const [formEdicionMaterial, setFormEdicionMaterial] = useState<{ titulo: string; semana: number | ''; permitirDescarga: boolean }>({ titulo: '', semana: '', permitirDescarga: false })
   const [guardandoEdicion, setGuardandoEdicion] = useState(false)
 
   // window.open(url, '_blank') después de un await casi siempre lo bloquea
@@ -591,7 +600,7 @@ export default function MaterialAdmin() {
   function abrirEdicionMaterial(m: Material) {
     setConfirmacionReemplazo(null)
     setEditandoMaterialId(m.id)
-    setFormEdicionMaterial({ titulo: m.titulo, semana: m.semana ?? '' })
+    setFormEdicionMaterial({ titulo: m.titulo, semana: m.semana ?? '', permitirDescarga: m.permitirDescarga })
   }
 
   async function guardarEdicionMaterial(m: Material) {
@@ -602,6 +611,7 @@ export default function MaterialAdmin() {
       .update({
         title: formEdicionMaterial.titulo.trim(),
         week_number: formEdicionMaterial.semana === '' ? null : formEdicionMaterial.semana,
+        allow_download: formEdicionMaterial.permitirDescarga,
       })
       .eq('id', m.id)
     setGuardandoEdicion(false)
@@ -610,6 +620,21 @@ export default function MaterialAdmin() {
       return
     }
     setEditandoMaterialId(null)
+    setVersion((v) => v + 1)
+  }
+
+  async function alternarPermitirDescarga(m: Material) {
+    setCambiandoDescargaId(m.id)
+    setError(null)
+    const { error: fallo } = await createClient()
+      .from('content_items')
+      .update({ allow_download: !m.permitirDescarga })
+      .eq('id', m.id)
+    setCambiandoDescargaId(null)
+    if (fallo) {
+      setError('No se pudo actualizar el permiso de descarga.')
+      return
+    }
     setVersion((v) => v + 1)
   }
 
@@ -1096,6 +1121,24 @@ export default function MaterialAdmin() {
                             className="w-full rounded-lg border border-zr-border bg-zr-bg px-3 py-2 text-sm tabular-nums text-zr-text focus:border-zr-blue focus:outline-none"
                           />
                         </div>
+                        {m.tipo !== 'enlace' && (
+                          <button
+                            type="button"
+                            onClick={() => setFormEdicionMaterial((f) => ({ ...f, permitirDescarga: !f.permitirDescarga }))}
+                            aria-pressed={formEdicionMaterial.permitirDescarga}
+                            className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left ${formEdicionMaterial.permitirDescarga ? 'border-zr-success/50 bg-zr-success/10' : 'border-zr-border bg-zr-bg'}`}
+                          >
+                            <span>
+                              <span className="block text-xs font-bold text-zr-text">Permitir descarga a estudiantes</span>
+                              <span className="block text-[11px] text-zr-text-muted">
+                                {formEdicionMaterial.permitirDescarga ? 'Pueden descargar el archivo.' : 'Solo lectura dentro de la app.'}
+                              </span>
+                            </span>
+                            <span className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${formEdicionMaterial.permitirDescarga ? 'bg-zr-success' : 'bg-zr-border'}`}>
+                              <span className={`h-5 w-5 rounded-full bg-white transition-transform ${formEdicionMaterial.permitirDescarga ? 'translate-x-5' : ''}`} />
+                            </span>
+                          </button>
+                        )}
                         <div className="flex gap-2">
                           <button
                             onClick={() => guardarEdicionMaterial(m)}
@@ -1127,10 +1170,29 @@ export default function MaterialAdmin() {
                           </div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+                          {puedeCrearCarpetas && m.tipo !== 'enlace' && (
+                            <button
+                              type="button"
+                              onClick={() => alternarPermitirDescarga(m)}
+                              disabled={cambiandoDescargaId === m.id}
+                              aria-pressed={m.permitirDescarga}
+                              className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-bold transition-colors disabled:opacity-50 ${
+                                m.permitirDescarga
+                                  ? 'border-zr-success/40 bg-zr-success/15 text-zr-success'
+                                  : 'border-zr-border bg-zr-surface text-zr-text-muted'
+                              }`}
+                            >
+                              {cambiandoDescargaId === m.id
+                                ? 'Guardando…'
+                                : m.permitirDescarga
+                                  ? 'Descarga: Permitida'
+                                  : 'Descarga: Bloqueada'}
+                            </button>
+                          )}
                           <button
                             onClick={() => descargar(m)}
                             disabled={descargando === m.id || !m.rutaStorage}
-                            className="rounded-full border border-zr-border px-3 py-1.5 text-xs font-bold text-zr-text disabled:opacity-50"
+                            className="inline-flex min-h-11 items-center rounded-full border border-zr-border px-3.5 text-xs font-bold text-zr-text disabled:opacity-50"
                           >
                             {descargando === m.id ? '…' : 'Descargar'}
                           </button>
@@ -1299,6 +1361,25 @@ export default function MaterialAdmin() {
               className="w-full rounded-lg border border-zr-border bg-zr-bg px-4 py-3.5 text-base tabular-nums text-zr-text placeholder-zr-text-muted focus:border-zr-blue focus:outline-none"
             />
           </div>
+
+          <button
+            type="button"
+            onClick={() => setPermitirDescarga((v) => !v)}
+            aria-pressed={permitirDescarga}
+            className={`flex w-full items-center justify-between gap-3 rounded-lg border p-4 text-left ${permitirDescarga ? 'border-zr-success/50 bg-zr-success/10' : 'border-zr-border bg-zr-bg'}`}
+          >
+            <span>
+              <span className="block text-sm font-bold text-zr-text">Permitir descarga a estudiantes</span>
+              <span className="block text-xs text-zr-text-muted">
+                {permitirDescarga
+                  ? 'Activado: los estudiantes podrán descargar este archivo.'
+                  : 'Desactivado por defecto: solo lo ven dentro de la app.'}
+              </span>
+            </span>
+            <span className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${permitirDescarga ? 'bg-zr-success' : 'bg-zr-border'}`}>
+              <span className={`h-6 w-6 rounded-full bg-white transition-transform ${permitirDescarga ? 'translate-x-5' : ''}`} />
+            </span>
+          </button>
 
           {error && <p className="text-sm font-medium text-zr-error">{error}</p>}
 

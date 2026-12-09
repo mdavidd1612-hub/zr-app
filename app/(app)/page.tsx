@@ -83,6 +83,7 @@ export default function Inicio() {
   const [proximos, setProximos] = useState<{ id: string; titulo: string; fecha: string; tipo: string; modulo: string; moduloId: string }[]>([])
   const [modoSinConexion, setModoSinConexion] = useState(false)
   const [descargasLocales, setDescargasLocales] = useState<UnidadGuardada[]>([])
+  const [avisosSinLeer, setAvisosSinLeer] = useState(0)
 
   const hoy = new Date()
   const diaHoy = simulado ? 6 : diaSemanaISO(hoy)
@@ -312,6 +313,10 @@ export default function Inicio() {
         modulo: f.modules?.name ?? '', moduloId: f.module_id,
       })))
 
+      const { data: coms } = await supabase.rpc('listar_comunicados' as never)
+      const listaComs = (coms ?? []) as unknown as { read_at: string | null }[]
+      setAvisosSinLeer(listaComs.filter((c) => !c.read_at).length)
+
       setCargando(false)
     }
 
@@ -503,6 +508,32 @@ export default function Inicio() {
             <span className="shrink-0 text-zr-blue-mid">›</span>
           </button>
         )}
+
+        <button
+          id="tour-comunicados"
+          type="button"
+          onClick={() => router.push('/comunicados')}
+          className={`zr-card zr-card-interactive flex w-full items-center justify-between gap-3 p-4 text-left ${
+            avisosSinLeer > 0 ? 'border-zr-blue/40 bg-zr-blue/10' : ''
+          }`}
+        >
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-sm font-bold text-zr-text">
+              Avisos importantes
+              {avisosSinLeer > 0 && (
+                <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-zr-blue px-1.5 py-0.5 text-[11px] font-bold text-white">
+                  {avisosSinLeer}
+                </span>
+              )}
+            </p>
+            <p className="mt-0.5 text-xs text-zr-text-muted">
+              {avisosSinLeer > 0
+                ? `Tienes ${avisosSinLeer} comunicado${avisosSinLeer === 1 ? '' : 's'} sin leer de Dirección Académica.`
+                : 'Consulta los comunicados oficiales de la academia.'}
+            </p>
+          </div>
+          <span className="shrink-0 text-zr-blue-mid">›</span>
+        </button>
 
         <Regla delay={60} />
 

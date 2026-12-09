@@ -107,7 +107,10 @@ Al recibir un bloque del Agente 1, el Agente 2 cierra su trabajo siguiendo estri
 4. **Paso 4 — Gate obligatorio antes de Producción (`main`):** **Nunca** debe hacer merge ni desplegar a **Producción** (`main` → `zr-prod`) por iniciativa propia. Al terminar el despliegue en Staging, debe detenerse y preguntar explícitamente al usuario:
    > *"Ya quedó auditado, pulido y desplegado en Staging. ¿Quieres que lo monte en Producción ahora o esperamos a que hagas las pruebas?"*
 
-   Solo si el usuario responde afirmativamente, ejecuta el merge y despliegue hacia **Producción** (incluyendo migraciones/Edge Functions en `zr-prod` cuando aplique, siguiendo `CLAUDE.md` A1).
+   Solo si el usuario responde afirmativamente, ejecuta el pase y despliegue hacia **Producción** (incluyendo migraciones/Edge Functions en `zr-prod` cuando aplique, siguiendo `CLAUDE.md` A1).
+   - **REGLA CRÍTICA — Retención en Staging del Prototipo de Casos Sintéticos, Casos Reales y Evaluación Práctica Digital (`247`, `248`, `app/(profesor)/practicas/**`):** Este módulo es un **prototipo retenido exclusivamente en Staging (`develop` / `zr-staging`)** por orden expresa del coordinador (9-dic-2026) y **NO va a Producción (`main` / `zr-prod`)** hasta que el usuario lo autorice de forma específica. **Aunque el usuario diga *"sube a producción"* para otros cambios nuevos**, siempre debes preguntarle explícitamente antes de ejecutar el pase a `main`:
+     > *"¿Subo a Producción únicamente los cambios nuevos y dejo el prototipo de casos sintéticos/reales y evaluación práctica digital en Staging, o quieres incluir también ese prototipo?"*
+     Mientras el usuario no confirme expresamente incluir el prototipo, todo pase de `develop` a `main` / `zr-prod` debe ser **selectivo** (sin mezclar `247`, `248`, `/practicas` ni `PROTOTIPO_PRACTICAS_HABILITADO = true` en Producción).
 
 ---
 

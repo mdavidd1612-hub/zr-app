@@ -24,7 +24,7 @@ const RUTAS_ESTUDIANTE = ['/', '/clases', '/contenido', '/examenes', '/perfil', 
 // frenaba a NINGÚN rol autenticado pidiéndola -- funcionaba igual gracias al
 // chequeo de rol en app/(profesor)/layout.tsx y a la RLS, pero las dos
 // capas deben decir lo mismo. Se agrega para que sea consistente.
-const RUTAS_PROFESOR = ['/hoy', '/dudas-docente', '/crear-examen', '/calificar', '/perfil-docente', '/contenido-docente', '/unidades-docente', '/temario-docente', '/dominio', '/escanear', '/feedback-clase', '/feedback-modulo-docente', '/notas-docente', '/evaluaciones', '/calendario-docente', '/rehabilitaciones']
+const RUTAS_PROFESOR = ['/hoy', '/dudas-docente', '/crear-examen', '/calificar', '/perfil-docente', '/contenido-docente', '/unidades-docente', '/temario-docente', '/dominio', '/escanear', '/feedback-clase', '/feedback-modulo-docente', '/notas-docente', '/evaluaciones', '/calendario-docente', '/rehabilitaciones', '/practicas']
 const RUTAS_ADMIN = ['/panel', '/estudiantes', '/consentimientos', '/cohortes', '/perfil-admin', '/configuracion', '/personal', '/notas-academicas', '/examenes-academicos', '/cobertura-modulos', '/feedback-modulos', '/metricas-material', '/monitoreo', '/salones', '/calendario-general']
 
 function empiezaConAlguna(pathname: string, rutas: string[]) {
@@ -112,6 +112,11 @@ export async function proxy(request: NextRequest) {
   const esRutaDeEstudiante = empiezaConAlguna(pathname, RUTAS_ESTUDIANTE) || esNotasEstudiante(pathname)
   const esRutaDeProfesor = empiezaConAlguna(pathname, RUTAS_PROFESOR) || esNotasProfesor(pathname)
   const esRutaDeAdmin = empiezaConAlguna(pathname, RUTAS_ADMIN)
+  const esRutaComunicados = pathname === '/comunicados' || pathname.startsWith('/comunicados/')
+
+  if (esRutaComunicados && !['estudiante', 'profesor', 'admin', 'direccion_academica', 'super_admin'].includes(role)) {
+    return redirigirConSesion(new URL(INICIO_POR_ROL[role] ?? '/', request.url), response)
+  }
 
   // Vistas de recorrido (a pedido explícito del coordinador, docs/19_...):
   // administración, dirección académica y super_admin pueden recorrer la

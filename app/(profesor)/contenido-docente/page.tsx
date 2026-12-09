@@ -39,6 +39,7 @@ interface Material {
   tipo: string
   estadoAprobacion: 'aprobado' | 'pendiente' | 'rechazado'
   mensajeRevision: string | null
+  permitirDescarga: boolean
 }
 
 function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | null }) {
@@ -58,6 +59,8 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
   // Pedido del coordinador (16-nov-2026): marcarlo obligatorio desde aquí mismo
   // y guardar los datos como plantilla para reusarlos.
   const [obligatorio, setObligatorio] = useState(false)
+  const [permitirDescarga, setPermitirDescarga] = useState(false)
+  const [actualizandoDescargaId, setActualizandoDescargaId] = useState<string | null>(null)
   const [guardarPlantilla, setGuardarPlantilla] = useState(false)
   const [plantillasMat, setPlantillasMat] = useState<{ id: string; title: string; payload: { titulo?: string; descripcion?: string; obligatorio?: boolean } }[]>([])
   const [esAcademico, setEsAcademico] = useState(false)
@@ -113,7 +116,7 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
       const [{ data: items }] = await Promise.all([
         supabase
           .from('content_items')
-          .select('id, title, week_number, is_published, visible_from, size_bytes, storage_path, original_name, type, uploaded_by, approval_status, review_message, modules(name, order_index, programs(siglas))')
+          .select('id, title, week_number, is_published, visible_from, size_bytes, storage_path, original_name, type, uploaded_by, approval_status, review_message, allow_download, modules(name, order_index, programs(siglas))')
           .or(`is_published.eq.true,uploaded_by.eq.${user.id}`)
           // Solo el material del programa y módulo elegidos.
           .eq('cohort_id', ctx.cohortId)
@@ -127,6 +130,7 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
         is_published: boolean; visible_from: string | null; size_bytes: number | null
         storage_path: string | null; original_name: string | null; type: string; uploaded_by: string | null
         approval_status: 'aprobado' | 'pendiente' | 'rechazado'; review_message: string | null
+        allow_download: boolean
         modules: { name: string; order_index: number; programs: { siglas: string | null } | null } | null
       }[]
 
@@ -146,6 +150,7 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
           tipo: m.type,
           estadoAprobacion: m.approval_status,
           mensajeRevision: m.review_message,
+          permitirDescarga: !!m.allow_download,
         })),
       )
 
@@ -262,6 +267,7 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
         uploaded_by: user.id,
         is_published: apruebaSolo,
         approval_status: apruebaSolo ? 'aprobado' : 'pendiente',
+        allow_download: permitirDescarga,
       }).select('id').single()
 
       if (falloRegistro || !nuevoItem) {
@@ -292,6 +298,7 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
       setTitulo('')
       setDescripcionMat('')
       setSemana('')
+      setPermitirDescarga(false)
       setAvisoSubida(prep.mensaje)
       setFormAbierto(false)
       await guardarComoPlantilla()
@@ -374,6 +381,22 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
 
   const [descargando, setDescargando] = useState<string | null>(null)
   const [viendo, setViendo] = useState<Material | null>(null)
+
+  async function alternarPermitirDescarga(m: Material) {
+    setActualizandoDescargaId(m.id)
+    setError(null)
+    const nuevoValor = !m.permitirDescarga
+    const { error: err } = await createClient()
+      .from('content_items')
+      .update({ allow_download: nuevoValor })
+      .eq('id', m.id)
+    setActualizandoDescargaId(null)
+    if (err) {
+      setError(mensajeDeError(err.message))
+      return
+    }
+    setMateriales((prev) => prev.map((x) => (x.id === m.id ? { ...x, permitirDescarga: nuevoValor } : x)))
+  }
 
   async function descargar(m: Material) {
     if (!m.rutaStorage) return
@@ -587,6 +610,28 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
             </p>
           </div>
 
+          {!modoYoutube && (
+            <button
+              type="button"
+              id="tour-permitir-descarga"
+              onClick={() => setPermitirDescarga((v) => !v)}
+              aria-pressed={permitirDescarga}
+              className={`flex w-full items-center justify-between gap-3 rounded-lg border p-4 text-left ${permitirDescarga ? 'border-zr-success/50 bg-zr-success/10' : 'border-zr-border bg-zr-bg'}`}
+            >
+              <span>
+                <span className="block text-sm font-bold text-zr-text">Permitir descarga a estudiantes</span>
+                <span className="block text-xs text-zr-text-muted">
+                  {permitirDescarga
+                    ? 'Activado: tus estudiantes podrán bajar este archivo a su dispositivo.'
+                    : 'Desactivado por defecto: solo pueden verlo dentro de la app.'}
+                </span>
+              </span>
+              <span className={`flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors ${permitirDescarga ? 'bg-zr-success' : 'bg-zr-border'}`}>
+                <span className={`h-6 w-6 rounded-full bg-white transition-transform ${permitirDescarga ? 'translate-x-5' : ''}`} />
+              </span>
+            </button>
+          )}
+
           {unitId && (
             <button
               type="button"
@@ -708,6 +753,25 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
                         className="inline-flex min-h-11 items-center rounded-full bg-zr-blue px-4 text-xs font-bold text-white"
                       >
                         Ver
+                      </button>
+                    )}
+                    {m.tipo !== 'enlace' && (
+                      <button
+                        type="button"
+                        onClick={() => alternarPermitirDescarga(m)}
+                        disabled={actualizandoDescargaId === m.id}
+                        aria-pressed={m.permitirDescarga}
+                        className={`inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-bold transition-colors disabled:opacity-50 ${
+                          m.permitirDescarga
+                            ? 'border-zr-success/40 bg-zr-success/15 text-zr-success'
+                            : 'border-zr-border bg-zr-surface text-zr-text-muted'
+                        }`}
+                      >
+                        {actualizandoDescargaId === m.id
+                          ? 'Guardando…'
+                          : m.permitirDescarga
+                            ? 'Descarga: Permitida'
+                            : 'Descarga: Bloqueada'}
                       </button>
                     )}
                     {m.tipo !== 'enlace' && (

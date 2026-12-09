@@ -18,3 +18,9 @@ export const CASOS_HABILITADO = false
 // no está funcionando. Solo se oculta el acceso del Inicio; la pantalla y su código
 // quedan intactos. Se reactiva con `true`.
 export const ELECTUDE_HABILITADO = false
+
+// Prototipo de casos sintéticos, casos reales de práctica y evaluación práctica
+// digital (migración 247): solo visible para profesor, Dirección Académica y
+// super_admin en /practicas; no altera el flujo del estudiante (CASOS_HABILITADO
+// sigue en false).
+export const PROTOTIPO_PRACTICAS_HABILITADO = true

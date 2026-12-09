@@ -62,6 +62,7 @@ interface Material {
   tipo: string
   nombreOriginal: string | null
   rutaStorage: string | null
+  allowDownload: boolean
 }
 
 export default function Contenido() {
@@ -208,7 +209,7 @@ export default function Contenido() {
         .eq('module_id', moduloActual.id).or(filtroCohorte)
       const consultaItems = supabase
         .from('content_items')
-        .select('id, title, week_number, size_bytes, type, original_name, storage_path, created_at')
+        .select('id, title, week_number, size_bytes, type, original_name, storage_path, allow_download, created_at')
         .eq('module_id', moduloActual.id).or(filtroCohorte)
 
       const [{ data: subs }, { data: items }] = await Promise.all([
@@ -236,6 +237,7 @@ export default function Contenido() {
           tipo: m.type,
           nombreOriginal: m.original_name,
           rutaStorage: m.storage_path,
+          allowDownload: !!m.allow_download,
         })),
       )
       setCargando(false)
@@ -284,6 +286,7 @@ export default function Contenido() {
   // navegación real, el sistema operativo se encarga de mostrar el archivo o
   // el diálogo de "abrir con" -- ya no depende de que WebKit honre `download`.
   async function descargar(m: Material) {
+    if (!m.allowDownload) return
     setError(null)
     setDescargando(m.id)
 
@@ -483,13 +486,15 @@ export default function Contenido() {
                     >
                       Ver
                     </button>
-                    <button
-                      onClick={() => descargar(m)}
-                      disabled={descargando === m.id}
-                      className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-zr-border text-sm font-bold text-zr-text disabled:opacity-50"
-                    >
-                      {descargando === m.id ? 'Descargando…' : 'Descargar'}
-                    </button>
+                    {m.allowDownload && (
+                      <button
+                        onClick={() => descargar(m)}
+                        disabled={descargando === m.id}
+                        className="flex min-h-11 flex-1 items-center justify-center rounded-lg border border-zr-border text-sm font-bold text-zr-text disabled:opacity-50"
+                      >
+                        {descargando === m.id ? 'Descargando…' : 'Descargar'}
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -532,9 +537,7 @@ export default function Contenido() {
             Consejo
           </p>
           <p className="text-sm text-zr-text-muted">
-            Toca &ldquo;Ver&rdquo; para abrirlo en el navegador, sin necesitar PowerPoint ni
-            ninguna otra app instalada. &ldquo;Descargar&rdquo; lo guarda en tu teléfono si
-            prefieres eso.
+            Toca &ldquo;Ver&rdquo; para abrir el archivo dentro de la app con zoom y pantalla completa, sin necesitar otra app instalada. El botón &ldquo;Descargar&rdquo; aparece solo en los materiales donde tu profesor habilitó la descarga.
           </p>
         </div>
       </div>

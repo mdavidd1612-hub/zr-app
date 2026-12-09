@@ -81,6 +81,7 @@ interface Item {
   // approval_status real que mostrar).
   approvalStatus: string | null
   reviewMessage: string | null
+  permitirDescarga: boolean
 }
 
 interface Opcion { id: string; title: string }
@@ -189,6 +190,8 @@ export default function UnidadDocenteDetalle() {
   const [editMatTitulo, setEditMatTitulo] = useState('')
   const [editMatDesc, setEditMatDesc] = useState('')
   const [editMatUrl, setEditMatUrl] = useState('')
+  const [editMatDescarga, setEditMatDescarga] = useState(false)
+  const [cambiandoDescargaId, setCambiandoDescargaId] = useState<string | null>(null)
   const [guardandoMat, setGuardandoMat] = useState(false)
 
   // Banner personalizable (migración 194, pedido #4 del coordinador): imagen
@@ -231,7 +234,7 @@ export default function UnidadDocenteDetalle() {
 
     const { data: filas } = await supabase
       .from('unit_items')
-      .select('id, type, required, order_index, assignment_id, content_item_id, exam_id, content_items(title, type, description, external_url, check_quiz_id, check_quiz:exams!content_items_check_quiz_id_fkey(title), approval_status, review_message), exams(title, kind), assignments(title)')
+      .select('id, type, required, order_index, assignment_id, content_item_id, exam_id, content_items(title, type, description, external_url, allow_download, check_quiz_id, check_quiz:exams!content_items_check_quiz_id_fkey(title), approval_status, review_message), exams(title, kind), assignments(title)')
       .eq('unit_id', unitId)
       .order('order_index', { ascending: true })
 
@@ -239,6 +242,7 @@ export default function UnidadDocenteDetalle() {
       (filas ?? []).map((f) => {
         const ci = f.content_items as unknown as {
           title: string; type: string; description: string | null; external_url: string | null
+          allow_download: boolean
           check_quiz_id: string | null; check_quiz: { title: string } | null
           approval_status: string | null; review_message: string | null
         } | null
@@ -261,6 +265,7 @@ export default function UnidadDocenteDetalle() {
           checkQuizTitulo: ci?.check_quiz?.title ?? null,
           approvalStatus: ci?.approval_status ?? null,
           reviewMessage: ci?.review_message ?? null,
+          permitirDescarga: !!ci?.allow_download,
         }
       }),
     )
@@ -557,6 +562,7 @@ export default function UnidadDocenteDetalle() {
     setEditMatTitulo(item.titulo)
     setEditMatDesc(item.descripcionMaterial ?? '')
     setEditMatUrl(item.externalUrl ?? '')
+    setEditMatDescarga(item.permitirDescarga)
     setError(null)
   }
 
@@ -569,11 +575,12 @@ export default function UnidadDocenteDetalle() {
     setGuardandoMat(true)
     setError(null)
     const supabase = createClient()
-    const cambios: { title: string; description: string | null; external_url?: string } = {
+    const cambios: { title: string; description: string | null; external_url?: string; allow_download?: boolean } = {
       title: editMatTitulo.trim(),
       description: editMatDesc.trim() || null,
     }
     if (item.externalUrl !== null) cambios.external_url = editMatUrl.trim()
+    else cambios.allow_download = editMatDescarga
     const { error: err } = await supabase.from('content_items').update(cambios).eq('id', item.contentItemId)
     if (err) setError(mensajeError(err.message))
     else {
@@ -581,6 +588,20 @@ export default function UnidadDocenteDetalle() {
       await cargar()
     }
     setGuardandoMat(false)
+  }
+
+  async function alternarDescarga(item: Item) {
+    if (!item.contentItemId || item.esTexto || item.materialTipo === 'enlace') return
+    setCambiandoDescargaId(item.id)
+    setError(null)
+    const supabase = createClient()
+    const { error: err } = await supabase
+      .from('content_items')
+      .update({ allow_download: !item.permitirDescarga })
+      .eq('id', item.contentItemId)
+    setCambiandoDescargaId(null)
+    if (err) setError(mensajeError(err.message))
+    else await cargar()
   }
 
   async function asociarMiniChequeo(contentItemId: string, examId: string) {
@@ -1034,13 +1055,30 @@ export default function UnidadDocenteDetalle() {
                         rows={3}
                         className="w-full rounded-lg border border-zr-border bg-zr-surface px-4 py-3 text-sm text-zr-text outline-none focus:border-zr-blue"
                       />
-                      {item.externalUrl !== null && (
+                      {item.externalUrl !== null ? (
                         <input
                           value={editMatUrl}
                           onChange={(e) => setEditMatUrl(e.target.value)}
                           placeholder="Enlace (https://…)"
                           className="min-h-12 w-full rounded-lg border border-zr-border bg-zr-surface px-4 text-sm text-zr-text outline-none focus:border-zr-blue"
                         />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setEditMatDescarga((v) => !v)}
+                          aria-pressed={editMatDescarga}
+                          className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-left ${editMatDescarga ? 'border-zr-success/50 bg-zr-success/10' : 'border-zr-border bg-zr-surface'}`}
+                        >
+                          <span>
+                            <span className="block text-xs font-bold text-zr-text">Permitir descarga a estudiantes</span>
+                            <span className="block text-[11px] text-zr-text-muted">
+                              {editMatDescarga ? 'Pueden descargar el archivo.' : 'Solo lectura dentro de la app.'}
+                            </span>
+                          </span>
+                          <span className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${editMatDescarga ? 'bg-zr-success' : 'bg-zr-border'}`}>
+                            <span className={`h-5 w-5 rounded-full bg-white transition-transform ${editMatDescarga ? 'translate-x-5' : ''}`} />
+                          </span>
+                        </button>
                       )}
                       <div className="flex gap-3">
                         <button
@@ -1106,6 +1144,29 @@ export default function UnidadDocenteDetalle() {
                   {/* Pedido explícito (8-nov-2026): el profesor no tenía
                       ninguna forma de ver si administración ya aprobó/
                       rechazó su material, ni por qué. */}
+                  {item.type === 'material' && !item.esTexto && item.materialTipo !== 'enlace' && (
+                    <button
+                      type="button"
+                      onClick={() => alternarDescarga(item)}
+                      disabled={cambiandoDescargaId === item.id}
+                      aria-pressed={item.permitirDescarga}
+                      className="inline-flex min-h-11 items-center disabled:opacity-50"
+                    >
+                      <span
+                        className={`inline-flex items-center rounded-full border px-3 py-1.5 text-[11px] font-bold transition-colors ${
+                          item.permitirDescarga
+                            ? 'border-zr-success/40 bg-zr-success/15 text-zr-success'
+                            : 'border-zr-border bg-zr-surface text-zr-text-muted'
+                        }`}
+                      >
+                        {cambiandoDescargaId === item.id
+                          ? 'Guardando…'
+                          : item.permitirDescarga
+                            ? 'Descarga: Permitida'
+                            : 'Descarga: Bloqueada'}
+                      </span>
+                    </button>
+                  )}
                   {item.type === 'material' && item.approvalStatus && (
                     <button
                       type="button"

@@ -29,13 +29,13 @@ import {
  */
 
 export const NAV: ItemBarra[] = [
-  { href: '/panel',        label: 'Panel',      Icono: IconoPanel },
+  { href: '/panel',        label: 'Panel',      Icono: IconoPanel, tambienEn: ['/comunicados'] },
   { href: '/asistencias',  label: 'Asistencia', Icono: IconoCalendario },
   { href: '/qr',           label: 'QR',         Icono: IconoCarnet },
   { href: '/perfil-admin', label: 'Perfil',     Icono: IconoPerfil },
 ]
 
-const UNIDADES: ItemBarra = { href: '/unidades-docente', label: 'Unidades', Icono: IconoVideo }
+const UNIDADES: ItemBarra = { href: '/unidades-docente', label: 'Unidades', Icono: IconoVideo, tambienEn: ['/practicas'] }
 const MATERIAL: ItemBarra = { href: '/material', label: 'Material', Icono: IconoDocumento }
 
 /** Píldora flotante del teléfono (máximo 5 secciones). */
@@ -56,9 +56,12 @@ export const NAV_SUPER: ItemBarra[] = [
 ]
 
 const FINANZAS: ItemBarra = { href: '/finanzas', label: 'Finanzas', Icono: IconoCalificar, grupo: 'Administración' }
+const COMUNICADOS: ItemBarra = { href: '/comunicados', label: 'Comunicados', Icono: IconoDuda, grupo: 'Dirección académica' }
+const PRACTICAS: ItemBarra = { href: '/practicas', label: 'Prácticas (prototipo)', Icono: IconoCalificar, grupo: 'Académico' }
 
 export const TODAS: ItemBarra[] = [
   { ...NAV[0], grupo: 'General' },
+  { href: '/comunicados',     label: 'Comunicados',     Icono: IconoDuda,        grupo: 'General' },
   { href: '/inscribir',       label: 'Inscribir',       Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { href: '/estudiantes',     label: 'Estudiantes',     Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { ...NAV[1], grupo: 'Clase de hoy' },
@@ -80,6 +83,8 @@ export const TODAS_DIRECCION: ItemBarra[] = [
   { href: '/notas-academicas',     label: 'Notas',        Icono: IconoNotas,    grupo: 'Académico' },
   { href: '/examenes-academicos',  label: 'Exámenes',     Icono: IconoExamen,   grupo: 'Académico' },
   { href: '/dudas-docente',        label: 'Dudas',        Icono: IconoDuda,     grupo: 'Académico' },
+  PRACTICAS,
+  COMUNICADOS,
   { href: '/personal',             label: 'Profesores',   Icono: IconoPersonal, grupo: 'Dirección académica' },
   { href: '/cohortes',             label: 'Programas',    Icono: IconoProgreso, grupo: 'Dirección académica' },
   { href: '/modulos',              label: 'Módulos',      Icono: IconoProgreso, grupo: 'Dirección académica' },
@@ -101,6 +106,8 @@ export const TODAS_SUPER: ItemBarra[] = [
   { href: '/notas-academicas',     label: 'Notas',         Icono: IconoNotas,    grupo: 'Dirección académica' },
   { href: '/examenes-academicos',  label: 'Exámenes',      Icono: IconoExamen,   grupo: 'Dirección académica' },
   { href: '/dudas-docente',        label: 'Dudas',         Icono: IconoDuda,     grupo: 'Dirección académica' },
+  { ...PRACTICAS,                  grupo: 'Dirección académica' },
+  COMUNICADOS,
   { href: '/modulos',              label: 'Módulos',       Icono: IconoProgreso, grupo: 'Dirección académica' },
   { href: '/calendario-general',   label: 'Calendario general', Icono: IconoCalendario, grupo: 'Dirección académica' },
   { href: '/salones',              label: 'Salones',       Icono: IconoProgreso, grupo: 'Dirección académica' },

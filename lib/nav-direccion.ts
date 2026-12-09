@@ -1,4 +1,5 @@
 import { type ItemBarra } from '@/components/ui/BarraFlotante'
+import { PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
 import {
   IconoPanel, IconoEstudiantes, IconoPerfil, IconoNotas, IconoPersonal, IconoExamen,
   IconoDocumento, IconoCalendario, IconoCarnet, IconoProgreso, IconoDuda, IconoCalificar, IconoVideo, IconoAjustes,
@@ -35,7 +36,12 @@ export const NAV: ItemBarra[] = [
   { href: '/perfil-admin', label: 'Perfil',     Icono: IconoPerfil },
 ]
 
-const UNIDADES: ItemBarra = { href: '/unidades-docente', label: 'Unidades', Icono: IconoVideo, tambienEn: ['/practicas'] }
+const UNIDADES: ItemBarra = {
+  href: '/unidades-docente',
+  label: 'Unidades',
+  Icono: IconoVideo,
+  ...(PROTOTIPO_PRACTICAS_HABILITADO ? { tambienEn: ['/practicas'] } : {}),
+}
 const MATERIAL: ItemBarra = { href: '/material', label: 'Material', Icono: IconoDocumento }
 
 /** Píldora flotante del teléfono (máximo 5 secciones). */
@@ -83,7 +89,7 @@ export const TODAS_DIRECCION: ItemBarra[] = [
   { href: '/notas-academicas',     label: 'Notas',        Icono: IconoNotas,    grupo: 'Académico' },
   { href: '/examenes-academicos',  label: 'Exámenes',     Icono: IconoExamen,   grupo: 'Académico' },
   { href: '/dudas-docente',        label: 'Dudas',        Icono: IconoDuda,     grupo: 'Académico' },
-  PRACTICAS,
+  ...(PROTOTIPO_PRACTICAS_HABILITADO ? [PRACTICAS] : []),
   COMUNICADOS,
   { href: '/personal',             label: 'Profesores',   Icono: IconoPersonal, grupo: 'Dirección académica' },
   { href: '/cohortes',             label: 'Programas',    Icono: IconoProgreso, grupo: 'Dirección académica' },
@@ -106,7 +112,7 @@ export const TODAS_SUPER: ItemBarra[] = [
   { href: '/notas-academicas',     label: 'Notas',         Icono: IconoNotas,    grupo: 'Dirección académica' },
   { href: '/examenes-academicos',  label: 'Exámenes',      Icono: IconoExamen,   grupo: 'Dirección académica' },
   { href: '/dudas-docente',        label: 'Dudas',         Icono: IconoDuda,     grupo: 'Dirección académica' },
-  { ...PRACTICAS,                  grupo: 'Dirección académica' },
+  ...(PROTOTIPO_PRACTICAS_HABILITADO ? [{ ...PRACTICAS, grupo: 'Dirección académica' }] : []),
   COMUNICADOS,
   { href: '/modulos',              label: 'Módulos',       Icono: IconoProgreso, grupo: 'Dirección académica' },
   { href: '/calendario-general',   label: 'Calendario general', Icono: IconoCalendario, grupo: 'Dirección académica' },

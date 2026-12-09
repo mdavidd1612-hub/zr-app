@@ -32,7 +32,7 @@ const NAV_BASE: { href: string; label: string; Icono: typeof IconoPanel; tambien
   // (components/ui/ContextoDocente.tsx), así el profesor elige el módulo una
   // sola vez. Antes eran 4 entradas del menú y en cada una volvía a elegir.
   { href: '/unidades-docente',   label: 'Mi módulo', Icono: IconoVideo,
-    tambienEn: ['/notas-docente', '/dudas-docente', '/feedback-modulo-docente', '/temario-docente', '/notas', '/practicas'] },
+    tambienEn: ['/notas-docente', '/dudas-docente', '/feedback-modulo-docente', '/temario-docente', '/notas', ...(PROTOTIPO_PRACTICAS_HABILITADO ? ['/practicas'] : [])] },
   { href: '/calendario-docente', label: 'Calendario', Icono: IconoCalendario },
   // Lista de exámenes para publicar/editar/corregir (crear sigue siendo dentro
   // de una unidad). Ver la historia en git: antes no había acceso desde el menú.

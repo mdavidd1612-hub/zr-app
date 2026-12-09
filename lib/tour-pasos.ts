@@ -1,3 +1,4 @@
+import { PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
 import type { UserRole } from '@/lib/types'
 
 /**
@@ -325,9 +326,11 @@ const PROFESOR: PasoTour[] = [
   { id: 'profesor-permitir-descarga', ruta: '/contenido-docente', targetId: null,
     titulo: 'Descarga opcional por material',
     texto: 'Al subir o editar un archivo puedes activar «Permitir descarga a estudiantes». Viene desactivado por defecto para que solo lo vean dentro de la app.' },
-  { id: 'profesor-practicas-prototipo', ruta: '/practicas', targetId: 'tour-practicas-tabs',
+  ...(PROTOTIPO_PRACTICAS_HABILITADO ? [{
+    id: 'profesor-practicas-prototipo', ruta: '/practicas', targetId: 'tour-practicas-tabs',
     titulo: 'Prácticas y evaluación digital',
-    texto: 'Espacio de prototipado para crear casos sintéticos, documentar el caso real del taller del día y evaluar con checklist observable (70 %) más defensa técnica (30 %).' },
+    texto: 'Espacio de prototipado para crear casos sintéticos, documentar el caso real del taller del día y evaluar con checklist observable (70 %) más defensa técnica (30 %).',
+  }] : []),
   ...NOVEDADES_PROFESOR,
 ]
 

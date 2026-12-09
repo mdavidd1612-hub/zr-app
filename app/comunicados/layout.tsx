@@ -43,7 +43,7 @@ const NAV_PROFESOR_BASE: ItemBarra[] = [
     href: '/unidades-docente',
     label: 'Mi módulo',
     Icono: IconoVideo,
-    tambienEn: ['/notas-docente', '/dudas-docente', '/feedback-modulo-docente', '/temario-docente', '/notas', '/practicas'],
+    tambienEn: ['/notas-docente', '/dudas-docente', '/feedback-modulo-docente', '/temario-docente', '/notas', ...(PROTOTIPO_PRACTICAS_HABILITADO ? ['/practicas'] : [])],
   },
   { href: '/calendario-docente', label: 'Calendario', Icono: IconoCalendario },
   { href: '/crear-examen',       label: 'Exámenes',   Icono: IconoExamen },

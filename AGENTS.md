@@ -15,7 +15,42 @@
 
 ---
 
-## Agente 1 — Builder Principal (Gemini 4 Neon High)
+## Matriz de Optimización de Tokens y Sub-Roles Operativos
+
+Para optimizar el consumo de tokens sin abrir pestañas extra, se trabaja siempre con nuestras **dos pestañas principales** (`Agente 1 — Builder Principal` y `Agente 2 — Auditor QA, UI/UX y Despliegue`), ajustando el sub-rol, modelo y nivel de esfuerzo antes de ejecutar cada bloque:
+
+### Sub-roles del Agente 1 (Builder Principal)
+- **Agente 1.1 — Bugs simples o puntuales** (filtros rotos, textos, estilos menores, validaciones simples, ajustes de estado aislado):
+  - **Modelo:** `Gemini 4 Hydrogen` (o `Gemini 4 Neon Low`).
+  - **Directiva:** Ir directo al archivo afectado sin exploraciones largas ni cadenas de pensamiento extensas.
+- **Agente 1.2 — Bugs medios o funciones estándar** (nuevos campos, ajustes en rutas/APIs existentes, lógica de negocio moderada, permisos RLS conocidos):
+  - **Modelo:** `Gemini 4 Neon Low` (subir a `Medium` solo si abarca múltiples componentes acoplados).
+  - **Directiva:** Resolver lógica y tipado manteniendo acotado el contexto leído.
+- **Agente 1.3 — Construcción de módulos nuevos complejos** (ej. motor de evaluación digital, casos sintéticos/reales, cambios estructurales en BD/SQL):
+  - **Modelo:** `Gemini 4 Neon Medium` (usar `High` o `Argon` únicamente en 1 turno inicial de planificación arquitectónica y bajar a `Medium`/`Low` para implementar).
+  - **Directiva:** Diseñar arquitectura limpia, respetar esquema y reglas críticas, y dividir en entregas verificables.
+- **Agente 1.4 — Revisión rápida de código o consultas sobre el repo** (diagnósticos, preguntas de estructura, búsqueda de referencias):
+  - **Modelo:** `Gemini 4 Hydrogen`.
+  - **Directiva:** Responder de forma concisa y puntual sin modificar archivos salvo instrucción explícita.
+
+### Sub-roles del Agente 2 (Auditor QA, UI/UX y Despliegue)
+- **Agente 2.1 — Auditoría QA de rutina, Build y Despliegue a Staging** (revisión de `git diff`, lint, `npm run build`, commit y push a `develop`):
+  - **Modelo:** `Gemini 4 Hydrogen` (o `Gemini 4 Neon Low`).
+  - **Directiva:** Auditar únicamente los archivos modificados en el bloque, verificar compilación limpia, desplegar a Staging (`develop`) y detenerse a pedir confirmación explícita del usuario antes de pasar a Producción (`main`).
+- **Agente 2.2 — Pulido visual UI/UX y responsividad** (espaciados, alineación, dark mode, adaptación móvil 320–375 px, estados vacíos/carga):
+  - **Modelo:** `Gemini 4 Neon Low` (o `Claude Sonnet 5.5 Low` únicamente cuando haya cuota recién renovada y limitado a 1–2 archivos específicos).
+  - **Directiva:** Leer solo las vistas exactas a pulir para proteger la cuota.
+- **Agente 2.3 — Bugs rebeldes de seguridad, RLS o lógica cruzada** (fallos persistentes tras 2 intentos, políticas de acceso críticas, sincronización compleja):
+  - **Modelo:** `Gemini 4 Carbon Medium` (o `Argon`).
+  - **Directiva:** Análisis quirúrgico profundo sobre el punto exacto del fallo.
+
+### Regla de cierre y relevo (`Handoff`)
+- Al terminar cualquier bloque, el **Agente 1** debe incluir en el cuadrito final `PROMPT PARA AGENTE 2` qué sub-rol específico (`Agente 2.1`, `2.2` o `2.3`) y qué modelo se debe seleccionar en la segunda pestaña para cerrar ese bloque con el menor gasto de tokens posible.
+- Abrir un hilo limpio al iniciar bloques grandes nuevos para no arrastrar historiales largos que multipliquen el consumo de tokens.
+
+---
+
+## Agente 1 — Builder Principal (sub-roles 1.1 a 1.4)
 
 - **Responsabilidad:** Arquitectura global, lógica de negocio, integración con Supabase/APIs, rutas, estado y desarrollo completo de módulos funcionales.
 - **Estándar de entrega:** Código limpio, tipado estricto en TypeScript y adherencia total a las convenciones del proyecto. Al finalizar un bloque de trabajo, entrega siempre un resumen de los archivos creados/modificados y qué flujos debe auditar el Agente 2.
@@ -44,12 +79,12 @@ Al cerrar un bloque de trabajo, el Agente 1 entrega un resumen técnico conciso 
 3. **Flujos exactos a auditar por el Agente 2** (camino feliz, camino de error y roles afectados).
 4. **Verificaciones ya corridas** (`typecheck`, tests, migraciones aplicadas en `zr-staging`) y cualquier supuesto o punto abierto para revisar.
 
-Además, **al final de cada entrega**, el Agente 1 debe incluir siempre un bloque de código listo para copiar titulado **`PROMPT PARA AGENTE 2`** con los archivos exactos tocados y qué flujos debe auditar y pulir visualmente:
+Además, **al final de cada entrega**, el Agente 1 debe incluir siempre un bloque de código listo para copiar titulado **`PROMPT PARA AGENTE 2`** indicando el **sub-rol específico** (`Agente 2.1`, `2.2` o `2.3`) y el **modelo recomendado** según la Matriz de Optimización de Tokens, junto con los archivos exactos tocados y qué flujos debe auditar y pulir visualmente:
 
 ````markdown
 ### PROMPT PARA AGENTE 2
 ```text
-Actúa como Agente 2 (Auditor QA y Especialista UI/UX) según AGENTS.md y CLAUDE.md.
+Actúa como Agente 2 — [Sub-rol: Agente 2.1 / 2.2 / 2.3] (Modelo recomendado: [modelo según matriz]) según AGENTS.md y CLAUDE.md.
 
 Bloque implementado: [objetivo y referencia §8/§10]
 
@@ -70,7 +105,7 @@ Cierra siguiendo el Protocolo de Cierre y Despliegue del Agente 2 en AGENTS.md (
 
 ---
 
-## Agente 2 — Auditor QA y Especialista UI/UX (Claude Sonnet 5.5 / Opus 5.5)
+## Agente 2 — Auditor QA y Especialista UI/UX (sub-roles 2.1 a 2.3)
 
 - **Responsabilidad:** Entra en acción cuando el Builder termina un bloque.
   1. **Auditoría QA y Debugging:** Revisa `git diff` o los archivos modificados buscando bugs, errores de tipos, vulnerabilidades (especialmente políticas RLS en Supabase) o casos borde sin manejar, y los corrige directamente.

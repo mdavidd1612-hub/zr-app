@@ -103,7 +103,7 @@ function aEvaluacion(e: ExamenCrudo): Evaluacion {
   }
 }
 
-const COLUMNAS = 'id, module_id, cohort_id, exam_date, title, scale_max, passing_min, weight_pct, kind, kind_detail, modules(name), cohorts(name)'
+const COLUMNAS = 'id, module_id, cohort_id, exam_date, title, scale_max, passing_min, weight_pct, kind, kind_detail, modules(name), cohorts!manual_exam_definitions_cohort_id_fkey(name)'
 
 /**
  * `modo` 'direccion': Dirección Académica ve todos los programas y módulos.
@@ -194,13 +194,23 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
       }
 
       const consultaModulos = supabase.from('modules').select('id, name, order_index, program_id, programs(siglas)').order('order_index')
-      const [{ data: cohs }, { data: mods }, { data: exs }, { data: cfg }] = await Promise.all([
+      const [
+        { data: cohs, error: errCohs },
+        { data: mods, error: errMods },
+        { data: exs, error: errExs },
+        { data: cfg },
+      ] = await Promise.all([
         supabase.from('cohorts').select('id, name, program_id').eq('status', 'activa').order('name'),
         idsModulos ? consultaModulos.in('id', idsModulos.length ? idsModulos : ['00000000-0000-0000-0000-000000000000']) : consultaModulos,
         supabase.from('manual_exam_definitions').select(COLUMNAS).order('exam_date', { ascending: false }),
         supabase.from('system_config').select('key, value').in('key', ['module.participation_weight_min', 'module.participation_weight_max']),
       ])
       if (!vigente) return
+
+      const primerError = errExs ?? errCohs ?? errMods
+      if (primerError) {
+        setError(mensajeError(primerError.message))
+      }
 
       for (const c of cfg ?? []) {
         const pct = Math.round(Number(c.value) * 100)
@@ -531,12 +541,58 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zr-blue-mid">
           {modo === 'profesor' ? 'Notas' : 'Dirección Académica'}
         </p>
-        <h1 className="zr-display mt-3 text-3xl text-zr-text">Registrar Evaluación</h1>
+        <h1 className="zr-display mt-3 text-3xl text-zr-text">Evaluaciones</h1>
         <p className="mt-2 text-sm text-zr-text-muted">
           Exámenes, prácticas u otra cosa evaluativa. El profesor pone la nota de cada estudiante en
           su propia pantalla. Cada evaluación vale un porcentaje de la nota del módulo y todas deben sumar 100 %. La participación también se registra aquí, como una evaluación más.
         </p>
       </header>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="group" aria-label="Acciones de evaluaciones">
+        <button
+          type="button"
+          onClick={() => {
+            if (editandoId) limpiarFormulario()
+            document.getElementById('form-evaluacion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }}
+          className={`zr-card flex min-h-16 flex-col items-start justify-center gap-1 p-4 text-left transition-colors ${
+            !historialAbierto && !editandoId
+              ? 'border-zr-blue/70 bg-zr-blue/15'
+              : 'hover:border-zr-blue/45 hover:bg-zr-blue/10'
+          }`}
+        >
+          <span className="zr-display text-lg font-bold text-zr-text">Crear evaluaciones</span>
+          <span className="text-xs text-zr-text-muted">
+            Registra un nuevo examen, práctica o participación
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (esSesion) {
+              setHistorialAbierto(true)
+            } else {
+              document.getElementById('lista-evaluaciones')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+          }}
+          className={`zr-card flex min-h-16 flex-col items-start justify-center gap-1 p-4 text-left transition-colors ${
+            historialAbierto || Boolean(editandoId)
+              ? 'border-zr-blue/70 bg-zr-blue/15'
+              : 'border-zr-blue/35 hover:border-zr-blue/65 hover:bg-zr-blue/10'
+          }`}
+        >
+          <span className="flex w-full items-center justify-between gap-2">
+            <span className="zr-display text-lg font-bold text-zr-text">Modificar evaluaciones</span>
+            <span className="rounded-full bg-zr-blue/15 px-2.5 py-0.5 text-xs font-bold text-zr-blue-mid">
+              {evaluaciones.length}
+            </span>
+          </span>
+          <span className="text-xs text-zr-text-muted">
+            Ver historial, editar o quitar evaluaciones existentes
+          </span>
+        </button>
+      </div>
 
       {error && (
         <p className="rounded-lg border border-zr-error/30 bg-zr-error/12 px-4 py-3 text-sm font-medium text-zr-error">
@@ -544,10 +600,17 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
         </p>
       )}
 
-      <div className="zr-card space-y-3 p-5">
-        <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
-          {editandoId ? 'Editando evaluación' : 'Nueva evaluación'}
-        </p>
+      <div id="form-evaluacion" className="zr-card scroll-mt-6 space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="zr-display text-xl text-zr-text">
+            {editandoId ? 'Modificar evaluación' : 'Crear evaluación'}
+          </h2>
+          {editandoId && (
+            <span className="rounded-full border border-zr-blue/40 bg-zr-blue/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-zr-blue-mid">
+              Editando
+            </span>
+          )}
+        </div>
 
         {editandoId && editandoEsCompartida && (
           <p className="rounded-lg border border-zr-blue/30 bg-zr-blue/10 px-3.5 py-2.5 text-xs text-zr-text">
@@ -672,7 +735,7 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
-              Evaluaciones registradas ({listaSesion.length})
+              Registradas en esta sesión ({listaSesion.length})
             </p>
             <button
               type="button"
@@ -680,24 +743,24 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
               className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-zr-blue/35 bg-zr-blue/10 px-3 text-xs font-bold text-zr-blue-mid transition-colors hover:bg-zr-blue/15"
             >
               <IconoReloj size={16} />
-              Historial de evaluaciones
+              Modificar evaluaciones ({evaluaciones.length})
             </button>
           </div>
           {listaSesion.length === 0 ? (
             <p className="text-sm text-zr-text-muted">
-              Aquí aparecen las evaluaciones que registres en esta sesión. El historial completo,
-              por programa y módulo, está en «Historial de evaluaciones».
+              Aquí aparecen las evaluaciones que registres en esta sesión. Para ver, editar o quitar
+              las ya existentes, toca «Modificar evaluaciones».
             </p>
           ) : (
             listaSesion.map(tarjetaEval)
           )}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div id="lista-evaluaciones" className="scroll-mt-6 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
-              Evaluaciones registradas ({visibles.length})
-            </p>
+            <h2 className="zr-display text-xl text-zr-text">
+              Modificar evaluaciones ({visibles.length})
+            </h2>
             {hayFiltroActivo && (
               <button
                 type="button"
@@ -728,12 +791,17 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Historial de evaluaciones"
+            aria-label="Modificar evaluaciones"
             onClick={(e) => e.stopPropagation()}
             className="flex max-h-[85dvh] w-full max-w-lg flex-col gap-4 rounded-t-2xl border border-white/15 bg-zr-surface/95 p-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:rounded-2xl sm:p-6 sm:pb-6"
           >
-            <div className="flex items-center justify-between gap-3">
-              <p className="zr-display text-xl text-zr-text">Historial de evaluaciones</p>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="zr-display text-xl text-zr-text">Modificar evaluaciones</p>
+                <p className="mt-0.5 text-xs text-zr-text-muted">
+                  Historial de evaluaciones. Filtra por programa o módulo y toca «Editar» o «Quitar».
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setHistorialAbierto(false)}
@@ -756,7 +824,7 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
             <div className="flex flex-col gap-3 overflow-y-auto pr-0.5">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
-                  {visibles.length} evaluación{visibles.length === 1 ? '' : 'es'}
+                  {visibles.length} {visibles.length === 1 ? 'evaluación' : 'evaluaciones'}
                 </p>
                 {hayFiltroActivo && (
                   <button

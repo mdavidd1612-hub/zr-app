@@ -156,7 +156,7 @@ export default function ReclamarRefrigerio() {
       activo={resultado?.tipo !== 'exito'}
       onDetectar={(qrText) => void procesar(qrText)}
       onVolver={() => router.push(rutaInicio)}
-      mensajeGuia="Apunta al código que muestra la cantina"
+      mensajeGuia="Apunta al Qr de Refrigerio"
       descripcion={descripcion}
       resultado={
         resultado?.tipo === 'error'

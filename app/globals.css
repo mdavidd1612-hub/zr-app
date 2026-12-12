@@ -140,12 +140,16 @@ button:not(:disabled):active, a:active, [role="button"]:active {
 }
 
 /* Nada dibujado (foto de carnet, QR, PDF embebido, video) puede ser más ancho
-   que su columna. Es lo que rompe la proporción en pantallas de 360 px. */
-img, svg, video, canvas, iframe {
-  max-width: 100%;
-}
-img, video {
-  height: auto;
+   que su columna. Es lo que rompe la proporción en pantallas de 360 px.
+   Va dentro de @layer base para que utilidades como h-full / object-cover
+   en el visor de cámara puedan sobreescribir height: auto en Tailwind v4. */
+@layer base {
+  img, svg, video, canvas, iframe {
+    max-width: 100%;
+  }
+  img, video {
+    height: auto;
+  }
 }
 
 /* Fondo con vida (17-nov-2026): resplandores azules sobre el negro de la marca,

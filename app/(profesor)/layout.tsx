@@ -7,12 +7,13 @@ import { CASOS_HABILITADO, PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
 import { Marco } from '@/components/ui/Marco'
 import { BannerSimulacion } from '@/components/ui/BannerSimulacion'
 import { Tour } from '@/components/ui/Tour'
+import { ComunicadosLibroModal } from '@/components/comunicados/ComunicadosLibroModal'
 import { useTour } from '@/lib/useTour'
 import { PASOS_POR_ROL, PASOS_DIRECCION_UNIDADES, SIN_PASOS_DE_TOUR } from '@/lib/tour-pasos'
 import { leerVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import { NAV_DIRECCION, NAV_SUPER, TODAS_DIRECCION, TODAS_SUPER } from '@/lib/nav-direccion'
 import {
-  IconoPanel, IconoCalendario, IconoProgreso, IconoVideo, IconoPerfil, IconoExamen, IconoDuda, IconoCalificar,
+  IconoPanel, IconoCalendario, IconoProgreso, IconoVideo, IconoPerfil, IconoExamen, IconoDuda, IconoCalificar, IconoTaza,
 } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
@@ -49,6 +50,7 @@ const NAV = CASOS_HABILITADO ? NAV_BASE : NAV_BASE.filter((i) => i.href !== '/ca
 const TODAS_PROFESOR = [
   { ...NAV[0], grupo: 'General' },
   { href: '/comunicados', label: 'Comunicados', Icono: IconoDuda, grupo: 'General' },
+  { href: '/refrigerio',  label: 'Mi refrigerio', Icono: IconoTaza, grupo: 'General' },
   { ...NAV[1], grupo: 'Docencia' },
   ...(PROTOTIPO_PRACTICAS_HABILITADO ? [{ href: '/practicas', label: 'Prácticas (prototipo)', Icono: IconoCalificar, grupo: 'Docencia' }] : []),
   { ...NAV[2], grupo: 'Docencia' },
@@ -180,6 +182,16 @@ export default function ProfesorLayout({ children }: { children: React.ReactNode
       {enRecorrido && <BannerSimulacion etiqueta="Profesor" />}
       {children}
       {pasosTour && <Tour pasos={pasosTour} incremental={tourIncremental} onTerminado={terminarTour} />}
+      <ComunicadosLibroModal
+        activo={
+          !verificando &&
+          !esStaff &&
+          !enRecorrido &&
+          !escaneando &&
+          !pasosTour &&
+          pathname !== '/comunicados'
+        }
+      />
     </Marco>
   )
 }

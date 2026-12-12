@@ -55,7 +55,7 @@ export default function Hoy() {
         .from('profiles').select('full_name, role').eq('id', user.id).single()
       if (perfil) setNombre(perfil.full_name)
 
-      const hoy = new Date().toISOString().split('T')[0]
+      const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
 
       // Vista de recorrido (dirección académica y super_admin): no son
       // profesores de ningún módulo real, así que RLS no les entrega ninguna
@@ -181,6 +181,29 @@ export default function Hoy() {
       />
 
       <Regla delay={80} />
+
+      {sesion?.esHoy && (
+        <section className="animate-rise">
+          <button
+            type="button"
+            onClick={() => router.push('/refrigerio')}
+            className="zr-card flex w-full items-center justify-between gap-4 border-zr-blue/40 bg-zr-blue/15 p-4 text-left transition-colors hover:border-zr-blue"
+          >
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-zr-blue-light">
+                ZR Coffee · Tienes clase hoy
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-zr-text">
+                Reclamar mi refrigerio
+              </p>
+              <p className="mt-0.5 text-xs text-zr-text-muted">
+                Escanea el QR de la cantina para generar tu ticket aprobado
+              </p>
+            </div>
+            <span className="shrink-0 text-sm font-bold text-zr-blue-light">Escanear →</span>
+          </button>
+        </section>
+      )}
 
       {pendientes.length > 0 && (
         <section className="animate-rise space-y-3">

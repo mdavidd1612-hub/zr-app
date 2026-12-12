@@ -389,6 +389,9 @@ const ZR_COFFEE: PasoTour[] = [
   { id: 'zrcoffee-nav', ruta: '/zr-coffee', targetId: 'tour-nav',
     titulo: 'Muévete por la app',
     texto: 'Desde aquí vas a ZR Coffee y a tu perfil — ahí también está el QR de refrigerio para imprimir.' },
+  { id: 'zrcoffee-refrigerios', ruta: '/zr-coffee/refrigerios', targetId: null,
+    titulo: 'Control de refrigerios por programa y personal',
+    texto: 'Aquí ves dos pestañas: «Refrigerios de programas» (con el profesor primero y luego los estudiantes de cada módulo) y «Refrigerios de personal» para ver quién escaneó y quién falta.' },
 ]
 
 export const PASOS_POR_ROL: Record<RolConTour, PasoTour[]> = {

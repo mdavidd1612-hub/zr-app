@@ -11,7 +11,7 @@ import { BannerSimulacion } from '@/components/ui/BannerSimulacion'
 import { Tour } from '@/components/ui/Tour'
 import { useTour } from '@/lib/useTour'
 import { PASOS_POR_ROL } from '@/lib/tour-pasos'
-import { IconoEstudiantes, IconoNotas, IconoPanel, IconoPerfil } from '@/components/ui/Iconos'
+import { IconoEstudiantes, IconoNotas, IconoPanel, IconoPerfil, IconoTaza } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
 // El rol Vendedor solo inscribe estudiantes al cobrar — nunca ve notas,
@@ -23,6 +23,7 @@ const NAV: ItemBarra[] = [
   { href: '/carga-ventas',       label: 'Inscribir',      Icono: IconoEstudiantes },
   { href: '/mis-inscripciones',  label: 'Inscripciones',  Icono: IconoNotas },
   { href: '/programas',          label: 'Programas',      Icono: IconoPanel },
+  { href: '/refrigerio',         label: 'Refrigerio',     Icono: IconoTaza },
   { href: '/perfil-vendedor',    label: 'Perfil',         Icono: IconoPerfil },
 ]
 

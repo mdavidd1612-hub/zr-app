@@ -460,14 +460,21 @@ export default function ZRCoffee() {
 
       <Regla delay={60} />
 
-      {/* Tiquet digital de refrigerio (pedido explícito del coordinador, sept.
-          2026) -- el dispositivo fijo de la cantina entra aquí a escanear. */}
-      <a
-        href="/zr-coffee/refrigerio"
-        className="zr-card block p-5 text-center text-sm font-bold text-zr-blue-mid"
-      >
-        QR de Refrigerio →
-      </a>
+      {/* Primer botón: QR de refrigerio; debajo: botón Refrigerios (Programas y Personal) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <a
+          href="/zr-coffee/refrigerio"
+          className="zr-card block p-5 text-center text-sm font-bold text-zr-blue-mid"
+        >
+          QR de Refrigerio →
+        </a>
+        <a
+          href="/zr-coffee/refrigerios"
+          className="zr-card block p-5 text-center text-sm font-bold text-zr-text"
+        >
+          Refrigerios (Programas y Personal) →
+        </a>
+      </div>
 
       {/* ------------------------------ Tasa del día ------------------------------ */}
       <div className="zr-card space-y-3 p-5">

@@ -1,11 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useParams } from 'next/navigation'
-// El lector de QR pesa ~480 KB: se carga solo al abrir la cámara (rendimiento, 20-nov-2026).
-import type { IScannerControls } from '@zxing/browser'
+import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { BotonVolver } from '@/components/ui/BotonVolver'
+import { VisorEscanerQR, type ResultadoVisorQR } from '@/components/ui/VisorEscanerQR'
 import { encolar, sincronizar, contarPendientes, listenToOnline, type PendingScan } from '@/lib/scan-queue'
 
 /**
@@ -32,10 +30,9 @@ const MOTIVOS = ['Olvidó el teléfono', 'Teléfono sin batería', 'Otro'] as co
 
 export default function Escanear() {
   const params = useParams()
+  const router = useRouter()
   const sessionId = params.sessionId as string
 
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const controlsRef = useRef<IScannerControls | null>(null)
   const bloqueadoRef = useRef(false)
 
   const [modo, setModo] = useState<'asistencia' | 'refrigerio'>('asistencia')
@@ -43,7 +40,6 @@ export default function Escanear() {
   const [presentes, setPresentes] = useState(0)
   const [inscritos, setInscritos] = useState(0)
   const [pendientes, setPendientes] = useState(0)
-  const [errorCamara, setErrorCamara] = useState<string | null>(null)
 
   const [buscadorAbierto, setBuscadorAbierto] = useState(false)
   const [estudiantes, setEstudiantes] = useState<EstudianteCohorte[]>([])
@@ -132,38 +128,6 @@ export default function Escanear() {
     }, 2000)
   }, [modo, sessionId, llamarFuncion, cargarResumen])
 
-  // Cámara
-  useEffect(() => {
-    let cancelado = false
-
-    async function iniciar() {
-      try {
-        const { BrowserQRCodeReader } = await import('@zxing/browser')
-        const lector = new BrowserQRCodeReader()
-        const dispositivos = await BrowserQRCodeReader.listVideoInputDevices()
-        const trasera = dispositivos.find((d) => /back|trasera|rear|environment/i.test(d.label)) ?? dispositivos[0]
-
-        const controles = await lector.decodeFromVideoDevice(
-          trasera?.deviceId,
-          videoRef.current!,
-          (resultado) => {
-            if (resultado && !cancelado) void procesarQR(resultado.getText())
-          },
-        )
-        controlsRef.current = controles
-      } catch {
-        setErrorCamara('No se pudo acceder a la cámara. Usa la búsqueda por cédula.')
-      }
-    }
-
-    iniciar()
-    return () => {
-      cancelado = true
-      controlsRef.current?.stop()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   // Resumen inicial + cola pendiente
   useEffect(() => {
     let vigente = true
@@ -247,84 +211,73 @@ export default function Escanear() {
     (e) => e.fullName.toLowerCase().includes(filtro.toLowerCase()) || e.cedula.includes(filtro.toUpperCase()),
   )
 
+  const resultadoVisor: ResultadoVisorQR | null = resultado
+    ? resultado.tipo === 'exito'
+      ? {
+          tipo: resultado.duplicado ? 'duplicado' : 'exito',
+          titulo: resultado.duplicado ? 'Ya registrado' : resultado.nombre,
+          subtitulo: resultado.duplicado ? resultado.nombre : undefined,
+        }
+      : { tipo: 'error', titulo: resultado.mensaje }
+    : null
+
   return (
-    <div className="flex min-h-dvh flex-col bg-black">
-      {/* Cámara */}
-      <div className="relative h-[68vh] w-full overflow-hidden bg-zr-bg">
-        <div className="absolute left-3 top-3 z-10">
-          <BotonVolver href="/hoy" texto="Salir" />
-        </div>
-
-        <video ref={videoRef} className="h-full w-full object-cover" muted playsInline />
-
-        {errorCamara && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-6 text-center">
-            <p className="text-sm text-white">{errorCamara}</p>
-          </div>
-        )}
-
-        {/* Interruptor de modo */}
-        <div className="absolute right-3 top-3 z-10 flex overflow-hidden rounded-full border border-white/20 bg-black/60 backdrop-blur">
+    <VisorEscanerQR
+      onDetectar={(qrCode) => void procesarQR(qrCode)}
+      onVolver={() => router.push('/hoy')}
+      textoVolver="Salir"
+      ariaLabelVolver="Salir del escáner"
+      mensajeErrorCamara="No se pudo acceder a la cámara. Usa la búsqueda por cédula."
+      resultado={resultadoVisor}
+      accionDerecha={
+        <div className="glass-dark flex overflow-hidden rounded-full p-1">
           <button
+            type="button"
             onClick={() => setModo('asistencia')}
-            className={`px-4 py-2 text-xs font-bold uppercase tracking-wide ${modo === 'asistencia' ? 'bg-zr-blue text-white' : 'text-white/70'}`}
+            className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
+              modo === 'asistencia' ? 'bg-zr-blue text-white shadow-sm' : 'text-white/75'
+            }`}
           >
             Asistencia
           </button>
           <button
+            type="button"
             onClick={() => setModo('refrigerio')}
-            className={`px-4 py-2 text-xs font-bold uppercase tracking-wide ${modo === 'refrigerio' ? 'bg-zr-blue text-white' : 'text-white/70'}`}
+            className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-wide transition-colors ${
+              modo === 'refrigerio' ? 'bg-zr-blue text-white shadow-sm' : 'text-white/75'
+            }`}
           >
             Refrigerio
           </button>
         </div>
-
-        {/* Franja de resultado */}
-        {resultado && (
-          <div
-            className={`absolute inset-x-0 bottom-0 flex flex-col items-center justify-center px-6 py-8 text-center ${
-              resultado.tipo === 'exito'
-                ? resultado.duplicado ? 'bg-zr-warning' : 'bg-zr-success'
-                : 'bg-zr-error'
-            }`}
-          >
-            {resultado.tipo === 'exito' ? (
-              <>
-                <p className="text-3xl font-bold text-white">{resultado.duplicado ? 'Ya registrado' : resultado.nombre}</p>
-                {!resultado.duplicado && <p className="mt-1 text-sm text-white/80">{resultado.nombre}</p>}
-              </>
-            ) : (
-              <p className="text-xl font-bold text-white">{resultado.mensaje}</p>
+      }
+      contenidoInferior={
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="zr-metric text-xl text-zr-text">
+              Asistencia: {presentes} / {inscritos}
+            </p>
+            {pendientes > 0 && (
+              <span className="rounded-full bg-zr-warning/20 px-3 py-1 text-xs font-bold text-zr-warning">
+                {pendientes} sin sincronizar
+              </span>
             )}
           </div>
-        )}
-      </div>
 
-      {/* Panel inferior */}
-      <div className="flex flex-1 flex-col justify-between bg-zr-bg px-5 py-5">
-        <div className="flex items-center justify-between">
-          <p className="zr-metric text-2xl text-zr-text">
-            Asistencia: {presentes} / {inscritos}
-          </p>
-          {pendientes > 0 && (
-            <span className="rounded-full bg-zr-warning/20 px-3 py-1.5 text-xs font-bold text-zr-warning">
-              {pendientes} sin sincronizar
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={abrirBuscador}
+            className="min-h-12 w-full rounded-xl border border-white/15 bg-white/10 text-sm font-semibold text-zr-text transition-colors hover:bg-white/15"
+          >
+            Buscar por cédula
+          </button>
         </div>
-
-        <button
-          onClick={abrirBuscador}
-          className="mt-5 min-h-14 w-full rounded-lg border border-zr-border text-base font-semibold text-zr-text"
-        >
-          Buscar por cédula
-        </button>
-      </div>
-
+      }
+    >
       {/* Buscador manual */}
       {buscadorAbierto && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/60" onClick={() => setBuscadorAbierto(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="max-h-[80vh] w-full overflow-y-auto rounded-t-2xl bg-zr-surface pb-10 pt-4">
+        <div className="fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-xs" onClick={() => setBuscadorAbierto(false)}>
+          <div onClick={(e) => e.stopPropagation()} className="max-h-[80dvh] w-full overflow-y-auto rounded-t-2xl border-t border-zr-border bg-zr-surface pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
             <div className="mx-auto h-1 w-10 rounded-full bg-zr-border" />
 
             {eligiendoMotivo ? (
@@ -386,6 +339,6 @@ export default function Escanear() {
           </div>
         </div>
       )}
-    </div>
+    </VisorEscanerQR>
   )
 }

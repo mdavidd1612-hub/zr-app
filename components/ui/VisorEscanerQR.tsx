@@ -225,7 +225,7 @@ export function VisorEscanerQR({
       )}
 
       {/* Panel inferior flotante en Liquid Glass */}
-      <div className="absolute inset-x-0 bottom-0 z-30 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="absolute inset-x-0 bottom-6 z-30 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         {resultado ? (
           <div
             className={`rounded-zr border px-5 py-5 text-center text-white shadow-2xl backdrop-blur-xl transition-all ${claseResultado}`}

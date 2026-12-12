@@ -2,7 +2,7 @@ import { type ItemBarra } from '@/components/ui/BarraFlotante'
 import { PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
 import {
   IconoPanel, IconoEstudiantes, IconoPerfil, IconoNotas, IconoPersonal, IconoExamen,
-  IconoDocumento, IconoCalendario, IconoCarnet, IconoProgreso, IconoDuda, IconoCalificar, IconoVideo, IconoAjustes,
+  IconoDocumento, IconoCalendario, IconoCarnet, IconoProgreso, IconoDuda, IconoCalificar, IconoVideo, IconoAjustes, IconoTaza,
 } from '@/components/ui/Iconos'
 
 /**
@@ -63,11 +63,13 @@ export const NAV_SUPER: ItemBarra[] = [
 
 const FINANZAS: ItemBarra = { href: '/finanzas', label: 'Finanzas', Icono: IconoCalificar, grupo: 'Administración' }
 const COMUNICADOS: ItemBarra = { href: '/comunicados', label: 'Comunicados', Icono: IconoDuda, grupo: 'Dirección académica' }
+const MI_REFRIGERIO: ItemBarra = { href: '/refrigerio', label: 'Mi refrigerio', Icono: IconoTaza, grupo: 'General' }
 const PRACTICAS: ItemBarra = { href: '/practicas', label: 'Prácticas (prototipo)', Icono: IconoCalificar, grupo: 'Académico' }
 
 export const TODAS: ItemBarra[] = [
   { ...NAV[0], grupo: 'General' },
   { href: '/comunicados',     label: 'Comunicados',     Icono: IconoDuda,        grupo: 'General' },
+  MI_REFRIGERIO,
   { href: '/inscribir',       label: 'Inscribir',       Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { href: '/estudiantes',     label: 'Estudiantes',     Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { ...NAV[1], grupo: 'Clase de hoy' },
@@ -81,6 +83,7 @@ export const TODAS: ItemBarra[] = [
 /** Barra lateral completa (PC) para Dirección Académica. */
 export const TODAS_DIRECCION: ItemBarra[] = [
   TODAS[0],
+  MI_REFRIGERIO,
   { href: '/estudiantes',          label: 'Estudiantes',  Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { ...NAV[1], grupo: 'Clase de hoy' },
   { ...NAV[2], grupo: 'Clase de hoy' },
@@ -103,9 +106,13 @@ export const TODAS_DIRECCION: ItemBarra[] = [
 
 /** Barra lateral completa (PC) para super_admin. */
 export const TODAS_SUPER: ItemBarra[] = [
-  TODAS[0], TODAS[1], TODAS[2],
+  TODAS[0],
+  MI_REFRIGERIO,
+  { href: '/inscribir',   label: 'Inscribir',   Icono: IconoEstudiantes, grupo: 'Estudiantes' },
+  { href: '/estudiantes', label: 'Estudiantes', Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { ...UNIDADES, grupo: 'Clase de hoy' },
-  TODAS[3], TODAS[4],
+  { ...NAV[1], grupo: 'Clase de hoy' },
+  { ...NAV[2], grupo: 'Clase de hoy' },
   { href: '/personal',             label: 'Personal',      Icono: IconoPersonal, grupo: 'Dirección académica' },
   { ...MATERIAL, grupo: 'Dirección académica' },
   { href: '/cohortes',             label: 'Programas',     Icono: IconoProgreso, grupo: 'Dirección académica' },

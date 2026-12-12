@@ -9,7 +9,7 @@ import { Marco } from '@/components/ui/Marco'
 import { Tour } from '@/components/ui/Tour'
 import { useTour } from '@/lib/useTour'
 import { PASOS_POR_ROL } from '@/lib/tour-pasos'
-import { IconoTaza, IconoPerfil } from '@/components/ui/Iconos'
+import { IconoTaza, IconoPerfil, IconoCalendario, IconoCarnet } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
 // ZR Coffee (migración 095, pedido explícito del coordinador): dejó de ser
@@ -18,8 +18,10 @@ import type { UserRole } from '@/lib/types'
 // rutas -- mismo patrón que (vendedor). Cecilia entra como `admin` o como
 // `zr_coffee` y cambia entre los dos desde su perfil (CambiarRol.tsx).
 const NAV: ItemBarra[] = [
-  { href: '/zr-coffee',        label: 'ZR Coffee', Icono: IconoTaza },
-  { href: '/perfil-zr-coffee', label: 'Perfil',    Icono: IconoPerfil },
+  { href: '/zr-coffee',            label: 'ZR Coffee',    Icono: IconoTaza, tambienEn: ['/zr-coffee/refrigerio'] },
+  { href: '/zr-coffee/refrigerios', label: 'Refrigerios', Icono: IconoCalendario },
+  { href: '/refrigerio',           label: 'Mi refrigerio', Icono: IconoCarnet },
+  { href: '/perfil-zr-coffee',     label: 'Perfil',       Icono: IconoPerfil },
 ]
 
 export default function ZRCoffeeLayout({ children }: { children: React.ReactNode }) {

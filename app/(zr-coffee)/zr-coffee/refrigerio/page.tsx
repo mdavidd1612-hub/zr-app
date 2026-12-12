@@ -27,15 +27,6 @@ import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
  * -- la decisión manual manda sobre el horario configurado.
  */
 
-interface ResumenCohorte {
-  cohort_id: string
-  cohorte: string
-  programa: string
-  turno: string
-  presentes: number
-  entregados: number
-}
-
 type Estado = 'abierto' | 'cerrado' | null
 
 const TURNOS = ['mañana', 'tarde'] as const
@@ -47,23 +38,19 @@ const CODIGO_CANTINA = 'CANTINA-ZR'
 export default function RefrigerioCantina() {
   const router = useRouter()
   const [qrUrl, setQrUrl] = useState('')
-  const [resumen, setResumen] = useState<ResumenCohorte[]>([])
   const [manual, setManual] = useState<Record<string, Estado>>({})
   const [guardandoTurno, setGuardandoTurno] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
 
-  const hoyISO = new Date().toISOString().slice(0, 10)
+  const hoyISO = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
 
-  // La cuenta de ZR Coffee no puede leer asistencia directamente: los totales
-  // por programa salen de una función del servidor (migración 130).
-  async function cargarEntregados() {
+  async function cargarOverrides() {
     const supabase = createClient()
-    const [{ data }, { data: overrides }] = await Promise.all([
-      supabase.rpc('resumen_refrigerio_hoy'),
-      supabase.from('snack_overrides').select('turno, estado').eq('checkin_date', hoyISO),
-    ])
-    setResumen((data ?? []) as ResumenCohorte[])
+    const { data: overrides } = await supabase
+      .from('snack_overrides')
+      .select('turno, estado')
+      .eq('checkin_date', hoyISO)
     setManual(Object.fromEntries((overrides ?? []).map((o) => [o.turno, o.estado as Estado])))
   }
 
@@ -95,17 +82,15 @@ export default function RefrigerioCantina() {
         width: 320, margin: 3, color: { dark: '#0F1419', light: '#FFFFFF' },
       })
       setQrUrl(url)
-      await cargarEntregados()
+      await cargarOverrides()
       setCargando(false)
     }
     iniciar()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router])
 
-  // El QR ya no rota -- solo el contador de "entregados hoy" necesita
-  // refrescarse solo mientras esta pantalla queda abierta.
   useEffect(() => {
-    const intervalo = setInterval(() => { cargarEntregados() }, 5000)
+    const intervalo = setInterval(() => { void cargarOverrides() }, 10000)
     return () => clearInterval(intervalo)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -144,26 +129,16 @@ export default function RefrigerioCantina() {
         >
           🖨️ Imprimir este QR
         </button>
-        <div className="w-full space-y-2 print:hidden">
-          <p className="text-xs uppercase tracking-wide text-white/60">entregados hoy</p>
-          {resumen.length === 0 ? (
-            <p className="text-sm text-white/70">Hoy no hay clases programadas.</p>
-          ) : (
-            resumen.map((r) => (
-              <div key={r.cohort_id} className="flex items-baseline justify-between gap-3 rounded-lg bg-white/10 px-4 py-2.5 text-left">
-                <span className="min-w-0 truncate text-sm text-white">{r.cohorte}</span>
-                <span className="shrink-0 text-white">
-                  <span className="zr-metric text-2xl">{r.entregados}</span>
-                  <span className="text-sm text-white/60"> de {r.presentes}</span>
-                </span>
-              </div>
-            ))
-          )}
-        </div>
+        <a
+          href="/zr-coffee/refrigerios"
+          className="flex min-h-12 w-full items-center justify-center rounded-xl bg-zr-blue px-4 py-3 text-sm font-bold text-white print:hidden"
+        >
+          Refrigerios (Programas y Personal) →
+        </a>
         <p className="max-w-xs text-xs leading-relaxed text-white/50 print:hidden">
-          Es el mismo código siempre — se puede imprimir y pegar en la cantina. Solo deja
-          reclamar refrigerio a quien ya tiene asistencia marcada hoy; eso lo valida el
-          servidor, no el código.
+          Es el mismo código siempre — se puede imprimir y pegar en la cantina. El servidor valida
+          automáticamente estudiantes con asistencia, profesores con clase hoy y personal de la
+          academia.
         </p>
       </div>
 

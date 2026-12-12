@@ -12,6 +12,7 @@ import { PASOS_POR_ROL } from '@/lib/tour-pasos'
 import { BannerNoSolvente, ModalNoSolvente } from '@/components/ui/AvisoSolvencia'
 import { ResultadoModulo } from '@/components/ui/ResultadoModulo'
 import { ActualizacionObligatoria } from '@/components/ui/ActualizacionObligatoria'
+import { ComunicadosLibroModal } from '@/components/comunicados/ComunicadosLibroModal'
 import { ACTUALIZACION_OBLIGATORIA } from '@/lib/version'
 import { esErrorDeRed } from '@/lib/offline-unidades'
 import {
@@ -356,6 +357,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {pasosTour && (
         <Tour pasos={pasosTour} incremental={tourIncremental} onTerminado={terminarTutorial} obligatorio={tourObligatorio} />
       )}
+      <ComunicadosLibroModal
+        activo={
+          rol === 'estudiante' &&
+          validado &&
+          !enOnboarding &&
+          !noSolvente &&
+          actualizacion === 'no' &&
+          !pasosTour &&
+          pathname !== '/comunicados'
+        }
+      />
     </Marco>
   )
 }

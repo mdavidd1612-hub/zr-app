@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 
 export interface DatosTicketRefrigerio {
   estudiante: string
+  etiquetaRol?: string
   hora: string
   fecha: string
   codigo: string
@@ -124,7 +125,7 @@ export function TicketRefrigerio({ datos, onCerrar }: TicketRefrigerioProps) {
             <div className="mt-5 grid grid-cols-2 gap-2.5 rounded-2xl border border-white/15 bg-zr-navy/45 p-3.5 text-left">
               <div className="col-span-2">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zr-blue-light">
-                  Estudiante
+                  {datos.etiquetaRol ?? 'Estudiante'}
                 </p>
                 <p className="mt-0.5 truncate text-sm font-bold text-white">
                   {datos.estudiante}

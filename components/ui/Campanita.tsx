@@ -268,6 +268,22 @@ export function Campanita() {
               </div>
             </div>
 
+            {rol && ['estudiante', 'profesor', 'admin', 'direccion_academica', 'super_admin'].includes(rol) && (
+              <div className="px-4 pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAbierta(false)
+                    router.push('/comunicados')
+                  }}
+                  className="flex min-h-11 w-full items-center justify-between rounded-xl border border-zr-blue/35 bg-zr-blue/15 px-4 py-2.5 text-left text-xs font-bold text-zr-blue-light transition-colors hover:bg-zr-blue/25"
+                >
+                  <span>Historial de comunicados</span>
+                  <span aria-hidden="true">Ver todos →</span>
+                </button>
+              </div>
+            )}
+
             <div className="mt-3 space-y-1 px-3">
               {cargando && (
                 <p className="px-2 py-6 text-center text-sm text-zr-text-muted">Cargando…</p>

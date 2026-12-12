@@ -754,6 +754,41 @@ button, a[role='button'], input[type='submit'] {
   animation: zrTicketCheckPop 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
 }
 
+/* ---------------------------------------------------------------------------
+   BOLETÍN / COMUNICADOS ESTILO LIBRO · Liquid Glass (dic. 2026)
+   --------------------------------------------------------------------------- */
+@keyframes zrLibroNext {
+  0%   { opacity: 0; transform: translateX(28px) rotateY(-8deg) scale(0.97); }
+  100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
+}
+@keyframes zrLibroPrev {
+  0%   { opacity: 0; transform: translateX(-28px) rotateY(8deg) scale(0.97); }
+  100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
+}
+@keyframes zrLibroGesto {
+  0%, 100% { transform: translateX(0); }
+  50%      { transform: translateX(3px); }
+}
+.zr-libro-glass {
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.14) 0%, rgba(30, 77, 150, 0.24) 36%, rgba(15, 20, 25, 0.84) 100%);
+  backdrop-filter: blur(calc(var(--zr-glass-blur) + 6px)) saturate(185%);
+  -webkit-backdrop-filter: blur(calc(var(--zr-glass-blur) + 6px)) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.zr-libro-pagina-next {
+  animation: zrLibroNext 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.zr-libro-pagina-prev {
+  animation: zrLibroPrev 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.zr-libro-gesto {
+  animation: zrLibroGesto 1.4s ease-in-out infinite;
+}
+
 /* Respeta a quien pidió menos animación en su sistema (WCAG 2.3.3). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

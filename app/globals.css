@@ -697,6 +697,63 @@ button, a[role='button'], input[type='submit'] {
     inset 0 -1px 2px rgba(0, 0, 0, 0.1);
 }
 
+/* ---------------------------------------------------------------------------
+   TICKET DE REFRIGERIO · Liquid Glass flotante (dic. 2026)
+   Confirmación visual clara para el estudiante y el personal de ZR Coffee.
+   --------------------------------------------------------------------------- */
+@keyframes zrTicketBackdropIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes zrTicketRise {
+  0%   { opacity: 0; transform: translateY(36px) scale(0.92); }
+  65%  { opacity: 1; transform: translateY(-4px) scale(1.015); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes zrTicketFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5px); }
+}
+@keyframes zrTicketSheen {
+  0%   { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+  20%  { opacity: 0.45; }
+  55%  { opacity: 0.45; }
+  100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+}
+@keyframes zrTicketCheckPop {
+  0%   { opacity: 0; transform: scale(0.5); }
+  65%  { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.zr-ticket-backdrop {
+  animation: zrTicketBackdropIn 0.25s ease-out both;
+}
+.zr-ticket-enter {
+  animation:
+    zrTicketRise 0.52s cubic-bezier(0.16, 1, 0.3, 1) both,
+    zrTicketFloat 4.2s ease-in-out 0.65s infinite;
+  will-change: transform, opacity;
+}
+.zr-ticket-glass {
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(56, 105, 177, 0.22) 38%, rgba(15, 20, 25, 0.78) 100%);
+  backdrop-filter: blur(calc(var(--zr-glass-blur) + 6px)) saturate(190%);
+  -webkit-backdrop-filter: blur(calc(var(--zr-glass-blur) + 6px)) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.72),
+    0 0 42px -10px rgba(22, 163, 74, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+.zr-ticket-sheen {
+  animation: zrTicketSheen 3.6s ease-in-out 0.5s infinite;
+}
+.zr-ticket-check {
+  animation: zrTicketCheckPop 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+}
+
 /* Respeta a quien pidió menos animación en su sistema (WCAG 2.3.3). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

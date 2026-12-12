@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import type { IScannerControls } from '@zxing/browser'
 import { createClient } from '@/lib/supabase/client'
 import { IconoFlechaAtras } from '@/components/ui/Iconos'
+import { TicketRefrigerio, type DatosTicketRefrigerio } from '@/components/refrigerio/TicketRefrigerio'
 
 /**
  * `/refrigerio` -- corrección explícita del coordinador (sept. 2026): la
@@ -15,20 +16,74 @@ import { IconoFlechaAtras } from '@/components/ui/Iconos'
  * AGENTS.md).
  */
 
-interface ResultadoOk { tipo: 'exito' }
+interface ResultadoOk { tipo: 'exito'; ticket: DatosTicketRefrigerio }
 interface ResultadoError { tipo: 'error'; mensaje: string }
+
+function construirDatosTicket(nombreEstudiante: string): DatosTicketRefrigerio {
+  const ahora = new Date()
+  const zona = 'America/Caracas'
+
+  const hora = ahora.toLocaleTimeString('es-VE', {
+    timeZone: zona,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  })
+  const fecha = ahora.toLocaleDateString('es-VE', {
+    timeZone: zona,
+    day: '2-digit',
+    month: 'short',
+  })
+
+  const partes = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zona,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(ahora)
+
+  const obtener = (tipo: Intl.DateTimeFormatPartTypes) =>
+    partes.find((p) => p.type === tipo)?.value ?? '00'
+
+  const codigo = `ZRC-${obtener('year')}${obtener('month')}${obtener('day')}-${obtener('hour')}${obtener('minute')}`
+
+  return {
+    estudiante: nombreEstudiante.trim() || 'Estudiante ZR',
+    hora,
+    fecha,
+    codigo,
+  }
+}
 
 export default function ReclamarRefrigerio() {
   const router = useRouter()
   const videoRef = useRef<HTMLVideoElement>(null)
   const controlsRef = useRef<IScannerControls | null>(null)
   const bloqueadoRef = useRef(false)
+  const nombreEstudianteRef = useRef('Estudiante ZR')
 
   const [errorCamara, setErrorCamara] = useState<string | null>(null)
   const [resultado, setResultado] = useState<ResultadoOk | ResultadoError | null>(null)
 
   useEffect(() => {
     let cancelado = false
+
+    async function cargarPerfil() {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user || cancelado) return
+      const { data: perfil } = await supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('id', user.id)
+        .maybeSingle()
+      if (!cancelado && perfil?.full_name) {
+        nombreEstudianteRef.current = perfil.full_name
+      }
+    }
 
     async function procesar(qrText: string) {
       const supabase = createClient()
@@ -53,8 +108,11 @@ export default function ReclamarRefrigerio() {
         return
       }
 
-      setResultado({ tipo: 'exito' })
-      setTimeout(() => router.push('/'), 1500)
+      controlsRef.current?.stop()
+      setResultado({
+        tipo: 'exito',
+        ticket: construirDatosTicket(nombreEstudianteRef.current),
+      })
     }
 
     async function iniciar() {
@@ -80,7 +138,8 @@ export default function ReclamarRefrigerio() {
       }
     }
 
-    iniciar()
+    void cargarPerfil()
+    void iniciar()
     return () => {
       cancelado = true
       controlsRef.current?.stop()
@@ -117,17 +176,19 @@ export default function ReclamarRefrigerio() {
           </div>
         )}
 
-        {resultado?.tipo === 'exito' && (
-          <div className="absolute inset-x-0 bottom-0 flex flex-col items-center justify-center gap-1 bg-zr-success px-6 py-8 text-center">
-            <p className="text-lg font-bold text-white">¡Buen provecho!</p>
-          </div>
-        )}
         {resultado?.tipo === 'error' && (
           <div className="absolute inset-x-0 bottom-0 flex flex-col items-center justify-center gap-1 bg-zr-error px-6 py-8 text-center">
             <p className="text-lg font-bold text-white">{resultado.mensaje}</p>
           </div>
         )}
       </div>
+
+      {resultado?.tipo === 'exito' && (
+        <TicketRefrigerio
+          datos={resultado.ticket}
+          onCerrar={() => router.push('/')}
+        />
+      )}
 
       <div className="flex-1 bg-zr-bg px-5 py-6">
         <p className="text-sm leading-relaxed text-zr-text-muted">

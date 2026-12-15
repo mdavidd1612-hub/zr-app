@@ -7,6 +7,7 @@ import { Seccion, Regla } from '@/components/ui/Editorial'
 import { BloqueCuenta } from '@/components/ui/BloqueCuenta'
 import { BotonActivarPush } from '@/components/ui/BotonActivarPush'
 import { BotonComoUsarApp } from '@/components/ui/BotonComoUsarApp'
+import { LogrosCompetencias } from '@/components/LogrosCompetencias'
 import { FotoPerfil } from '@/components/ui/FotoPerfil'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { useEsqueletoVisible } from '@/lib/useEsqueletoVisible'
@@ -154,6 +155,8 @@ export default function PerfilEstudiante() {
       {/* 03 — AYUDA (pedido explícito del coordinador, oct. 2026): vuelve a
           mostrar el recorrido guiado completo, por si alguien quiere
           repasarlo o se lo perdió. */}
+      <LogrosCompetencias studentId={perfil.uid} />
+
       <Seccion numero={3} titulo="Ayuda" delay={240}>
         <BotonComoUsarApp inicioDelRol="/" />
       </Seccion>

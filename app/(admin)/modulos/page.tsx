@@ -11,6 +11,7 @@ import { Aviso } from '@/components/ui/Aviso'
 import type { UserRole } from '@/lib/types'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { CompetenciasModuloEditor } from '@/components/CompetenciasModuloEditor'
 
 /**
  * A pedido explícito (fuera del plan post-directiva): editor de los
@@ -384,6 +385,8 @@ export default function EditarModulos() {
                       {semanas * horasPorSabado} horas académicas ({semanas} sábados × {horasPorSabado} horas)
                     </p>
                   </div>
+
+                  <CompetenciasModuloEditor nombreModulo={m.nombre} />
 
                   {error && <Aviso tipo="error">{error}</Aviso>}
                   <div className="flex gap-3">

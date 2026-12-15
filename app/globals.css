@@ -7,6 +7,7 @@
 @import '@fontsource/poppins/500.css';
 @import '@fontsource/poppins/600.css';
 @import '@fontsource/poppins/700.css';
+@import '@fontsource-variable/roboto';
 
 /* ===========================================================================
    TOKENS · ÚNICO lugar donde se define color en todo el proyecto
@@ -71,6 +72,7 @@
   --font-sans:   'Poppins', system-ui, sans-serif;
   --font-titulo: 'Poppins', system-ui, sans-serif;
   --font-texto:  'Poppins', system-ui, sans-serif;
+  --font-datos:  'Roboto Variable', system-ui, sans-serif;
 
   --radius-zr:        var(--zr-radius);
   /* Esquinas más redondeadas en TODA la app a la vez: todos los rounded-lg /
@@ -659,10 +661,10 @@ button:not(:disabled):active,
   line-height: 1;
 }
 
-/* Raleway para lo que se lee de un vistazo; Roboto para lo que se lee de cerca.
-   Roboto distingue el 1 de la l y el 0 de la O, y en pantalla hay cédulas. */
+/* Poppins para títulos e interfaz; Roboto para cifras, cédulas y celdas de notas
+   (distingue el 1 de la l y el 0 de la O). */
 .cifra {
-  font-family: var(--font-titulo);
+  font-family: var(--font-datos);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

@@ -140,11 +140,11 @@ export default function Unidades() {
           <div className="flex flex-wrap items-center gap-3">
           <BotonVolver href="/" />
           <BotonAyudaFuncion
-            titulo="Cómo funcionan tus unidades"
-            pasos={[
-              'Toca cualquier unidad abierta para ver sus guías, videos, tareas y exámenes en orden.',
-              'Si tienes un curso virtual en paralelo, puedes cambiar de módulo desde el selector de arriba.',
-              'Usa "Sin conexión" o descarga una unidad cuando tengas Wi-Fi para leerla luego sin gastar datos.',
+            titulo="Tus unidades"
+            tourPasos={[
+              { id: 'ayuda-u-ex', ruta: '/unidades', targetId: 'tour-unidades-examenes', titulo: 'Tus exámenes', texto: 'Aquí ves todos tus exámenes, notas y revisiones.' },
+              { id: 'ayuda-u-off', ruta: '/unidades', targetId: 'tour-unidades-sinconexion', titulo: 'Estudia sin internet', texto: 'Guarda unidades con Wi-Fi para leerlas luego sin gastar datos.' },
+              { id: 'ayuda-u-cal', ruta: '/unidades', targetId: 'tour-unidades-calendario', titulo: 'Fechas y entregas', texto: 'Consulta cuándo abre cada clase, tarea o examen.' },
             ]}
           />
         </div>
@@ -208,11 +208,11 @@ export default function Unidades() {
         <div className="flex flex-wrap items-center gap-3">
           <BotonVolver href="/" />
           <BotonAyudaFuncion
-            titulo="Cómo funcionan tus unidades"
-            pasos={[
-              'Toca cualquier unidad abierta para ver sus guías, videos, tareas y exámenes en orden.',
-              'Si tienes un curso virtual en paralelo, puedes cambiar de módulo desde el selector de arriba.',
-              'Usa "Sin conexión" o descarga una unidad cuando tengas Wi-Fi para leerla luego sin gastar datos.',
+            titulo="Tus unidades"
+            tourPasos={[
+              { id: 'ayuda-u-ex', ruta: '/unidades', targetId: 'tour-unidades-examenes', titulo: 'Tus exámenes', texto: 'Aquí ves todos tus exámenes, notas y revisiones.' },
+              { id: 'ayuda-u-off', ruta: '/unidades', targetId: 'tour-unidades-sinconexion', titulo: 'Estudia sin internet', texto: 'Guarda unidades con Wi-Fi para leerlas luego sin gastar datos.' },
+              { id: 'ayuda-u-cal', ruta: '/unidades', targetId: 'tour-unidades-calendario', titulo: 'Fechas y entregas', texto: 'Consulta cuándo abre cada clase, tarea o examen.' },
             ]}
           />
         </div>

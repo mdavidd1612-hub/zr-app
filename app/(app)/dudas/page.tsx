@@ -173,11 +173,10 @@ function DudasInterno() {
         <div className="flex flex-wrap items-center gap-3">
           <BotonVolver href="/" />
           <BotonAyudaFuncion
-            titulo="Cómo funcionan las dudas"
-            pasos={[
-              'Elige la unidad si tu pregunta es sobre un tema puntual: el profesor podrá responderte por escrito aquí mismo.',
-              'Si la dejas como "Duda general del módulo", el profesor la verá agrupada para explicarla el sábado en clase.',
-              'Puedes editar o borrar tu duda mientras el profesor no la haya respondido.',
+            titulo="Dudas"
+            tourPasos={[
+              { id: 'ayuda-d-unidad', ruta: '/dudas', targetId: 'd-unidad', titulo: 'Elige el tema', texto: 'Si eliges una unidad, el profesor te responde aquí mismo por escrito.' },
+              { id: 'ayuda-d-txt', ruta: '/dudas', targetId: 'd-txt', titulo: 'Escribe tu pregunta', texto: 'Sé directo; puedes editarla o borrarla antes de que la respondan.' },
             ]}
           />
         </div>

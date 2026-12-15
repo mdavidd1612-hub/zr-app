@@ -666,13 +666,13 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
               {ETIQUETA_KIND.tarea}
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="flex flex-wrap gap-2">
               {TIPOS.map((k) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setKind(k)}
-                  className={`min-h-11 rounded-lg border px-1 text-xs font-bold ${kind === k ? 'border-zr-blue bg-zr-blue text-white' : 'border-zr-border text-zr-text-muted'}`}
+                  className={`min-h-10 rounded-full border px-3.5 text-xs font-bold transition-colors ${kind === k ? 'border-zr-blue bg-zr-blue text-white' : 'border-zr-border text-zr-text-muted hover:text-zr-text'}`}
                 >
                   {ETIQUETA_KIND[k]}
                 </button>
@@ -689,22 +689,24 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
           )}
         </div>
 
-        <div className="grid grid-cols-[minmax(0,1.7fr)_repeat(3,minmax(0,1fr))] gap-2">
+        <div className="space-y-3">
           <div>
-            <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Fecha</label>
-            <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={`${CAMPO} px-2`} />
+            <label className="mb-1.5 block text-[11px] font-semibold uppercase text-zr-text-muted">Fecha de evaluación</label>
+            <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={`${CAMPO} w-full min-w-0`} />
           </div>
-          <div>
-            <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Escala</label>
-            <input type="text" inputMode="decimal" value={escala} onChange={(e) => setEscala(e.target.value)} className={`${CAMPO} px-2 text-center`} />
-          </div>
-          <div>
-            <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Mínimo</label>
-            <input type="text" inputMode="decimal" value={minimo} onChange={(e) => setMinimo(e.target.value)} className={`${CAMPO} px-2 text-center`} />
-          </div>
-          <div>
-            <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Vale (%)</label>
-            <input type="text" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} placeholder="30" className={`${CAMPO} px-2 text-center`} />
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Vale (%)</label>
+              <input type="text" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} placeholder="30" className={`${CAMPO} cifra px-2 text-center`} />
+            </div>
+            <div>
+              <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Escala</label>
+              <input type="text" inputMode="decimal" value={escala} onChange={(e) => setEscala(e.target.value)} className={`${CAMPO} cifra px-2 text-center`} />
+            </div>
+            <div>
+              <label className="mb-1.5 block truncate text-[11px] font-semibold uppercase text-zr-text-muted">Mínimo</label>
+              <input type="text" inputMode="decimal" value={minimo} onChange={(e) => setMinimo(e.target.value)} className={`${CAMPO} cifra px-2 text-center`} />
+            </div>
           </div>
         </div>
         <p className="-mt-1 text-[11px] text-zr-text-muted">

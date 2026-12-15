@@ -337,64 +337,66 @@ export default function Panel() {
             {/* Agrupado por qué resuelve cada cosa, no una sola lista de once
                 botones seguidos — a pedido explícito del coordinador ("no se
                 explica para qué"). */}
-            {verOperativo && (
-              <div id="tour-panel-accesos">
+            {rol === 'super_admin' ? (
+              <>
                 <GrupoAccesos
-                  numero={nEstudiantes}
-                  titulo="Estudiantes y clase de hoy"
-                  accesos={rol === 'direccion_academica' ? ACCESOS.filter((a) => a.href !== '/inscribir') : ACCESOS}
-                  delay={200}
-                  colegable={rol !== 'admin'}
+                  numero={1}
+                  titulo="Control técnico y plataforma"
+                  accesos={[
+                    ...ACCESOS_SUPER,
+                    { href: '/monitoreo', titulo: 'Salud de la app', sub: 'Flujos, bugs y métricas', Icono: IconoMonitoreo },
+                    { href: '/personal', titulo: 'Personal y roles', sub: 'Crear y gestionar cuentas', Icono: IconoPersonal },
+                    { href: '/unidades-docente', titulo: 'Unidades', sub: 'Aula Virtual y contenido', Icono: IconoBirrete },
+                    { href: '/cohortes', titulo: 'Programas', sub: 'Cortes y calendarios', Icono: IconoProgreso },
+                  ]}
+                  delay={180}
                 />
-              </div>
-            )}
-
-            {(rol === 'admin' || rol === 'super_admin') && (
-              <GrupoAccesos
-                numero={nFinanzas}
-                titulo="Administración"
-                accesos={rol === 'admin' ? [...ACCESOS_FINANZAS, ACCESO_PERSONAL] : ACCESOS_FINANZAS}
-                delay={220}
-                colegable={rol === 'super_admin'}
-              />
-            )}
-
-            {esDireccionAcademica(rol) && (
-              <div id={verOperativo ? undefined : 'tour-panel-accesos'}>
                 <GrupoAccesos
-                  numero={nDireccion}
-                  titulo="Dirección académica"
-                  accesos={ACCESOS_DIRECCION}
-                  delay={240}
-                  colegable={rol === 'super_admin'}
+                  numero={2}
+                  titulo="Operación y gestión (secundario)"
+                  accesos={[
+                    ...ACCESOS,
+                    ...ACCESOS_FINANZAS,
+                    ...ACCESOS_DIRECCION.filter((a) => a.href !== '/unidades-docente' && a.href !== '/personal'),
+                    ...ACCESOS_PROGRAMAS.filter((a) => a.href !== '/cohortes' && a.href !== '/monitoreo'),
+                  ]}
+                  delay={220}
+                  colegable
                 />
-              </div>
+              </>
+            ) : esDireccionAcademica(rol) ? (
+              <>
+                <div id="tour-panel-accesos">
+                  <GrupoAccesos numero={1} titulo="Dirección académica" accesos={ACCESOS_DIRECCION} delay={180} />
+                </div>
+                <GrupoAccesos
+                  numero={2}
+                  titulo="Programas, salones y seguimiento"
+                  accesos={[
+                    ...ACCESOS_PROGRAMAS,
+                    ...ACCESOS.filter((a) => a.href !== '/inscribir'),
+                  ]}
+                  delay={220}
+                  colegable
+                />
+              </>
+            ) : (
+              <>
+                <div id="tour-panel-accesos">
+                  <GrupoAccesos
+                    numero={1}
+                    titulo="Operación y finanzas"
+                    accesos={[...ACCESOS, ...ACCESOS_FINANZAS]}
+                    delay={180}
+                  />
+                </div>
+                <GrupoAccesos numero={2} titulo="Personal" accesos={[ACCESO_PERSONAL]} delay={220} colegable />
+              </>
             )}
 
-            {esDireccionAcademica(rol) && (
-              <GrupoAccesos
-                numero={nProgramas}
-                titulo="Programas y seguimiento"
-                accesos={ACCESOS_PROGRAMAS}
-                delay={260}
-                colegable
-              />
-            )}
-
-            {rol === 'super_admin' && (
-              <GrupoAccesos numero={nSuper} titulo="Solo super admin" accesos={ACCESOS_SUPER} delay={280} />
-            )}
-
-            {/* Vista de recorrido: quién ve cuál, reafirmado explícitamente
-                por el coordinador — admin: estudiante y ventas; dirección
-                académica: estudiante y profesor; super_admin: las tres.
-                Colapsada por defecto (Fase 5, plan de estabilización de
-                sept. 2026): es una herramienta de prueba, no algo que haga
-                falta ver cada vez que se abre el panel un sábado — que no
-                compita por atención con lo operativo del día. */}
             {rol && (
               <GrupoAccesos
-                numero={nRecorrido}
+                numero={3}
                 titulo="Vista de recorrido"
                 descripcion="Recorre la app como la ve cada rol, sin crear cuentas de prueba — sigues siendo tú."
                 accesos={[
@@ -403,8 +405,8 @@ export default function Panel() {
                   ...(rol === 'super_admin' ? [ACCESO_DIRECCION, ACCESO_ADMIN] : []),
                   ...(rol === 'admin' || rol === 'super_admin' ? [ACCESO_VENTAS, ACCESO_ZR_COFFEE] : []),
                 ]}
-                delay={320}
-                colegable
+                delay={260}
+                colegable={rol !== 'super_admin'}
                 alElegirVista={(vista, destino) => {
                   if (vista === 'admin' || vista === 'direccion_academica' || vista === 'vendedor' || vista === 'zr_coffee') {
                     activarVistaRecorrido(vista)

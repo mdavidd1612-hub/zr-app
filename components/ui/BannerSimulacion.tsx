@@ -23,9 +23,9 @@ export function BannerSimulacion({ etiqueta }: { etiqueta: string }) {
   }
 
   return (
-    <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-zr-warning/40 bg-zr-warning/15 px-4 py-2.5 text-xs font-bold text-zr-warning">
-      <span>Vista de recorrido: así se ve la app para {etiqueta} · sigues siendo tú</span>
-      <button onClick={salir} className="shrink-0 underline underline-offset-2">
+    <div className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-zr-warning/40 bg-zr-surface/95 px-4 py-2.5 pr-16 text-xs font-bold text-zr-warning backdrop-blur-md">
+      <span className="min-w-0 leading-snug">Vista: {etiqueta}</span>
+      <button onClick={salir} className="shrink-0 rounded-full border border-zr-warning/40 px-3 py-1 text-[11px] underline-offset-2">
         Salir a mi panel
       </button>
     </div>

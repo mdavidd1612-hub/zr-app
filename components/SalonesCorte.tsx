@@ -10,7 +10,7 @@ import { Select } from '@/components/ui/Select'
  * si un día no tiene salón propio, hereda el último asignado (igual que
  * /salones y fn_salon_de_clase, migración 216).
  */
-interface Salon { id: string; nombre: string }
+interface Salon { id: string; nombre: string; room_type?: 'teoria' | 'practica' }
 
 const aISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -18,6 +18,8 @@ export function SalonesCorte({ cohorteId }: { cohorteId: string }) {
   const [mes, setMes] = useState(() => { const h = new Date(); return new Date(h.getFullYear(), h.getMonth(), 1) })
   const [salones, setSalones] = useState<Salon[]>([])
   const [dias, setDias] = useState<Map<string, string>>(new Map())
+  const [practicas, setPracticas] = useState<Map<string, string>>(new Map())
+  const [choque, setChoque] = useState<string | null>(null)
   const [clases, setClases] = useState<Set<string>>(new Set())
   const [sel, setSel] = useState<string | null>(null)
   const [sede, setSede] = useState<string | null>(null)
@@ -33,13 +35,14 @@ export function SalonesCorte({ cohorteId }: { cohorteId: string }) {
     setSede(nombreSede)
     const [{ data: s }, { data: r }, { data: d }, { data: ses }] = await Promise.all([
       supabase.from('sedes').select('id, nombre').eq('nombre', nombreSede ?? ''),
-      supabase.from('rooms' as never).select('id, sede_id, nombre').order('nombre'),
-      supabase.from('cohort_room_days' as never).select('class_date, room_id').eq('cohort_id', cohorteId),
+      supabase.from('rooms' as never).select('id, sede_id, nombre, room_type').order('nombre'),
+      supabase.from('cohort_room_days' as never).select('class_date, room_id, practice_room_id').eq('cohort_id', cohorteId),
       supabase.from('class_sessions').select('session_date').eq('cohort_id', cohorteId),
     ])
     const idSede = (s as { id: string }[] | null)?.[0]?.id
-    setSalones(((r ?? []) as unknown as { id: string; sede_id: string; nombre: string }[]).filter((x) => x.sede_id === idSede))
-    setDias(new Map(((d ?? []) as unknown as { class_date: string; room_id: string }[]).map((x) => [x.class_date, x.room_id])))
+    setSalones(((r ?? []) as unknown as { id: string; sede_id: string; nombre: string; room_type?: 'teoria' | 'practica' }[]).filter((x) => x.sede_id === idSede))
+    setDias(new Map(((d ?? []) as unknown as { class_date: string; room_id: string; practice_room_id?: string | null }[]).filter((x) => x.room_id).map((x) => [x.class_date, x.room_id])))
+    setPracticas(new Map(((d ?? []) as unknown as { class_date: string; practice_room_id?: string | null }[]).filter((x) => x.practice_room_id).map((x) => [x.class_date, x.practice_room_id as string])))
     setClases(new Set((ses ?? []).map((x) => x.session_date)))
     setCargando(false)
   }, [cohorteId])
@@ -61,10 +64,37 @@ export function SalonesCorte({ cohorteId }: { cohorteId: string }) {
     return [...Array<null>(hueco).fill(null), ...Array.from({ length: total }, (_, i) => new Date(mes.getFullYear(), mes.getMonth(), i + 1))]
   }, [mes])
 
-  async function elegir(fecha: string, roomId: string) {
+  async function elegir(fecha: string, roomId: string, practiceRoomId?: string) {
     const supabase = createClient()
-    if (!roomId) await supabase.from('cohort_room_days' as never).delete().eq('cohort_id', cohorteId).eq('class_date', fecha)
-    else await supabase.from('cohort_room_days' as never).upsert({ cohort_id: cohorteId, class_date: fecha, room_id: roomId, set_by: userId } as never)
+    setChoque(null)
+    const teorico = roomId
+    const practico = practiceRoomId !== undefined ? practiceRoomId : (practicas.get(fecha) ?? '')
+
+    const idsCheck = [teorico, practico].filter(Boolean)
+    if (idsCheck.length > 0) {
+      const { data: otros } = await supabase
+        .from('cohort_room_days' as never)
+        .select('cohort_id, room_id, practice_room_id')
+        .eq('class_date', fecha)
+        .neq('cohort_id', cohorteId)
+      const conflictos = ((otros ?? []) as unknown as { cohort_id: string; room_id: string | null; practice_room_id: string | null }[])
+        .filter((o) => (teorico && (o.room_id === teorico || o.practice_room_id === teorico)) || (practico && (o.room_id === practico || o.practice_room_id === practico)))
+      if (conflictos.length > 0) {
+        setChoque('Atención: otro programa ya tiene asignado ese mismo espacio en esta fecha. Verifica los horarios en Calendario general.')
+      }
+    }
+
+    if (!teorico && !practico) {
+      await supabase.from('cohort_room_days' as never).delete().eq('cohort_id', cohorteId).eq('class_date', fecha)
+    } else {
+      await supabase.from('cohort_room_days' as never).upsert({
+        cohort_id: cohorteId,
+        class_date: fecha,
+        room_id: teorico || null,
+        practice_room_id: practico || null,
+        set_by: userId,
+      } as never)
+    }
     await cargar()
   }
 
@@ -109,18 +139,37 @@ export function SalonesCorte({ cohorteId }: { cohorteId: string }) {
         })}
       </div>
       {sel ? (
-        <div className="space-y-2 border-t border-zr-border/60 pt-3">
+        <div className="space-y-3 border-t border-zr-border/60 pt-3">
           <p className="text-sm font-semibold capitalize text-zr-text">
             {new Date(`${sel}T12:00:00`).toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
-          <Select
-            value={dias.get(sel) ?? ''}
-            onChange={(e) => elegir(sel, e.target.value)}
-            className="w-full rounded-lg border border-zr-border bg-zr-bg px-3 py-2.5 text-sm text-zr-text"
-          >
-            <option value="">{efectivo(sel).id && !efectivo(sel).propio ? `Igual que antes (${nombre(efectivo(sel).id)})` : 'Sin salón asignado'}</option>
-            {salones.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-          </Select>
+          {choque && (
+            <p className="rounded-lg border border-zr-error/40 bg-zr-error/10 px-3 py-2 text-xs font-semibold text-zr-error">
+              {choque}
+            </p>
+          )}
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-zr-text-muted">🏫 Salón teórico (se repite los siguientes sábados)</label>
+            <Select
+              value={dias.get(sel) ?? ''}
+              onChange={(e) => elegir(sel, e.target.value, practicas.get(sel) ?? '')}
+              className="w-full rounded-lg border border-zr-border bg-zr-bg px-3 py-2.5 text-sm text-zr-text"
+            >
+              <option value="">{efectivo(sel).id && !efectivo(sel).propio ? `Igual que antes (${nombre(efectivo(sel).id)})` : 'Sin salón teórico'}</option>
+              {salones.filter((s) => s.room_type !== 'practica').map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+            </Select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-zr-text-muted">🔧 Lugar de prácticas (solo este día)</label>
+            <Select
+              value={practicas.get(sel) ?? ''}
+              onChange={(e) => elegir(sel, dias.get(sel) ?? '', e.target.value)}
+              className="w-full rounded-lg border border-zr-border bg-zr-bg px-3 py-2.5 text-sm text-zr-text"
+            >
+              <option value="">Sin lugar de prácticas este día</option>
+              {salones.filter((s) => s.room_type === 'practica').map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+            </Select>
+          </div>
         </div>
       ) : (
         <p className="text-xs text-zr-text-muted">Toca un día de clase para cambiar su salón. En azul, los que tienen salón propio; en gris, los que repiten el anterior.</p>

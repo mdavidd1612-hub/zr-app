@@ -52,6 +52,11 @@ export default function Salones() {
   const [dias, setDias] = useState<Dia[]>([])
   const [nuevo, setNuevo] = useState<Record<string, string>>({})
   const [tipoNuevo, setTipoNuevo] = useState<Record<string, 'teoria' | 'practica'>>({})
+  const [creandoSede, setCreandoSede] = useState(false)
+  const [nombreSede, setNombreSede] = useState('')
+  const [siglasSede, setSiglasSede] = useState('')
+  const [programaSede, setProgramaSede] = useState('')
+  const [guardandoSede, setGuardandoSede] = useState(false)
   const [aviso, setAviso] = useState('')
 
   const cargar = useCallback(async () => {
@@ -83,6 +88,27 @@ export default function Salones() {
     }
     iniciar()
   }, [router, cargar])
+
+  async function crearSede() {
+    if (!nombreSede.trim() || !/^[A-Z]{3,5}$/.test(siglasSede.trim().toUpperCase()) || !programaSede.trim()) {
+      setAviso('Completa el nombre de la sede, siglas (3-5 letras) y nombre del programa.')
+      return
+    }
+    setGuardandoSede(true)
+    setAviso('')
+    const { error } = await createClient().rpc('crear_sede_con_programa', {
+      p_nombre_sede: nombreSede.trim(),
+      p_siglas: siglasSede.trim().toUpperCase(),
+      p_nombre_programa: programaSede.trim(),
+    })
+    setGuardandoSede(false)
+    if (error) { setAviso(error.message); return }
+    setNombreSede('')
+    setSiglasSede('')
+    setProgramaSede('')
+    setCreandoSede(false)
+    await cargar()
+  }
 
   async function agregarSalon(sedeId: string) {
     const nombre = (nuevo[sedeId] ?? '').trim()
@@ -195,8 +221,51 @@ export default function Salones() {
         </Seccion>
 
         {esSuper && (
-          <Seccion numero={2} titulo="Salones de cada sede" delay={140}>
+          <Seccion numero={2} titulo="Sedes y salones" delay={140}>
             <div className="space-y-4">
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setCreandoSede((v) => !v)}
+                  className="min-h-10 rounded-xl bg-zr-blue px-4 text-xs font-bold text-white"
+                >
+                  {creandoSede ? 'Cancelar' : '+ Nueva sede con siglas'}
+                </button>
+              </div>
+              {creandoSede && (
+                <div className="zr-card space-y-3 p-4">
+                  <p className="text-xs font-semibold uppercase text-zr-text-muted">Nueva sede y su sigla de programa</p>
+                  <input
+                    value={nombreSede}
+                    onChange={(e) => setNombreSede(e.target.value)}
+                    placeholder="Nombre de la sede (ej. Valencia)"
+                    className={CAMPO}
+                  />
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <input
+                      value={siglasSede}
+                      onChange={(e) => setSiglasSede(e.target.value.toUpperCase())}
+                      placeholder="Siglas (ej. PTVL)"
+                      maxLength={5}
+                      className={CAMPO}
+                    />
+                    <input
+                      value={programaSede}
+                      onChange={(e) => setProgramaSede(e.target.value)}
+                      placeholder="Nombre del programa"
+                      className={`${CAMPO} sm:col-span-2`}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={guardandoSede}
+                    onClick={crearSede}
+                    className="min-h-11 w-full rounded-xl bg-zr-blue text-sm font-bold text-white disabled:opacity-40"
+                  >
+                    {guardandoSede ? 'Creando sede…' : 'Crear sede y programa'}
+                  </button>
+                </div>
+              )}
               {sedes.map((s) => {
                 const lista = salones.filter((x) => x.sede_id === s.id)
                 return (

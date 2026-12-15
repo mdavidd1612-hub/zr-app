@@ -342,7 +342,12 @@ export default function Cohortes() {
       )}
 
       {creando && (
-        <div className="zr-card space-y-4 p-6">
+        <div className="zr-card space-y-5 p-6">
+          <div className="grid grid-cols-3 gap-2 rounded-xl border border-zr-border bg-zr-bg/60 p-2 text-center text-[11px] font-bold">
+            <span className="rounded-lg bg-zr-blue/15 px-2 py-1.5 text-zr-blue-mid">1 · Programa y sede</span>
+            <span className="rounded-lg bg-zr-surface px-2 py-1.5 text-zr-text-muted">2 · Fechas y horario</span>
+            <span className="rounded-lg bg-zr-surface px-2 py-1.5 text-zr-text-muted">3 · Módulo y profesor</span>
+          </div>
           <div>
             <label className="mb-2 block text-sm font-semibold text-zr-text">Programa</label>
             <Select

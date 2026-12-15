@@ -7,6 +7,9 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Encabezado, Regla, Seccion, Etiqueta } from '@/components/ui/Editorial'
 import { BotonVolver } from '@/components/ui/BotonVolver'
+import { BotonAyudaFuncion } from '@/components/ui/BotonAyudaFuncion'
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { VistaPlantillasBiblioteca } from '@/components/material/VistaPlantillasBiblioteca'
 import { IconoDocumento, IconoAviso } from '@/components/ui/Iconos'
 import { esDireccionAcademica } from '@/lib/auth-helpers'
 import { ordenarCohortesPorPrioridad } from '@/lib/cohortes'
@@ -66,6 +69,7 @@ export default function MaterialAdmin() {
   // Revisar antes de aprobar (19-nov-2026, propuesta D): se ve dentro de la app,
   // sin tener que descargarlo.
   const [viendo, setViendo] = useState<Material | null>(null)
+  const [vistaBib, setVistaBib] = useState<'materiales' | 'plantillas'>('materiales')
   const router = useRouter()
   const [rol, setRol] = useState<UserRole | null>(null)
   const [pendientes, setPendientes] = useState<Material[]>([])
@@ -741,12 +745,22 @@ export default function MaterialAdmin() {
 
   return (
     <div className="space-y-11 px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
-      <BotonVolver href="/panel" />
+      <div className="flex flex-wrap items-center gap-3">
+        <BotonVolver href="/panel" />
+        <BotonAyudaFuncion
+          titulo="Biblioteca por módulo"
+          pasos={[
+            'Alterna entre "Materiales de estudio" (archivos reutilizables) y "Plantillas de unidades" (estructuras completas).',
+            'En Plantillas ves quién creó cada unidad y en qué programa o módulo se ha usado.',
+            'Usa "+ Subir archivo" para agregar material nuevo al banco.',
+          ]}
+        />
+      </div>
 
       <Encabezado
-        sobretitulo="Gestión académica"
-        titulo="Material"
-        descripcion="Organizado en carpetas por programa, como Classroom."
+        sobretitulo="Biblioteca por módulo"
+        titulo="Material y plantillas"
+        descripcion="Banco reutilizable por módulo: archivos de estudio y plantillas de unidades."
         accion={
           // Subir y aprobar material es de Dirección Académica/super_admin
           // (reafirmado explícitamente por el coordinador) — un admin
@@ -762,7 +776,20 @@ export default function MaterialAdmin() {
         }
       />
 
-      {(rol === 'admin' || rol === 'super_admin') && (
+      <ToggleSwitch
+        opciones={[
+          { id: 'materiales', label: 'Materiales de estudio' },
+          { id: 'plantillas', label: 'Plantillas de unidades' },
+        ]}
+        valor={vistaBib}
+        onChange={setVistaBib}
+      />
+
+      {vistaBib === 'plantillas' ? (
+        <VistaPlantillasBiblioteca />
+      ) : (
+        <>
+          {(rol === 'admin' || rol === 'super_admin') && (
         <a href="/metricas-material" className="block text-sm font-semibold text-zr-blue-mid underline">
           Ver métricas de uso del material
         </a>
@@ -1392,6 +1419,8 @@ export default function MaterialAdmin() {
           </button>
         </div>
         </div>
+      )}
+        </>
       )}
     </div>
   )

@@ -75,6 +75,9 @@ export default function Cohortes() {
   }, [programaId, programas, modulos])
 
   const [confirmandoAvance, setConfirmandoAvance] = useState<string | null>(null)
+  const [moduloAvanceSel, setModuloAvanceSel] = useState('')
+  const [confirmandoBorrar, setConfirmandoBorrar] = useState<string | null>(null)
+  const [esSuperAdmin, setEsSuperAdmin] = useState(false)
 
   useEffect(() => {
     let vigente = true
@@ -86,6 +89,8 @@ export default function Cohortes() {
         router.replace('/login')
         return
       }
+      const { data: miPerfil } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+      if (vigente) setEsSuperAdmin(miPerfil?.role === 'super_admin')
 
       const [{ data: cohs }, { data: mods }, { data: profs }, { data: programa }, { data: sedesActivas }, { data: asigs }] = await Promise.all([
         supabase.from('cohorts').select('id, name, location, sede, turno, current_module_id, teacher_id, status, program_id, modules(name), teachers(profiles(full_name)), students(id)'),
@@ -236,6 +241,7 @@ export default function Cohortes() {
   }
 
   async function avanzarModulo(cohorteId: string, moduloId: string) {
+    if (!moduloId) return
     setError(null)
     const { error: err } = await createClient().from('cohorts').update({ current_module_id: moduloId }).eq('id', cohorteId)
     if (err) {
@@ -243,6 +249,28 @@ export default function Cohortes() {
       return
     }
     setConfirmandoAvance(null)
+    setModuloAvanceSel('')
+    setVersion((v) => v + 1)
+  }
+
+  async function cambiarEstadoCohorte(cohorteId: string, nuevoEstado: 'activa' | 'suspendida') {
+    setError(null)
+    const { error: err } = await createClient().from('cohorts').update({ status: nuevoEstado }).eq('id', cohorteId)
+    if (err) {
+      setError(`No se pudo cambiar el estado: ${err.message}`)
+      return
+    }
+    setVersion((v) => v + 1)
+  }
+
+  async function eliminarCohorte(cohorteId: string) {
+    setError(null)
+    const { error: err } = await createClient().from('cohorts').delete().eq('id', cohorteId)
+    if (err) {
+      setError(`No se pudo eliminar el corte (puede tener registros asociados): ${err.message}`)
+      return
+    }
+    setConfirmandoBorrar(null)
     setVersion((v) => v + 1)
   }
 
@@ -269,6 +297,28 @@ export default function Cohortes() {
           </button>
         }
       />
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          { href: '/cohortes', label: 'Cortes', activo: true },
+          { href: '/modulos', label: 'Módulos', activo: false },
+          { href: '/salones', label: 'Salones', activo: false },
+          { href: '/catalogo', label: 'Catálogo', activo: false },
+        ].map((t) => (
+          <button
+            key={t.href}
+            type="button"
+            onClick={() => { if (!t.activo) router.push(t.href) }}
+            className={`min-h-10 rounded-full px-4 text-xs font-bold transition-colors ${
+              t.activo
+                ? 'bg-zr-blue text-white'
+                : 'border border-zr-border bg-zr-surface text-zr-text-muted hover:text-zr-text'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       <Regla delay={60} />
 
@@ -466,8 +516,8 @@ export default function Cohortes() {
                         programa. ¿Seguro?
                       </p>
                       <select
-                        id={`avance-${c.id}`}
-                        defaultValue=""
+                        value={moduloAvanceSel}
+                        onChange={(e) => setModuloAvanceSel(e.target.value)}
                         className="w-full rounded-lg border border-zr-border bg-zr-surface px-3 py-2.5 text-sm text-zr-text"
                       >
                         <option value="" disabled>Elige el módulo siguiente</option>
@@ -477,29 +527,58 @@ export default function Cohortes() {
                       </select>
                       <div className="flex gap-2">
                         <button
-                          onClick={() => setConfirmandoAvance(null)}
+                          onClick={() => { setConfirmandoAvance(null); setModuloAvanceSel('') }}
                           className="flex-1 rounded-lg border border-zr-border py-2.5 text-sm font-semibold text-zr-text"
                         >
                           Cancelar
                         </button>
                         <button
-                          onClick={() => {
-                            const sel = document.getElementById(`avance-${c.id}`) as HTMLSelectElement
-                            if (sel.value) avanzarModulo(c.id, sel.value)
-                          }}
-                          className="flex-1 rounded-lg bg-zr-warning py-2.5 text-sm font-bold text-zr-bg"
+                          onClick={() => { if (moduloAvanceSel) void avanzarModulo(c.id, moduloAvanceSel) }}
+                          disabled={!moduloAvanceSel}
+                          className="flex-1 rounded-lg bg-zr-warning py-2.5 text-sm font-bold text-zr-bg disabled:opacity-40"
                         >
                           Confirmar
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <button
-                      onClick={() => setConfirmandoAvance(c.id)}
-                      className="min-h-12 w-full rounded-lg border border-zr-border text-sm font-semibold text-zr-text"
-                    >
-                      Avanzar de módulo
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => {
+                          const lista = modulos.filter((m) => m.program_id === c.programaId)
+                          const idxActual = lista.findIndex((m) => m.id === c.moduloId)
+                          const siguiente = idxActual >= 0 && idxActual + 1 < lista.length ? lista[idxActual + 1].id : (lista[0]?.id ?? '')
+                          setModuloAvanceSel(siguiente)
+                          setConfirmandoAvance(c.id)
+                        }}
+                        className="min-h-11 flex-1 rounded-lg border border-zr-border px-3 text-sm font-semibold text-zr-text"
+                      >
+                        Avanzar de módulo
+                      </button>
+                      <button
+                        onClick={() => void cambiarEstadoCohorte(c.id, c.estado === 'activa' ? 'suspendida' : 'activa')}
+                        className="min-h-11 rounded-lg border border-zr-border px-3 text-xs font-semibold text-zr-text-muted hover:text-zr-text"
+                      >
+                        {c.estado === 'activa' ? 'Suspender' : 'Reactivar'}
+                      </button>
+                      {esSuperAdmin && (
+                        confirmandoBorrar === c.id ? (
+                          <button
+                            onClick={() => void eliminarCohorte(c.id)}
+                            className="min-h-11 rounded-lg bg-zr-error px-3 text-xs font-bold text-white"
+                          >
+                            Confirmar borrar
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmandoBorrar(c.id)}
+                            className="min-h-11 rounded-lg border border-zr-error/40 px-3 text-xs font-semibold text-zr-error"
+                          >
+                            Eliminar
+                          </button>
+                        )
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

@@ -19,7 +19,7 @@ export function BannerSimulacion({ etiqueta }: { etiqueta: string }) {
 
   function salir() {
     salirDeVistaRecorrido()
-    router.push('/panel')
+    window.location.assign('/panel')
   }
 
   return (

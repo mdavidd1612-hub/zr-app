@@ -20,17 +20,17 @@ export function TarjetaHero({
   children?: ReactNode
 }) {
   return (
-    <div className="zr-hero p-6">
-      <div className="flex items-start justify-between gap-4">
+    <div className="zr-hero p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {sobretitulo && (
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/70">{sobretitulo}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/75">{sobretitulo}</p>
           )}
-          <h2 className="zr-display mt-2 text-2xl leading-tight text-white">{titulo}</h2>
-          {texto && <p className="mt-2 text-sm leading-relaxed text-white/80">{texto}</p>}
+          <h2 className="zr-display mt-1 text-lg leading-snug text-white sm:text-xl">{titulo}</h2>
+          {texto && <p className="mt-1.5 text-xs leading-relaxed text-white/80 sm:text-sm">{texto}</p>}
         </div>
         {icono && (
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/12 text-white backdrop-blur-sm">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-white backdrop-blur-sm">
             {icono}
           </span>
         )}
@@ -39,7 +39,7 @@ export function TarjetaHero({
       {accion && onAccion && (
         <button
           onClick={onAccion}
-          className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 text-base font-bold text-[#14315F] shadow-lg shadow-black/20"
+          className="mt-3.5 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-[#14315F] shadow-md shadow-black/20"
         >
           {accion}
           <span aria-hidden>›</span>

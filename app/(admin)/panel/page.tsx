@@ -78,17 +78,14 @@ const ACCESOS_FINANZAS = [
 ]
 
 const ACCESOS_PROGRAMAS = [
-  { href: '/cohortes',          titulo: 'Programas',  sub: 'Abrir un corte nuevo, avanzar de módulo', Icono: IconoProgreso },
-  { href: '/modulos',           titulo: 'Módulos',    sub: 'Resúmenes y módulos nuevos',              Icono: IconoLibro },
+  { href: '/cohortes',          titulo: 'Academia',   sub: 'Programas, módulos, sedes y salones',    Icono: IconoBirrete },
   { href: '/calendario-general', titulo: 'Calendario general', sub: 'Todas las clases de la semana, por hora', Icono: IconoCalendario },
-  { href: '/salones',          titulo: 'Salones',    sub: 'En qué salón tiene clase cada cohorte',   Icono: IconoSalon },
   { href: '/feedback-modulos',  titulo: 'Feedback',   sub: 'Abrir y revisar el feedback de módulo',   Icono: IconoDuda },
   { href: '/monitoreo',         titulo: 'Salud de la app', sub: 'Flujos, bugs y métricas contra las metas', Icono: IconoMonitoreo },
 ]
 
 const ACCESOS_SUPER = [
   { href: '/configuracion', titulo: 'Configuración', sub: 'Horarios, notas mínimas, textos y reglas de la academia', Icono: IconoAjustes },
-  { href: '/catalogo',      titulo: 'Catálogo',      sub: 'Crear sedes y programas nuevos',                          Icono: IconoDocumento },
 ]
 
 // A pedido explícito del coordinador: entrar a recorrer la app como la ve
@@ -347,7 +344,7 @@ export default function Panel() {
                     { href: '/monitoreo', titulo: 'Salud de la app', sub: 'Flujos, bugs y métricas', Icono: IconoMonitoreo },
                     { href: '/personal', titulo: 'Personal y roles', sub: 'Crear y gestionar cuentas', Icono: IconoPersonal },
                     { href: '/unidades-docente', titulo: 'Unidades', sub: 'Aula Virtual y contenido', Icono: IconoBirrete },
-                    { href: '/cohortes', titulo: 'Programas', sub: 'Cortes y calendarios', Icono: IconoProgreso },
+                    { href: '/cohortes', titulo: 'Academia', sub: 'Programas, módulos y salones', Icono: IconoBirrete },
                   ]}
                   delay={180}
                 />

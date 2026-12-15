@@ -90,6 +90,8 @@ export default function MaterialAdmin() {
   // Solo se dice «Comprimiendo» si el archivo pasa del límite de peso (config).
   const [comprimiendo, setComprimiendo] = useState(false)
   const [archivo, setArchivo] = useState<File | null>(null)
+  const [modoSubida, setModoSubida] = useState<'archivo' | 'enlace'>('archivo')
+  const [urlEnlace, setUrlEnlace] = useState('')
   const [avisoPeso, setAvisoPeso] = useState<string | null>(null)
   // Resultado de la compresión automática del último archivo subido.
   const [avisoSubida, setAvisoSubida] = useState<string | null>(null)
@@ -402,7 +404,35 @@ export default function MaterialAdmin() {
   }
 
   async function subir() {
-    if (!archivo || !titulo.trim() || !programa?.moduloId) return
+    if (!titulo.trim() || !programa?.moduloId) return
+    if (modoSubida === 'enlace') {
+      const url = urlEnlace.trim()
+      if (!/^https?:\/\/.+/i.test(url)) {
+        setError('Pega un enlace válido (ej. https://www.tiktok.com/... o https://www.instagram.com/...).')
+        return
+      }
+      setSubiendo(true)
+      setError(null)
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      const { error: fallo } = await supabase.from('content_items').insert({
+        module_id: programa.moduloId,
+        folder_id: carpetaActual,
+        title: titulo.trim(),
+        content_type: 'link',
+        external_url: url,
+        created_by: user?.id ?? null,
+        approval_status: 'aprobado',
+      } as never)
+      setSubiendo(false)
+      if (fallo) { setError(fallo.message); return }
+      setUrlEnlace('')
+      setTitulo('')
+      setFormAbierto(false)
+      setVersion((v) => v + 1)
+      return
+    }
+    if (!archivo) return
 
     const tipo = tipoDeArchivo(archivo)
     if (!tipo) {
@@ -1398,14 +1428,44 @@ export default function MaterialAdmin() {
             </span>
           </button>
 
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-zr-border bg-zr-bg/70 p-1">
+            <button
+              type="button"
+              onClick={() => setModoSubida('archivo')}
+              className={`min-h-9 rounded-lg text-xs font-bold ${modoSubida === 'archivo' ? 'bg-zr-blue text-white' : 'text-zr-text-muted'}`}
+            >
+              Subir archivo
+            </button>
+            <button
+              type="button"
+              onClick={() => setModoSubida('enlace')}
+              className={`min-h-9 rounded-lg text-xs font-bold ${modoSubida === 'enlace' ? 'bg-zr-blue text-white' : 'text-zr-text-muted'}`}
+            >
+              Enlace (TikTok, IG, Web)
+            </button>
+          </div>
+
+          {modoSubida === 'enlace' && (
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase text-zr-text-muted">Enlace de TikTok, Instagram, YouTube o Web</label>
+              <input
+                type="url"
+                value={urlEnlace}
+                onChange={(e) => setUrlEnlace(e.target.value)}
+                placeholder="https://www.tiktok.com/... o https://www.instagram.com/..."
+                className="w-full rounded-lg border border-zr-border bg-zr-bg px-3 py-3 text-sm text-zr-text"
+              />
+            </div>
+          )}
+
           {error && <p className="text-sm font-medium text-zr-error">{error}</p>}
 
           <button
             onClick={subir}
-            disabled={!archivo || !titulo.trim() || !programa?.moduloId || subiendo}
+            disabled={(modoSubida === 'archivo' ? !archivo : !urlEnlace.trim()) || !titulo.trim() || !programa?.moduloId || subiendo}
             className="min-h-14 w-full rounded-lg bg-zr-blue text-base font-bold text-white disabled:opacity-40"
           >
-            {subiendo ? (comprimiendo ? 'Comprimiendo y subiendo…' : 'Subiendo…') : 'Subir material'}
+            {subiendo ? (comprimiendo ? 'Comprimiendo y subiendo…' : 'Subiendo…') : (modoSubida === 'enlace' ? 'Guardar enlace' : 'Subir material')}
           </button>
         </div>
         </div>

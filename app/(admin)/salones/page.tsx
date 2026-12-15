@@ -9,6 +9,7 @@ import { TarjetaHero } from '@/components/ui/TarjetaHero'
 import { EstadoVacio } from '@/components/ui/EstadoVacio'
 import { IconoCalendario } from '@/components/ui/Iconos'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 import type { UserRole } from '@/lib/types'
 
 /**
@@ -19,7 +20,7 @@ import type { UserRole } from '@/lib/types'
  */
 
 interface Sede { id: string; nombre: string }
-interface Salon { id: string; sede_id: string; nombre: string }
+interface Salon { id: string; sede_id: string; nombre: string; room_type?: 'teoria' | 'practica' }
 interface Cohorte { id: string; name: string; sede: string | null }
 interface Dia { cohort_id: string; class_date: string; room_id: string }
 
@@ -50,13 +51,14 @@ export default function Salones() {
   const [cohortes, setCohortes] = useState<Cohorte[]>([])
   const [dias, setDias] = useState<Dia[]>([])
   const [nuevo, setNuevo] = useState<Record<string, string>>({})
+  const [tipoNuevo, setTipoNuevo] = useState<Record<string, 'teoria' | 'practica'>>({})
   const [aviso, setAviso] = useState('')
 
   const cargar = useCallback(async () => {
     const supabase = createClient()
     const [s, r, c, d] = await Promise.all([
       supabase.from('sedes').select('id, nombre').eq('activa', true).order('nombre'),
-      supabase.from('rooms' as never).select('id, sede_id, nombre').order('nombre'),
+      supabase.from('rooms' as never).select('id, sede_id, nombre, room_type').order('nombre'),
       supabase.from('cohorts').select('id, name, sede').eq('status', 'activa').order('name'),
       supabase.from('cohort_room_days' as never).select('cohort_id, class_date, room_id'),
     ])
@@ -85,7 +87,8 @@ export default function Salones() {
   async function agregarSalon(sedeId: string) {
     const nombre = (nuevo[sedeId] ?? '').trim()
     if (!nombre) return
-    const { error } = await createClient().from('rooms' as never).insert({ sede_id: sedeId, nombre } as never)
+    const room_type = tipoNuevo[sedeId] ?? 'teoria'
+    const { error } = await createClient().from('rooms' as never).insert({ sede_id: sedeId, nombre, room_type } as never)
     if (error) { setAviso(error.code === '23505' ? 'Ese salón ya existe en esta sede.' : 'No se pudo guardar el salón.'); return }
     setAviso('')
     setNuevo({ ...nuevo, [sedeId]: '' })
@@ -120,6 +123,19 @@ export default function Salones() {
     <div className="px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
       <div className="space-y-8">
         <BotonVolver href="/panel" />
+
+        <ToggleSwitch
+          opciones={[
+            { id: 'programas', label: 'Programas' },
+            { id: 'modulos', label: 'Módulos' },
+            { id: 'sedes', label: 'Sedes y Salones' },
+          ]}
+          valor="sedes"
+          onChange={(v) => {
+            if (v === 'programas') router.push('/cohortes')
+            if (v === 'modulos') router.push('/modulos')
+          }}
+        />
 
         <div className="animate-rise">
           <TarjetaHero
@@ -190,17 +206,26 @@ export default function Salones() {
                     <div className="flex flex-wrap gap-2">
                       {lista.map((x) => (
                         <span key={x.id} className="inline-flex items-center gap-2 rounded-full bg-zr-surface px-3 py-1.5 text-sm font-semibold text-zr-text">
+                          <span aria-hidden="true">{x.room_type === 'practica' ? '🔧' : '🏫'}</span>
                           {x.nombre}
                           <button onClick={() => quitarSalon(x.id)} aria-label={`Quitar ${x.nombre}`} className="text-zr-error">×</button>
                         </span>
                       ))}
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <select
+                        value={tipoNuevo[s.id] ?? 'teoria'}
+                        onChange={(e) => setTipoNuevo({ ...tipoNuevo, [s.id]: e.target.value as 'teoria' | 'practica' })}
+                        className={`${CAMPO} sm:w-48`}
+                      >
+                        <option value="teoria">🏫 Salón teórico</option>
+                        <option value="practica">🔧 Lugar de prácticas</option>
+                      </select>
                       <input
                         value={nuevo[s.id] ?? ''}
                         onChange={(e) => setNuevo({ ...nuevo, [s.id]: e.target.value })}
-                        placeholder="Nombre del salón (ej. Aula 2)"
-                        className={CAMPO}
+                        placeholder="Nombre (ej. Aula 2 o Taller A)"
+                        className={`${CAMPO} flex-1`}
                       />
                       <button
                         onClick={() => agregarSalon(s.id)}

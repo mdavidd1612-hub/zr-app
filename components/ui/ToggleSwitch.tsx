@@ -7,22 +7,23 @@ interface Opcion<T extends string> {
 }
 
 interface Props<T extends string> {
-  opciones: [Opcion<T>, Opcion<T>]
+  opciones: Opcion<T>[]
   valor: T
   onChange: (nuevo: T) => void
   className?: string
 }
 
 /**
- * Selector tipo Toggle Switch grande (píldora segmentada de 2 estados).
+ * Selector tipo Toggle Switch grande (píldora segmentada de 2 o 3 estados).
  * Pensado para usuarios con poca habilidad informática: un solo toque
  * cambia de modo de forma evidente y táctil.
  */
 export function ToggleSwitch<T extends string>({ opciones, valor, onChange, className = '' }: Props<T>) {
+  const cols = opciones.length === 3 ? 'grid-cols-3' : 'grid-cols-2'
   return (
     <div
       role="tablist"
-      className={`grid grid-cols-2 gap-1.5 rounded-2xl border border-zr-border bg-zr-bg/80 p-1.5 ${className}`}
+      className={`grid ${cols} gap-1.5 rounded-2xl border border-zr-border bg-zr-bg/80 p-1.5 ${className}`}
     >
       {opciones.map((op) => {
         const activo = valor === op.id

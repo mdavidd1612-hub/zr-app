@@ -10,6 +10,7 @@ import { BotonAyudaFuncion } from '@/components/ui/BotonAyudaFuncion'
 import { EtiquetaSede } from '@/components/ui/EtiquetaSede'
 import { ordenarCohortesPorPrioridad } from '@/lib/cohortes'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 import { NuevoCurso } from '@/components/NuevoCurso'
 
 /**
@@ -309,27 +310,18 @@ export default function Cohortes() {
         }
       />
 
-      <div className="flex flex-wrap gap-2">
-        {[
-          { href: '/cohortes', label: 'Cortes', activo: true },
-          { href: '/modulos', label: 'Módulos', activo: false },
-          { href: '/salones', label: 'Salones', activo: false },
-          { href: '/catalogo', label: 'Catálogo', activo: false },
-        ].map((t) => (
-          <button
-            key={t.href}
-            type="button"
-            onClick={() => { if (!t.activo) router.push(t.href) }}
-            className={`min-h-10 rounded-full px-4 text-xs font-bold transition-colors ${
-              t.activo
-                ? 'bg-zr-blue text-white'
-                : 'border border-zr-border bg-zr-surface text-zr-text-muted hover:text-zr-text'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <ToggleSwitch
+        opciones={[
+          { id: 'programas', label: 'Programas' },
+          { id: 'modulos', label: 'Módulos' },
+          { id: 'sedes', label: 'Sedes y Salones' },
+        ]}
+        valor="programas"
+        onChange={(v) => {
+          if (v === 'modulos') router.push('/modulos')
+          if (v === 'sedes') router.push('/salones')
+        }}
+      />
 
       <Regla delay={60} />
 

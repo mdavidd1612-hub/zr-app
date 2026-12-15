@@ -8,6 +8,7 @@ import { EstadoVacio } from '@/components/ui/EstadoVacio'
 import { esDireccionAcademica } from '@/lib/auth-helpers'
 import type { UserRole } from '@/lib/types'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
+import { ModalNuevaEvaluacionRapida } from '@/components/notas/ModalNuevaEvaluacionRapida'
 
 /**
  * Calificaciones de una cohorte -- Dirección Académica. Pedido del
@@ -79,6 +80,7 @@ export default function VerCalificacionesCohorte() {
   // se guarda el nuevo orden en la base.
   const [arrastrando, setArrastrando] = useState<string | null>(null)
   const [reordenando, setReordenando] = useState(false)
+  const [creandoEval, setCreandoEval] = useState(false)
 
   // 1) Autorización + datos de la cohorte y la malla de su programa
   useEffect(() => {
@@ -384,6 +386,53 @@ export default function VerCalificacionesCohorte() {
           </select>
         </div>
       </div>
+
+      {moduleId && (
+        <div className="rounded-xl border border-zr-border bg-zr-surface/60 p-4 space-y-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-zr-text">Peso del módulo definido</span>
+            <span className={`cifra font-bold ${sumaPct === 100 ? 'text-zr-success' : sumaPct > 100 ? 'text-zr-error' : 'text-zr-warning'}`}>
+              {sumaPct}% / 100%
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-zr-bg">
+            <div
+              className={`h-full transition-all ${sumaPct === 100 ? 'bg-zr-success' : sumaPct > 100 ? 'bg-zr-error' : 'bg-zr-warning'}`}
+              style={{ width: `${Math.min(100, sumaPct)}%` }}
+            />
+          </div>
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setCreandoEval(true)}
+              className="min-h-10 rounded-xl bg-zr-blue px-4 text-xs font-bold text-white shadow-sm hover:bg-zr-blue/90"
+            >
+              + Agregar evaluación
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/notas-academicas')}
+              className="min-h-10 rounded-xl border border-zr-border bg-zr-bg/70 px-4 text-xs font-semibold text-zr-text hover:border-zr-blue/60"
+            >
+              Editar columnas
+            </button>
+          </div>
+        </div>
+      )}
+
+      {moduleId && (
+        <ModalNuevaEvaluacionRapida
+          abierto={creandoEval}
+          cohortId={cohortId}
+          moduleId={moduleId}
+          sumaActual={sumaPct}
+          onCerrar={() => setCreandoEval(false)}
+          onCreada={() => {
+            setCreandoEval(false)
+            setVersion((v) => v + 1)
+          }}
+        />
+      )}
 
       {/* Estado del envío del profesor y validación */}
       {!envio && (

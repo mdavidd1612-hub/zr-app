@@ -135,8 +135,8 @@ export default function Panel() {
   const [modulosRecorrido, setModulosRecorrido] = useState<ModuloParaRecorrido[] | null>(null)
 
   const hoy = new Date()
-  const esSabado = simulado || hoy.getDay() === 6
-  const hoyISO = hoy.toISOString().slice(0, 10)
+  const hoyISO = hoy.toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
+  const esSabado = simulado || hoy.getDay() === 6 || sesionesHoy.length > 0
 
   useEffect(() => {
     const supabase = createClient()

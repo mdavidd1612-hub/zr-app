@@ -39,9 +39,9 @@ export default function FichaCorte() {
   if (!corte) return <PantallaEsqueleto />
 
   const accesos = [
-    { href: '/estudiantes', titulo: 'Estudiantes', sub: `${corte.estudiantes} en este corte`, Icono: IconoEstudiantes },
+    { href: `/estudiantes?cohorte=${cohortId}`, titulo: 'Estudiantes', sub: `${corte.estudiantes} en este corte`, Icono: IconoEstudiantes },
     { href: `/notas-academicas/${cohortId}`, titulo: 'Notas', sub: 'Calificaciones del corte', Icono: IconoNotas },
-    { href: '/asistencias', titulo: 'Asistencia', sub: 'Sábado a sábado', Icono: IconoCalendario },
+    { href: `/asistencias?cohorte=${cohortId}`, titulo: 'Asistencia', sub: 'Clase a clase', Icono: IconoCalendario },
     { href: '/calendario-general', titulo: 'Calendario general', sub: 'Todas las clases de la semana', Icono: IconoCalendario },
   ]
 

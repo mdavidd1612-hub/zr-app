@@ -161,23 +161,33 @@ export default function Cohortes() {
 
     const sedeFinal = (sedeNueva === '__nueva__' ? sedeLibre : sedeNueva).trim()
 
+    const diasTxt = diasNueva.trim()
+    const weekdays: number[] = []
+    if (/dom/i.test(diasTxt)) weekdays.push(0)
+    if (/lun/i.test(diasTxt)) weekdays.push(1)
+    if (/mar/i.test(diasTxt)) weekdays.push(2)
+    if (/mi[eé]/i.test(diasTxt)) weekdays.push(3)
+    if (/jue/i.test(diasTxt)) weekdays.push(4)
+    if (/vie/i.test(diasTxt)) weekdays.push(5)
+    if (/s[aá]b/i.test(diasTxt)) weekdays.push(6)
+    if (weekdays.length === 0) weekdays.push(6)
+
     // code_number lo asigna el servidor (migración 057). Se lee de vuelta para
     // confirmarle a administración qué número de corte quedó.
     const { data, error: fallo } = await createClient().from('cohorts').insert({
       program_id: programaId,
-      // Sin `name`: lo genera el servidor como SIGLAS-AÑO-ROMANO a partir del
-      // programa, la fecha y el número de corte (migración 060). Se escribía a
-      // mano y llegaron a existir dos cohortes llamadas igual en sedes
-      // distintas. Se puede renombrar después.
       location: ubicacionNueva.trim() || null,
       sede: sedeFinal || null,
       turno: turnoNueva,
       start_date: fechaInicioNueva,
-      days: diasNueva.trim() || null,
+      days: diasTxt || null,
       schedule: horarioNueva.trim() || null,
+      class_weekdays: weekdays,
+      class_start: turnoNueva === 'tarde' ? '14:00:00' : '08:00:00',
+      class_end: turnoNueva === 'tarde' ? '18:00:00' : '12:00:00',
       current_module_id: moduloNueva || null,
       teacher_id: profesorNueva || null,
-    }).select('name, code_number').single()
+    } as never).select('name, code_number').single()
 
     if (fallo) {
       setError(
@@ -208,12 +218,30 @@ export default function Cohortes() {
   }
 
   async function asignarProfesor(cohorteId: string, profesorId: string) {
-    await createClient().from('cohorts').update({ teacher_id: profesorId || null }).eq('id', cohorteId)
+    setError(null)
+    const supabase = createClient()
+    const { error: err } = await supabase.from('cohorts').update({ teacher_id: profesorId || null }).eq('id', cohorteId)
+    if (err) {
+      setError(`No se pudo asignar el profesor: ${err.message}`)
+      return
+    }
+    const c = cohortes.find((x) => x.id === cohorteId)
+    if (c?.moduloId && profesorId) {
+      await supabase.from('cohort_module_teachers' as never).upsert(
+        { cohort_id: cohorteId, module_id: c.moduloId, teacher_id: profesorId } as never,
+        { onConflict: 'cohort_id,module_id,teacher_id' } as never,
+      )
+    }
     setVersion((v) => v + 1)
   }
 
   async function avanzarModulo(cohorteId: string, moduloId: string) {
-    await createClient().from('cohorts').update({ current_module_id: moduloId }).eq('id', cohorteId)
+    setError(null)
+    const { error: err } = await createClient().from('cohorts').update({ current_module_id: moduloId }).eq('id', cohorteId)
+    if (err) {
+      setError(`No se pudo avanzar de módulo: ${err.message}`)
+      return
+    }
     setConfirmandoAvance(null)
     setVersion((v) => v + 1)
   }

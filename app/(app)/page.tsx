@@ -87,9 +87,10 @@ export default function Inicio() {
   const [avisosSinLeer, setAvisosSinLeer] = useState(0)
 
   const hoy = new Date()
+  const hoyVE = hoy.toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
   const diaHoy = simulado ? 6 : diaSemanaISO(hoy)
   const lunes = lunesDeLaSemana(hoy)
-  const esSabado = diaHoy === 6
+  const esSabado = diaHoy === 6 || proximo?.fecha === hoyVE
   const casoHoy = CASOS[diaHoy]
 
   useEffect(() => {

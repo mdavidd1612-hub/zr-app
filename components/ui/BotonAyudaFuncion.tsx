@@ -2,13 +2,17 @@
 
 import { useState } from 'react'
 import { IconoCerrar } from '@/components/ui/Iconos'
+import { Tour } from '@/components/ui/Tour'
+import type { PasoTour } from '@/lib/tour-pasos'
 
 interface Props {
   titulo: string
-  pasos: string[]
+  pasos?: string[]
+  /** Si se pasan pasos de Tour, el botón lanza el spotlight interactivo sobre los botones reales de la pantalla. */
+  tourPasos?: PasoTour[]
 }
 
-export function BotonAyudaFuncion({ titulo, pasos }: Props) {
+export function BotonAyudaFuncion({ titulo, pasos = [], tourPasos }: Props) {
   const [abierto, setAbierto] = useState(false)
 
   return (
@@ -25,7 +29,15 @@ export function BotonAyudaFuncion({ titulo, pasos }: Props) {
         ¿Cómo funciona?
       </button>
 
-      {abierto && (
+      {abierto && tourPasos && tourPasos.length > 0 && (
+        <Tour
+          pasos={tourPasos}
+          incremental={false}
+          onTerminado={() => setAbierto(false)}
+        />
+      )}
+
+      {abierto && (!tourPasos || tourPasos.length === 0) && (
         <div
           className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
           onClick={() => setAbierto(false)}

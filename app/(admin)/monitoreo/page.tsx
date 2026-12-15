@@ -226,10 +226,44 @@ interface BugManual {
   created_at: string
 }
 
+function EmbudoVisual({ titulo, pasos, color }: { titulo: string; pasos: FlujoItem[]; color: string }) {
+  return (
+    <div className="space-y-3 rounded-2xl border border-zr-border bg-zr-bg/60 p-4">
+      <p className="text-xs font-bold uppercase tracking-wider text-zr-blue-mid">{titulo}</p>
+      <div className="space-y-3">
+        {pasos.map((f, idx) => {
+          const prev = idx > 0 ? pasos[idx - 1] : null
+          const caida = prev && prev.pct > 0 ? Math.max(0, prev.pct - f.pct) : 0
+          const ancho = Math.max(f.pct, 8)
+          return (
+            <div key={f.etiqueta} className="space-y-1.5">
+              {idx > 0 && caida > 0 && (
+                <div className="flex items-center gap-1.5 pl-1 text-[11px] font-semibold text-zr-warning">
+                  <span>↓ -{caida}% abandono en este paso</span>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="font-semibold text-zr-text">{idx + 1}. {f.etiqueta}</span>
+                <span className="cifra shrink-0 font-bold text-zr-text-muted">
+                  {f.pct}% ({f.cantidad}/{f.total})
+                </span>
+              </div>
+              <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="h-4 w-full overflow-hidden rounded-lg bg-zr-surface">
+                <rect x="0" y="0" width={Math.min(ancho, 100)} height="10" rx="2" fill={color} />
+              </svg>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export default function Monitoreo() {
   const router = useRouter()
   const [cargando, setCargando] = useState(true)
   const [autorizado, setAutorizado] = useState(false)
+  const [tab, setTab] = useState<'flujos' | 'metricas' | 'bugs'>('flujos')
   const [metricas, setMetricas] = useState<Metrica[]>([])
   const [generado, setGenerado] = useState<string | null>(null)
   const [error, setError] = useState(false)
@@ -379,91 +413,95 @@ export default function Monitoreo() {
         </TarjetaHero>
       </div>
 
-      <section className="zr-card space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-bold text-zr-text">Flujos de uso (%) por programa y módulo</p>
-        </div>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <select
-            value={cohorteSel}
-            onChange={(e) => {
-              const val = e.target.value
-              setCohorteSel(val)
-              void cargarFlujosYBugs(val, moduloSel)
-            }}
-            className="min-h-11 rounded-xl border border-zr-border bg-zr-bg px-3 text-sm text-zr-text"
+      <div className="flex flex-wrap gap-2">
+        {([
+          { id: 'flujos', label: 'Flujos visuales' },
+          { id: 'metricas', label: 'Métricas' },
+          { id: 'bugs', label: `Reportes de bugs (${bugsManuales.length})` },
+        ] as const).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={`min-h-10 rounded-full px-4 text-xs font-bold transition-colors ${
+              tab === t.id
+                ? 'bg-zr-blue text-white'
+                : 'border border-zr-border bg-zr-surface text-zr-text-muted hover:text-zr-text'
+            }`}
           >
-            <option value="">Todos los programas (cohortes activas)</option>
-            {cohortes.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-          <select
-            value={moduloSel}
-            onChange={(e) => {
-              const val = e.target.value
-              setModuloSel(val)
-              void cargarFlujosYBugs(cohorteSel, val)
-            }}
-            className="min-h-11 rounded-xl border border-zr-border bg-zr-bg px-3 text-sm text-zr-text"
-          >
-            <option value="">Todos los módulos / períodos</option>
-            {modulos.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
-          </select>
-        </div>
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-zr-blue-mid">Flujo Estudiante</p>
-            {flujoEst.map((f) => (
-              <div key={f.etiqueta} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="text-zr-text">{f.etiqueta}</span>
-                  <span className="font-bold text-zr-text-muted">{f.pct}% ({f.cantidad}/{f.total})</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-zr-bg">
-                  <div className="h-full rounded-full bg-zr-blue" style={{ width: `${Math.min(f.pct, 100)}%` }} />
-                </div>
-              </div>
-            ))}
+      {tab === 'flujos' && (
+        <section className="zr-card space-y-5 overflow-hidden p-5">
+          <div>
+            <p className="text-base font-bold text-zr-text">Embudo de flujo real</p>
+            <p className="mt-0.5 text-xs text-zr-text-muted">
+              Mide hasta dónde llegan estudiantes y profesores y en qué etapa se detienen.
+            </p>
           </div>
-          <div className="space-y-2.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-zr-blue-mid">Flujo Docente</p>
-            {flujoProf.map((f) => (
-              <div key={f.etiqueta} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="text-zr-text">{f.etiqueta}</span>
-                  <span className="font-bold text-zr-text-muted">{f.pct}% ({f.cantidad}/{f.total})</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-zr-bg">
-                  <div className="h-full rounded-full bg-zr-success" style={{ width: `${Math.min(f.pct, 100)}%` }} />
-                </div>
-              </div>
-            ))}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <select
+              value={cohorteSel}
+              onChange={(e) => {
+                const val = e.target.value
+                setCohorteSel(val)
+                void cargarFlujosYBugs(val, moduloSel)
+              }}
+              className="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-zr-border bg-zr-bg px-3 text-sm text-zr-text"
+            >
+              <option value="">Todos los programas (cohortes activas)</option>
+              {cohortes.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <select
+              value={moduloSel}
+              onChange={(e) => {
+                const val = e.target.value
+                setModuloSel(val)
+                void cargarFlujosYBugs(cohorteSel, val)
+              }}
+              className="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-zr-border bg-zr-bg px-3 text-sm text-zr-text"
+            >
+              <option value="">Todos los módulos / períodos</option>
+              {modulos.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
           </div>
-        </div>
-      </section>
 
-      {bugsManuales.length > 0 && (
-        <section className="zr-card space-y-3 p-5">
-          <p className="text-sm font-bold text-zr-text">Reportes de problemas enviados por usuarios</p>
-          <div className="space-y-2">
-            {bugsManuales.map((b) => (
-              <div key={b.id} className="rounded-xl border border-zr-border bg-zr-bg p-3 text-xs">
-                <div className="flex justify-between gap-2 text-zr-text-muted">
-                  <span className="font-semibold text-zr-blue-mid">{b.ruta}</span>
-                  <span>{new Date(b.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                </div>
-                <p className="mt-1 text-zr-text">{b.mensaje}</p>
-              </div>
-            ))}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <EmbudoVisual titulo="Flujo Estudiante" pasos={flujoEst} color="#3869B1" />
+            <EmbudoVisual titulo="Flujo Docente" pasos={flujoProf} color="#16A34A" />
           </div>
         </section>
       )}
 
-      {error || metricas.length === 0 ? (
+      {tab === 'bugs' && (
+        <section className="zr-card space-y-3 p-5">
+          <p className="text-base font-bold text-zr-text">Reportes de problemas enviados por usuarios</p>
+          {bugsManuales.length === 0 ? (
+            <EstadoVacio titulo="Sin reportes pendientes" explicacion="Cuando alguien reporte un problema desde el menú ☰, aparecerá aquí con su ruta y versión." />
+          ) : (
+            <div className="space-y-2">
+              {bugsManuales.map((b) => (
+                <div key={b.id} className="rounded-xl border border-zr-border bg-zr-bg p-3.5 text-xs">
+                  <div className="flex flex-wrap justify-between gap-2 text-zr-text-muted">
+                    <span className="font-semibold text-zr-blue-mid">{b.ruta}</span>
+                    <span>{new Date(b.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                  </div>
+                  <p className="mt-1.5 text-sm text-zr-text">{b.mensaje}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'metricas' && (error || metricas.length === 0 ? (
         <EstadoVacio titulo="No se pudieron calcular las métricas" explicacion="Intenta actualizar de nuevo en unos segundos." />
       ) : (
         grupos.map((g, i) => (
@@ -473,7 +511,7 @@ export default function Monitoreo() {
             </div>
           </Seccion>
         ))
-      )}
+      ))}
       {abierta && metricas.find((m) => m.clave === abierta) && (
         <Detalle m={metricas.find((m) => m.clave === abierta)!} onCerrar={() => setAbierta(null)} />
       )}

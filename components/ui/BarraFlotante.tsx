@@ -194,8 +194,8 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
             iguales (`flex-1 min-w-0`) en vez de un ancho fijo, así nunca se
             desborda sin importar cuántas secciones tenga cada rol ni qué tan
             angosto sea el teléfono. */}
-        <div className="mx-auto w-fit max-w-full rounded-[28px] border border-white/15 bg-white/10 px-2 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-md">
-          <div className="flex w-full gap-0.5">
+        <div className="mx-auto w-full max-w-full rounded-[28px] border border-white/15 bg-white/10 px-1.5 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-md">
+          <div className="flex w-full items-center gap-0.5">
             {items.map((item) => {
               const on = activo(item.href)
               return (
@@ -204,7 +204,7 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
                   onClick={() => (item.bloqueado ? alTocarBloqueado?.() : router.push(item.href))}
                   aria-current={on ? 'page' : undefined}
                   aria-disabled={item.bloqueado || undefined}
-                  className={`flex min-h-12 min-w-0 flex-1 basis-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 transition-all duration-300 ${
+                  className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1.5 transition-all duration-300 ${
                     item.bloqueado
                       ? 'text-zr-text-muted/40 grayscale'
                       : on
@@ -212,8 +212,8 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
                         : 'text-zr-text-muted active:bg-white/10'
                   }`}
                 >
-                  <item.Icono size={21} />
-                  <span className="max-w-full truncate text-[10px] font-semibold leading-tight">
+                  <item.Icono size={20} />
+                  <span className="max-w-full truncate text-[9.5px] font-semibold tracking-tight leading-tight">
                     {item.label}
                   </span>
                 </button>
@@ -225,13 +225,13 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
                 onClick={() => setMenuAbierto((v) => !v)}
                 aria-label="Ver todas las secciones"
                 aria-expanded={menuAbierto}
-                className={`flex h-12 w-12 items-center justify-center rounded-full border-l border-white/10 pl-0.5 transition-all duration-300 ${
+                className={`flex h-12 w-10 shrink-0 items-center justify-center rounded-full border-l border-white/10 pl-0.5 transition-all duration-300 ${
                   menuAbierto || seccionActualFueraDeLaPildora
                     ? 'text-zr-blue'
                     : 'text-zr-text-muted active:bg-white/10'
                 }`}
               >
-                <IconoMenu size={22} />
+                <IconoMenu size={20} />
               </button>
             )}
           </div>

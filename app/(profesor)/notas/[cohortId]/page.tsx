@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { PestanasModulo } from '@/components/ui/ContextoDocente'
 import { EstadoVacio } from '@/components/ui/EstadoVacio'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
+import { ModalNuevaEvaluacionRapida } from '@/components/notas/ModalNuevaEvaluacionRapida'
 
 /**
  * Notas del profesor -- reunión de sept. 2026: UNA sola tabla tipo Excel por
@@ -72,6 +73,7 @@ export default function NotasCohorteProfesor() {
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState<string | null>(null)
   const [publicando, setPublicando] = useState(false)
+  const [modalNuevaEval, setModalNuevaEval] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -280,7 +282,7 @@ export default function NotasCohorteProfesor() {
     )
   }
 
-  const celda = 'w-16 rounded border border-zr-border bg-zr-bg px-1 py-1.5 text-center text-sm focus:border-zr-blue focus:outline-none disabled:opacity-60'
+  const celda = 'cifra w-16 rounded border border-zr-border bg-zr-bg px-1 py-1.5 text-center text-sm focus:border-zr-blue focus:outline-none disabled:opacity-60'
   // Menos del mínimo en rojo, el mínimo o más en verde (reunión oct. 2026).
   const tonoNota = (v: number | undefined, min: number) =>
     v === undefined ? 'text-zr-text' : v < min ? 'text-zr-error' : 'text-zr-success'
@@ -323,12 +325,49 @@ export default function NotasCohorteProfesor() {
         </p>
       )}
 
-      <button
-        onClick={() => router.push('/evaluaciones')}
-        className="min-h-12 w-full rounded-lg border border-zr-blue/40 text-sm font-bold text-zr-blue-mid"
-      >
-        Registrar o editar evaluaciones
-      </button>
+      <div className="space-y-3 rounded-2xl border border-zr-border bg-zr-surface/60 p-4">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-zr-text">Peso del módulo definido</span>
+          <span className={`cifra font-bold ${faltaPorcentaje ? 'text-zr-warning' : 'text-zr-success'}`}>
+            {sumaPct}% / 100%
+          </span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-zr-bg">
+          <div
+            className={`h-full rounded-full transition-all ${faltaPorcentaje ? 'bg-zr-warning' : 'bg-zr-success'}`}
+            style={{ width: `${Math.min(sumaPct, 100)}%` }}
+          />
+        </div>
+        <div className="flex flex-wrap gap-2 pt-1">
+          {!bloqueado && moduleId && Math.round(sumaPct * 100) < 10000 && (
+            <button
+              type="button"
+              onClick={() => setModalNuevaEval(true)}
+              className="min-h-11 flex-1 rounded-xl bg-zr-blue px-4 text-sm font-bold text-white"
+            >
+              + Agregar evaluación
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => router.push('/evaluaciones')}
+            className="min-h-11 rounded-xl border border-zr-border px-4 text-sm font-semibold text-zr-text-muted hover:text-zr-text"
+          >
+            Editar columnas
+          </button>
+        </div>
+      </div>
+
+      {moduleId && (
+        <ModalNuevaEvaluacionRapida
+          abierto={modalNuevaEval}
+          cohortId={cohortId}
+          moduleId={moduleId}
+          sumaActual={sumaPct}
+          onCerrar={() => setModalNuevaEval(false)}
+          onCreada={() => setVersion((v) => v + 1)}
+        />
+      )}
 
       {faltaPorcentaje && evaluaciones.length > 0 && (
         <p className="rounded-lg border border-zr-warning/40 bg-zr-warning/10 px-4 py-3 text-sm font-medium text-zr-text">

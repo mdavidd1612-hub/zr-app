@@ -137,7 +137,7 @@ export default function Unidades() {
     return (
       <div className="min-h-dvh bg-zr-bg px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
         <div className="space-y-7">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
           <BotonVolver href="/" />
           <BotonAyudaFuncion
             titulo="Cómo funcionan tus unidades"
@@ -205,7 +205,7 @@ export default function Unidades() {
   return (
     <div className="min-h-dvh bg-zr-bg px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
       <div className="space-y-9">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <BotonVolver href="/" />
           <BotonAyudaFuncion
             titulo="Cómo funcionan tus unidades"

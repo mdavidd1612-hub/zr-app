@@ -213,7 +213,7 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
                   }`}
                 >
                   <item.Icono size={21} />
-                  <span className="max-w-full truncate text-xs font-semibold leading-none">
+                  <span className="max-w-full truncate text-[10px] font-semibold leading-tight">
                     {item.label}
                   </span>
                 </button>

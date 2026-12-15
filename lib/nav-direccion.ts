@@ -2,7 +2,7 @@ import { type ItemBarra } from '@/components/ui/BarraFlotante'
 import { PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
 import {
   IconoPanel, IconoEstudiantes, IconoPerfil, IconoNotas, IconoPersonal, IconoExamen,
-  IconoDocumento, IconoCalendario, IconoCarnet, IconoProgreso, IconoDuda, IconoCalificar, IconoVideo, IconoAjustes, IconoTaza,
+  IconoDocumento, IconoCalendario, IconoCarnet, IconoProgreso, IconoDuda, IconoCalificar, IconoBirrete, IconoLibro, IconoFinanzas, IconoComunicado, IconoMonitoreo, IconoSalon, IconoAjustes, IconoTaza,
 } from '@/components/ui/Iconos'
 
 /**
@@ -39,10 +39,10 @@ export const NAV: ItemBarra[] = [
 const UNIDADES: ItemBarra = {
   href: '/unidades-docente',
   label: 'Unidades',
-  Icono: IconoVideo,
+  Icono: IconoBirrete,
   ...(PROTOTIPO_PRACTICAS_HABILITADO ? { tambienEn: ['/practicas'] } : {}),
 }
-const MATERIAL: ItemBarra = { href: '/material', label: 'Biblioteca', Icono: IconoDocumento }
+const MATERIAL: ItemBarra = { href: '/material', label: 'Biblioteca', Icono: IconoLibro }
 
 /** Píldora flotante del teléfono (máximo 5 secciones). */
 export const NAV_DIRECCION: ItemBarra[] = [
@@ -61,14 +61,15 @@ export const NAV_SUPER: ItemBarra[] = [
   NAV[3],
 ]
 
-const FINANZAS: ItemBarra = { href: '/finanzas', label: 'Finanzas', Icono: IconoCalificar, grupo: 'Administración' }
-const COMUNICADOS: ItemBarra = { href: '/comunicados', label: 'Comunicados', Icono: IconoDuda, grupo: 'Dirección académica' }
+const FINANZAS: ItemBarra = { href: '/finanzas', label: 'Finanzas', Icono: IconoFinanzas, grupo: 'Administración' }
+const REFRIGERIOS_STATS: ItemBarra = { href: '/zr-coffee/refrigerios', label: 'Refrigerios (stats)', Icono: IconoTaza, grupo: 'Administración' }
+const COMUNICADOS: ItemBarra = { href: '/comunicados', label: 'Comunicados', Icono: IconoComunicado, grupo: 'Dirección académica' }
 const MI_REFRIGERIO: ItemBarra = { href: '/refrigerio', label: 'Mi refrigerio', Icono: IconoTaza, grupo: 'General' }
 const PRACTICAS: ItemBarra = { href: '/practicas', label: 'Prácticas (prototipo)', Icono: IconoCalificar, grupo: 'Académico' }
 
 export const TODAS: ItemBarra[] = [
   { ...NAV[0], grupo: 'General' },
-  { href: '/comunicados',     label: 'Comunicados',     Icono: IconoDuda,        grupo: 'General' },
+  { href: '/comunicados',     label: 'Comunicados',     Icono: IconoComunicado,  grupo: 'General' },
   MI_REFRIGERIO,
   { href: '/inscribir',       label: 'Inscribir',       Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { href: '/estudiantes',     label: 'Estudiantes',     Icono: IconoEstudiantes, grupo: 'Estudiantes' },
@@ -77,6 +78,7 @@ export const TODAS: ItemBarra[] = [
   { href: '/calendario-general', label: 'Calendario general', Icono: IconoCalendario, grupo: 'Clase de hoy' },
   { href: '/personal',        label: 'Personal',        Icono: IconoPersonal,    grupo: 'Administración' },
   FINANZAS,
+  REFRIGERIOS_STATS,
   { ...NAV[3], grupo: 'Cuenta' },
 ]
 
@@ -98,9 +100,9 @@ export const TODAS_DIRECCION: ItemBarra[] = [
   { href: '/cohortes',             label: 'Programas',    Icono: IconoProgreso, grupo: 'Dirección académica' },
   { href: '/modulos',              label: 'Módulos',      Icono: IconoProgreso, grupo: 'Dirección académica' },
   { href: '/calendario-general',   label: 'Calendario general', Icono: IconoCalendario, grupo: 'Dirección académica' },
-  { href: '/salones',              label: 'Salones',      Icono: IconoProgreso, grupo: 'Dirección académica' },
+  { href: '/salones',              label: 'Salones',      Icono: IconoSalon,    grupo: 'Dirección académica' },
   { href: '/feedback-modulos',     label: 'Feedback',     Icono: IconoDuda,     grupo: 'Dirección académica' },
-  { href: '/monitoreo',            label: 'Salud de la app', Icono: IconoProgreso, grupo: 'Dirección académica' },
+  { href: '/monitoreo',            label: 'Salud de la app', Icono: IconoMonitoreo, grupo: 'Dirección académica' },
   TODAS[TODAS.length - 1],
 ]
 

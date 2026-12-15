@@ -10,7 +10,8 @@ import { TarjetaHero } from '@/components/ui/TarjetaHero'
 import { CASOS, diaSemanaISO, lunesDeLaSemana, fechaISO } from '@/lib/casos-fase0'
 import { leerSimulacionSabado } from '@/lib/demo-sabado'
 import { CASOS_HABILITADO } from '@/lib/flags'
-import { IconoCarnet, IconoCheck, IconoCalendario, IconoDocumento } from '@/components/ui/Iconos'
+import { IconoCarnet, IconoCheck, IconoCalendario, IconoDocumento, IconoBirrete, IconoDescarga } from '@/components/ui/Iconos'
+import { saludoCercano } from '@/lib/saludo'
 import { esAdmin } from '@/lib/auth-helpers'
 import { leerCohorteVistaRecorridoCookie, leerModuloVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import type { UserRole } from '@/lib/types'
@@ -35,13 +36,6 @@ interface Modulo {
 
 const NOMBRE_DIA = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const INICIAL_DIA = ['', 'L', 'M', 'X', 'J', 'V', 'S', 'D']
-const SALUDOS_CERCANOS = [
-  '¿Listo para avanzar un poco hoy?',
-  'Un paso a la vez hace la diferencia.',
-  'Tu formación sigue sumando hoy.',
-  'Qué bueno verte de nuevo por aquí.',
-  'Cada unidad te acerca a tu meta.',
-]
 
 export default function Inicio() {
   const router = useRouter()
@@ -436,13 +430,10 @@ export default function Inicio() {
         {/* Lo único importante: qué sigue. Una sola tarjeta destacada; el
             resto de la pantalla es apoyo (decisión del coordinador, 17-nov-2026). */}
         <header className="animate-rise" style={{ animationDelay: '0ms' }}>
-          <h1 className="text-[11px] font-bold uppercase tracking-[0.18em] text-zr-blue-mid">
-            Hola, {primerNombre}
+          <h1 className="zr-display text-2xl text-zr-text sm:text-3xl">
+            {saludoCercano(primerNombre)}
           </h1>
-          <p className="mt-1 text-base font-medium text-zr-text-muted">
-            {SALUDOS_CERCANOS[hoy.getDate() % SALUDOS_CERCANOS.length]}
-          </p>
-          <div className="mt-3">
+          <div className="mt-4">
             {esSabado ? (
               // Sábado: una sola tarjeta de asistencia, con su botón (antes había otra
               // igual en la sección 01; el coordinador la vio duplicada, 21-nov-2026).
@@ -481,33 +472,23 @@ export default function Inicio() {
                 icono={<IconoDocumento size={24} />}
               />
             )}
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => router.push('/unidades')}
-                className="zr-card zr-card-interactive flex items-center gap-2.5 px-4 py-3.5 text-left"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-zr-surface/80 px-4 py-2 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/50"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
-                  <IconoDocumento size={18} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold text-zr-text">Mis Unidades</span>
-                  <span className="block truncate text-[11px] text-zr-text-muted">Material y tareas</span>
-                </span>
+                <IconoBirrete size={18} className="text-zr-blue-light" />
+                <span>Mis Unidades</span>
               </button>
               <button
                 type="button"
                 onClick={() => router.push('/descargas')}
-                className="zr-card zr-card-interactive flex items-center gap-2.5 px-4 py-3.5 text-left"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-zr-surface/80 px-4 py-2 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/50"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
-                  <IconoCheck size={18} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold text-zr-text">Sin conexión</span>
-                  <span className="block truncate text-[11px] text-zr-text-muted">
-                    {descargasLocales.length > 0 ? `${descargasLocales.length} guardada${descargasLocales.length === 1 ? '' : 's'}` : 'Ver descargas'}
-                  </span>
+                <IconoDescarga size={18} className="text-zr-blue-light" />
+                <span>
+                  Sin conexión{descargasLocales.length > 0 ? ` (${descargasLocales.length})` : ''}
                 </span>
               </button>
             </div>

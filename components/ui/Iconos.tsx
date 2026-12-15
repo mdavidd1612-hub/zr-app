@@ -437,3 +437,77 @@ export function MarcaZR({ size = 24, className }: IconoProps) {
     </svg>
   )
 }
+
+/** Birrete académico: para Unidades / Aula Virtual / Mi módulo. */
+export function IconoBirrete(p: IconoProps) {
+  return (
+    <Base {...p}>
+      <path d="m2 9.5 10-5 10 5-10 5-10-5Z" />
+      <path d="M6 11.5v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-5" />
+      <path d="M22 9.5v5.5" />
+    </Base>
+  )
+}
+
+/** Libro abierto: para Biblioteca de módulos y material de estudio. */
+export function IconoLibro(p: IconoProps) {
+  return (
+    <Base {...p}>
+      <path d="M2.5 5.5A2.5 2.5 0 0 1 5 3h5.5a2 2 0 0 1 1.5.7A2 2 0 0 1 13.5 3H19a2.5 2.5 0 0 1 2.5 2.5v13a1.5 1.5 0 0 1-1.5 1.5h-6.5a1.5 1.5 0 0 0-1.5 1.5A1.5 1.5 0 0 0 10.5 20H4a1.5 1.5 0 0 1-1.5-1.5v-13Z" />
+      <path d="M12 4v16" />
+    </Base>
+  )
+}
+
+/** Descarga / Sin conexión: flecha hacia bandeja. */
+export function IconoDescarga(p: IconoProps) {
+  return (
+    <Base {...p}>
+      <path d="M12 4v11" />
+      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+      <path d="M4.5 18.5h15" />
+    </Base>
+  )
+}
+
+/** Billete / Finanzas: para pagos y solvencia. */
+export function IconoFinanzas(p: IconoProps) {
+  return (
+    <Base {...p}>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.75" />
+      <path d="M6.5 9.5h.01M17.5 14.5h.01" />
+    </Base>
+  )
+}
+
+/** Pulso / Salud del sistema: para Monitoreo. */
+export function IconoMonitoreo(p: IconoProps) {
+  return (
+    <Base {...p}>
+      <path d="M3 12h4l2.5-6 4 12 2.5-6h5" />
+    </Base>
+  )
+}
+
+/** Megáfono / Comunicados: para avisos oficiales. */
+export function IconoComunicado(p: IconoProps) {
+  return (
+    <Base {...p}>
+      <path d="M4 11v2a1 1 0 0 0 1 1h2l6 3.5V6.5L7 10H5a1 1 0 0 0-1 1Z" />
+      <path d="M17.5 9a4.5 4.5 0 0 1 0 6" />
+      <path d="M7.5 14 9 19" />
+    </Base>
+  )
+}
+
+/** Salón / Puerta: para gestión de salones. */
+export function IconoSalon(p: IconoProps) {
+  return (
+    <Base {...p}>
+      <path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h11A1.5 1.5 0 0 1 19 5.5V20" />
+      <path d="M3 20h18" />
+      <path d="M15 12h.01" />
+    </Base>
+  )
+}

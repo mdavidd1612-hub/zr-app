@@ -13,7 +13,7 @@ import { PASOS_POR_ROL, PASOS_DIRECCION_UNIDADES, SIN_PASOS_DE_TOUR } from '@/li
 import { leerVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import { NAV_DIRECCION, NAV_SUPER, TODAS_DIRECCION, TODAS_SUPER } from '@/lib/nav-direccion'
 import {
-  IconoPanel, IconoCalendario, IconoProgreso, IconoVideo, IconoPerfil, IconoExamen, IconoDuda, IconoCalificar, IconoTaza,
+  IconoPanel, IconoCalendario, IconoProgreso, IconoBirrete, IconoPerfil, IconoExamen, IconoDuda, IconoCalificar, IconoTaza, IconoComunicado,
 } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
@@ -32,9 +32,9 @@ const NAV_BASE: { href: string; label: string; Icono: typeof IconoPanel; tambien
   // Unidades, Notas, Dudas y Feedback son pestañas de un mismo lugar
   // (components/ui/ContextoDocente.tsx), así el profesor elige el módulo una
   // sola vez. Antes eran 4 entradas del menú y en cada una volvía a elegir.
-  { href: '/unidades-docente',   label: 'Mi módulo', Icono: IconoVideo,
+  { href: '/unidades-docente',   label: 'Módulo', Icono: IconoBirrete,
     tambienEn: ['/notas-docente', '/dudas-docente', '/feedback-modulo-docente', '/temario-docente', '/notas', ...(PROTOTIPO_PRACTICAS_HABILITADO ? ['/practicas'] : [])] },
-  { href: '/calendario-docente', label: 'Calendario', Icono: IconoCalendario },
+  { href: '/calendario-docente', label: 'Agenda', Icono: IconoCalendario },
   // Lista de exámenes para publicar/editar/corregir (crear sigue siendo dentro
   // de una unidad). Ver la historia en git: antes no había acceso desde el menú.
   { href: '/crear-examen',       label: 'Exámenes', Icono: IconoExamen },
@@ -49,7 +49,7 @@ const NAV = CASOS_HABILITADO ? NAV_BASE : NAV_BASE.filter((i) => i.href !== '/ca
 
 const TODAS_PROFESOR = [
   { ...NAV[0], grupo: 'General' },
-  { href: '/comunicados', label: 'Comunicados', Icono: IconoDuda, grupo: 'General' },
+  { href: '/comunicados', label: 'Comunicados', Icono: IconoComunicado, grupo: 'General' },
   { href: '/refrigerio',  label: 'Mi refrigerio', Icono: IconoTaza, grupo: 'General' },
   { ...NAV[1], grupo: 'Docencia' },
   ...(PROTOTIPO_PRACTICAS_HABILITADO ? [{ href: '/practicas', label: 'Prácticas (prototipo)', Icono: IconoCalificar, grupo: 'Docencia' }] : []),

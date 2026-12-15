@@ -4,10 +4,16 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Seccion, SeccionColegable, Regla, Dato } from '@/components/ui/Editorial'
-import { IconoEstudiantes, IconoNotas, IconoPanel, IconoPersonal, IconoExamen, IconoDocumento, IconoCalendario, IconoCarnet, IconoCalificar, IconoVideo, IconoProgreso, IconoDuda, IconoAjustes } from '@/components/ui/Iconos'
+import { TarjetaHero } from '@/components/ui/TarjetaHero'
+import {
+  IconoEstudiantes, IconoNotas, IconoPanel, IconoPersonal, IconoExamen, IconoDocumento,
+  IconoCalendario, IconoCarnet, IconoCalificar, IconoBirrete, IconoLibro, IconoFinanzas,
+  IconoMonitoreo, IconoSalon, IconoTaza, IconoProgreso, IconoDuda, IconoAjustes,
+} from '@/components/ui/Iconos'
 import { esDireccionAcademica } from '@/lib/auth-helpers'
 import { leerSimulacionSabado } from '@/lib/demo-sabado'
-import { activarVistaRecorrido, type VistaRecorrido } from '@/lib/vista-recorrido'
+import { activarVistaRecorrido, leerVistaRecorridoCookie, type VistaRecorrido } from '@/lib/vista-recorrido'
+import { saludoCercano } from '@/lib/saludo'
 import { ordenarCohortesPorPrioridad } from '@/lib/cohortes'
 import type { UserRole } from '@/lib/types'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
@@ -56,35 +62,28 @@ const ACCESOS = [
 // Dirección Académica/super_admin) — ese flujo de solicitud nunca se llegó
 // a construir del lado del estudiante y quedaba como un enlace muerto.
 const ACCESOS_DIRECCION = [
-  // "Unidades" (Aula Virtual) es el centro del día a día académico — va de
-  // primero. "Material" baja a explorador tipo Classroom (pedido del
-  // coordinador, nov 2026).
-  { href: '/unidades-docente',     titulo: 'Unidades',                sub: 'Aula Virtual: material, exámenes y tareas por unidad', Icono: IconoVideo },
+  { href: '/unidades-docente',     titulo: 'Unidades',                sub: 'Aula Virtual: material, exámenes y tareas por unidad', Icono: IconoBirrete },
   { href: '/personal',             titulo: 'Personal',                sub: 'Profesores y administradores',      Icono: IconoPersonal },
-  { href: '/material',             titulo: 'Biblioteca de módulos',   sub: 'Banco reutilizable de material por módulo', Icono: IconoDocumento },
+  { href: '/material',             titulo: 'Biblioteca de módulos',   sub: 'Banco reutilizable de material por módulo', Icono: IconoLibro },
   { href: '/notas-academicas',     titulo: 'Notas',                   sub: 'Calificaciones de cualquier programa', Icono: IconoNotas },
   { href: '/examenes-academicos',  titulo: 'Exámenes',                sub: 'Supervisar evaluaciones',           Icono: IconoExamen },
   { href: '/dudas-docente',        titulo: 'Dudas',                   sub: 'Dudas de los estudiantes por módulo', Icono: IconoDuda },
 ]
 
-// Finanzas -- excepción explícita de Fase 1 aprobada por el coordinador
-// (sept. 2026, mismo mecanismo que ZR Coffee). Solo admin y super_admin --
-// pedido explícito de que Dirección Académica no entra aquí.
 const ACCESO_PERSONAL = { href: '/personal', titulo: 'Personal', sub: 'Crear y gestionar cuentas del personal', Icono: IconoPersonal }
 
 const ACCESOS_FINANZAS = [
-  { href: '/finanzas', titulo: 'Finanzas', sub: 'Inscripción y mensualidad por estudiante', Icono: IconoCalificar },
+  { href: '/finanzas',              titulo: 'Finanzas',                   sub: 'Inscripción y mensualidad por estudiante', Icono: IconoFinanzas },
+  { href: '/zr-coffee/refrigerios', titulo: 'Estadísticas de refrigerios', sub: 'Entregas, consumo y reportes de ZR Coffee', Icono: IconoTaza },
 ]
 
-// Programas, módulos y seguimiento (pedido del coordinador, nov 2026): antes solo
-// se llegaba a estas pantallas por el menú ☰, que en el teléfono casi nadie abre.
 const ACCESOS_PROGRAMAS = [
   { href: '/cohortes',          titulo: 'Programas',  sub: 'Abrir un corte nuevo, avanzar de módulo', Icono: IconoProgreso },
-  { href: '/modulos',           titulo: 'Módulos',    sub: 'Resúmenes y módulos nuevos',              Icono: IconoProgreso },
+  { href: '/modulos',           titulo: 'Módulos',    sub: 'Resúmenes y módulos nuevos',              Icono: IconoLibro },
   { href: '/calendario-general', titulo: 'Calendario general', sub: 'Todas las clases de la semana, por hora', Icono: IconoCalendario },
-  { href: '/salones',          titulo: 'Salones',    sub: 'En qué salón tiene clase cada cohorte',   Icono: IconoProgreso },
+  { href: '/salones',          titulo: 'Salones',    sub: 'En qué salón tiene clase cada cohorte',   Icono: IconoSalon },
   { href: '/feedback-modulos',  titulo: 'Feedback',   sub: 'Abrir y revisar el feedback de módulo',   Icono: IconoDuda },
-  { href: '/monitoreo',         titulo: 'Salud de la app', sub: 'Métricas contra las metas del documento maestro', Icono: IconoProgreso },
+  { href: '/monitoreo',         titulo: 'Salud de la app', sub: 'Flujos, bugs y métricas contra las metas', Icono: IconoMonitoreo },
 ]
 
 const ACCESOS_SUPER = [
@@ -105,12 +104,16 @@ const ACCESOS_SUPER = [
 // siempre terminaba entrando derecho a la vista de estudiante en vez de a
 // su panel.
 const ACCESO_VENTAS =     { href: '/carga-ventas', titulo: 'Vista de Ventas',      sub: 'Recorrer la app como la ve un vendedor',   Icono: IconoEstudiantes, vista: 'vendedor' as VistaRecorrido }
-const ACCESO_ESTUDIANTE = { href: '/',             titulo: 'Vista de Estudiante',  sub: 'Recorrer la app como la ve un estudiante', Icono: IconoCarnet,      vista: 'estudiante' as VistaRecorrido }
+const ACCESO_ESTUDIANTE = { href: '/',             titulo: 'Vista de Estudiante',  sub: 'Recorrer la app como la ve un estudiante', Icono: IconoBirrete,     vista: 'estudiante' as VistaRecorrido }
 const ACCESO_PROFESOR =   { href: '/hoy',          titulo: 'Vista de Profesor',    sub: 'Recorrer la app como la ve un profesor',   Icono: IconoNotas,       vista: 'profesor' as VistaRecorrido }
+const ACCESO_ADMIN =      { href: '/panel',        titulo: 'Vista de Administración', sub: 'Recorrer el panel logístico y financiero', Icono: IconoFinanzas,  vista: 'admin' as VistaRecorrido }
+const ACCESO_DIRECCION =  { href: '/panel',        titulo: 'Vista de Dirección Académica', sub: 'Recorrer el panel académico',       Icono: IconoLibro,      vista: 'direccion_academica' as VistaRecorrido }
+const ACCESO_ZR_COFFEE =  { href: '/zr-coffee',    titulo: 'Vista de ZR Coffee',   sub: 'Recorrer inventario y cantina',            Icono: IconoTaza,       vista: 'zr_coffee' as VistaRecorrido }
 
 export default function Panel() {
   const router = useRouter()
   const [rol, setRol] = useState<UserRole | null>(null)
+  const [nombre, setNombre] = useState('')
   const [sesionesHoy, setSesionesHoy] = useState<SesionHoy[]>([])
   const [cargando, setCargando] = useState(true)
   // Lo que espera acción (19-nov-2026): material por aprobar y estudiantes por validar.
@@ -147,10 +150,17 @@ export default function Panel() {
         return
       }
 
-      const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).single()
-      setRol((perfil?.role as UserRole) ?? null)
+      const { data: perfil } = await supabase.from('profiles').select('role, full_name').eq('id', user.id).single()
+      const rolReal = (perfil?.role as UserRole) ?? null
+      const vista = leerVistaRecorridoCookie()
+      const rolEfectivo =
+        rolReal === 'super_admin' && (vista === 'admin' || vista === 'direccion_academica')
+          ? vista
+          : rolReal
+      setRol(rolEfectivo)
+      setNombre(perfil?.full_name ?? '')
 
-      const rolActual = perfil?.role as UserRole | undefined
+      const rolActual = rolEfectivo ?? undefined
       const [{ count: nAprobar }, { count: nValidar }] = await Promise.all([
         supabase.from('content_items').select('id', { count: 'exact', head: true }).eq('approval_status', 'pendiente'),
         rolActual === 'admin' || rolActual === 'super_admin'
@@ -204,14 +214,52 @@ export default function Panel() {
 
   return (
     <div className="space-y-11 px-5 pt-[calc(3.5rem+env(safe-area-inset-top))]">
-      <header className="animate-rise">
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zr-blue-mid">
-          {rol === 'direccion_academica' ? 'Dirección Académica' : rol === 'super_admin' ? 'Super admin' : 'Administración'}
-        </p>
-        <h1 className="zr-display mt-3 text-4xl text-zr-text">
-          {rol === 'direccion_academica' ? 'Panel académico' : 'Panel de administración'}
-        </h1>
-        <p className="mt-3 text-base text-zr-text-muted">Academia ZR Mecademy</p>
+      <header className="animate-rise space-y-4">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zr-blue-mid">
+            {rol === 'direccion_academica' ? 'Dirección Académica' : rol === 'super_admin' ? 'Super admin · Desarrolladores' : 'Administración · Logística y Finanzas'}
+          </p>
+          <h1 className="zr-display mt-2 text-2xl text-zr-text sm:text-3xl">
+            {saludoCercano(nombre)}
+          </h1>
+        </div>
+
+        {rol === 'super_admin' ? (
+          <TarjetaHero
+            sobretitulo="Control técnico"
+            titulo="Salud del sistema y flujos"
+            texto="Revisa métricas por programa/módulo, reportes de problemas de usuarios y el estado general de la app."
+            accion="Abrir Salud de la app"
+            onAccion={() => router.push('/monitoreo')}
+            icono={<IconoMonitoreo size={24} />}
+          />
+        ) : rol === 'direccion_academica' ? (
+          <TarjetaHero
+            sobretitulo="Gestión académica"
+            titulo={porAprobar > 0 ? `${porAprobar} material${porAprobar === 1 ? '' : 'es'} por aprobar` : 'Aula Virtual y Biblioteca'}
+            texto={
+              porAprobar > 0
+                ? 'Hay material pendiente de revisión para que los estudiantes puedan verlo.'
+                : 'Supervisa unidades, notas, profesores y la biblioteca reutilizable por módulo.'
+            }
+            accion={porAprobar > 0 ? 'Revisar material' : 'Ir a Unidades'}
+            onAccion={() => router.push(porAprobar > 0 ? '/material' : '/unidades-docente')}
+            icono={<IconoBirrete size={24} />}
+          />
+        ) : (
+          <TarjetaHero
+            sobretitulo={esSabado ? 'Operación del sábado' : 'Gestión operativa'}
+            titulo={esSabado ? 'Asistencia y QR en vivo' : porValidar > 0 ? `${porValidar} estudiante${porValidar === 1 ? '' : 's'} por validar` : 'Control de estudiantes y finanzas'}
+            texto={
+              esSabado
+                ? 'Muestra el QR en pantalla o consulta en vivo quiénes ya llegaron a clase.'
+                : 'Gestiona inscripciones, solvencia, asistencia y estadísticas de refrigerios.'
+            }
+            accion={esSabado ? 'Mostrar QR' : porValidar > 0 ? 'Validar estudiantes' : 'Abrir Finanzas'}
+            onAccion={() => router.push(esSabado ? '/qr' : porValidar > 0 ? '/estudiantes' : '/finanzas')}
+            icono={esSabado ? <IconoCarnet size={24} /> : <IconoFinanzas size={24} />}
+          />
+        )}
       </header>
 
       {(porAprobar > 0 || porValidar > 0) && (
@@ -261,7 +309,7 @@ export default function Panel() {
         // "Vista de recorrido" ya no aparece para administración normal
         // (pedido explícito del coordinador, sept. 2026) -- se queda solo
         // para dirección académica y super_admin.
-        const nRecorrido = rol !== 'admin' ? ++n : 0
+        const nRecorrido = rol ? ++n : 0
         return (
           <>
             {esSabado && (
@@ -344,19 +392,25 @@ export default function Panel() {
                 sept. 2026): es una herramienta de prueba, no algo que haga
                 falta ver cada vez que se abre el panel un sábado — que no
                 compita por atención con lo operativo del día. */}
-            {rol && rol !== 'admin' && (
+            {rol && (
               <GrupoAccesos
                 numero={nRecorrido}
                 titulo="Vista de recorrido"
                 descripcion="Recorre la app como la ve cada rol, sin crear cuentas de prueba — sigues siendo tú."
                 accesos={[
                   ACCESO_ESTUDIANTE,
-                  ...(rol === 'super_admin' ? [ACCESO_VENTAS] : []),
-                  ...(rol === 'direccion_academica' || rol === 'super_admin' ? [ACCESO_PROFESOR] : []),
+                  ACCESO_PROFESOR,
+                  ...(rol === 'super_admin' ? [ACCESO_DIRECCION, ACCESO_ADMIN] : []),
+                  ...(rol === 'admin' || rol === 'super_admin' ? [ACCESO_VENTAS, ACCESO_ZR_COFFEE] : []),
                 ]}
                 delay={320}
                 colegable
                 alElegirVista={(vista, destino) => {
+                  if (vista === 'admin' || vista === 'direccion_academica' || vista === 'vendedor' || vista === 'zr_coffee') {
+                    activarVistaRecorrido(vista)
+                    window.location.assign(destino)
+                    return
+                  }
                   setEligiendo({ vista, destino })
                   setCohortesRecorrido(null)
                   setProgramaElegido(null)

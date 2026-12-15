@@ -26,7 +26,7 @@ const COOKIE_COHORTE = 'zr_vista_cohorte'
 // pide programa y, aparte, módulo (ver app/(admin)/panel/page.tsx).
 const COOKIE_MODULO = 'zr_vista_modulo'
 
-export type VistaRecorrido = 'estudiante' | 'profesor' | 'vendedor'
+export type VistaRecorrido = 'estudiante' | 'profesor' | 'vendedor' | 'admin' | 'direccion_academica' | 'zr_coffee'
 
 export function activarVistaRecorrido(vista: VistaRecorrido, cohortId?: string, moduleId?: string) {
   if (typeof document === 'undefined') return
@@ -79,5 +79,5 @@ export function leerVistaRecorridoCookie(): VistaRecorrido | null {
   if (typeof document === 'undefined') return null
   const match = document.cookie.match(new RegExp(`(?:^|; )${COOKIE}=([^;]*)`))
   const valor = match ? decodeURIComponent(match[1]) : ''
-  return valor === 'estudiante' || valor === 'profesor' || valor === 'vendedor' ? valor : null
+  return valor === 'estudiante' || valor === 'profesor' || valor === 'vendedor' || valor === 'admin' || valor === 'direccion_academica' || valor === 'zr_coffee' ? valor : null
 }

@@ -2,7 +2,8 @@
 
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { IconoMenu, IconoCerrar } from '@/components/ui/Iconos'
+import { IconoMenu, IconoCerrar, IconoAviso } from '@/components/ui/Iconos'
+import { ModalReporteBug } from '@/components/ui/ModalReporteBug'
 
 /**
  * Barra de navegación flotante, tipo iPhone: una píldora de vidrio esmerilado
@@ -58,6 +59,7 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
   const inicioX = useRef(0)
   const inicioY = useRef(0)
   const [menuAbierto, setMenuAbierto] = useState(false)
+  const [bugAbierto, setBugAbierto] = useState(false)
   const [rutaAnterior, setRutaAnterior] = useState(pathname)
 
   // Se cierra solo al cambiar de página — si no, un enlace del menú deja la
@@ -157,10 +159,26 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
                   </div>
                 )
               })}
+
+              <div className="border-t border-white/10 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuAbierto(false)
+                    setBugAbierto(true)
+                  }}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-3.5 text-left text-zr-text-muted transition-colors active:bg-zr-border/40"
+                >
+                  <IconoAviso size={20} />
+                  <span className="text-base font-medium">Reportar un problema</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      <ModalReporteBug abierto={bugAbierto} onCerrar={() => setBugAbierto(false)} />
 
       {/* Desde 1024 px manda `BarraLateral`: en un monitor esta píldora queda
           descolgada del contenido y sobra ancho para una columna de secciones. */}

@@ -35,6 +35,13 @@ interface Modulo {
 
 const NOMBRE_DIA = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
 const INICIAL_DIA = ['', 'L', 'M', 'X', 'J', 'V', 'S', 'D']
+const SALUDOS_CERCANOS = [
+  '¿Listo para avanzar un poco hoy?',
+  'Un paso a la vez hace la diferencia.',
+  'Tu formación sigue sumando hoy.',
+  'Qué bueno verte de nuevo por aquí.',
+  'Cada unidad te acerca a tu meta.',
+]
 
 export default function Inicio() {
   const router = useRouter()
@@ -432,6 +439,9 @@ export default function Inicio() {
           <h1 className="text-[11px] font-bold uppercase tracking-[0.18em] text-zr-blue-mid">
             Hola, {primerNombre}
           </h1>
+          <p className="mt-1 text-base font-medium text-zr-text-muted">
+            {SALUDOS_CERCANOS[hoy.getDate() % SALUDOS_CERCANOS.length]}
+          </p>
           <div className="mt-3">
             {esSabado ? (
               // Sábado: una sola tarjeta de asistencia, con su botón (antes había otra
@@ -502,17 +512,16 @@ export default function Inicio() {
               </button>
             </div>
             {virtual && (
-              <button
-                onClick={() => router.push(`/unidades?modulo=${virtual.id}`)}
-                className="zr-card mt-3 flex w-full items-center gap-3 p-4 text-left"
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid"><IconoDocumento size={20} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-zr-blue-mid">También cursas · virtual</span>
-                  <span className="block truncate text-sm font-bold text-zr-text">{virtual.nombre}</span>
-                </span>
-                <span className="text-zr-text-muted">›</span>
-              </button>
+              <div className="mt-3">
+                <TarjetaHero
+                  sobretitulo="Curso virtual en paralelo"
+                  titulo={virtual.nombre}
+                  texto="Tu módulo virtual avanza a tu ritmo durante la semana."
+                  accion="Entrar al curso virtual"
+                  onAccion={() => router.push(`/unidades?modulo=${virtual.id}`)}
+                  icono={<IconoDocumento size={24} />}
+                />
+              </div>
             )}
           </div>
         </header>

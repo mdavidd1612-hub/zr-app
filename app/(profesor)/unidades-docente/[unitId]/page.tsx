@@ -667,6 +667,13 @@ export default function UnidadDocenteDetalle() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
+  function moverItem(id: string, delta: -1 | 1) {
+    const idx = items.findIndex((i) => i.id === id)
+    const destino = idx + delta
+    if (idx === -1 || destino < 0 || destino >= items.length) return
+    void guardarOrden(arrayMove(items, idx, destino))
+  }
+
   function alTerminarArrastre(e: DragEndEvent) {
     const { active, over } = e
     if (!over || active.id === over.id) return
@@ -1002,7 +1009,23 @@ export default function UnidadDocenteDetalle() {
                           {asa}
                           <p className="break-words text-base font-bold text-zr-text">{item.titulo}</p>
                         </div>
-                        <div className="flex shrink-0 gap-3">
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => moverItem(item.id, -1)}
+                            aria-label="Subir orden"
+                            className="rounded border border-zr-border px-2 py-0.5 text-xs font-bold text-zr-text-muted hover:text-zr-text"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moverItem(item.id, 1)}
+                            aria-label="Bajar orden"
+                            className="rounded border border-zr-border px-2 py-0.5 text-xs font-bold text-zr-text-muted hover:text-zr-text"
+                          >
+                            ↓
+                          </button>
                           <button onClick={() => empezarEdicionTexto(item)} style={{ color: acento }} className="text-xs font-bold">
                             Editar
                           </button>
@@ -1303,6 +1326,12 @@ export default function UnidadDocenteDetalle() {
                 className="flex min-h-12 w-full items-center justify-center rounded-lg text-sm font-bold text-white"
               >
                 Subir material nuevo
+              </Link>
+              <Link
+                href="/material"
+                className="flex min-h-11 w-full items-center justify-center rounded-lg border border-zr-border text-sm font-semibold text-zr-text"
+              >
+                Explorar Biblioteca de módulos
               </Link>
               {materialesDisponibles.length > 0 && (
                 <div>

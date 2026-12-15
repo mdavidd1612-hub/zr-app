@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Seccion } from '@/components/ui/Editorial'
 import { BotonVolver } from '@/components/ui/BotonVolver'
+import { BotonAyudaFuncion } from '@/components/ui/BotonAyudaFuncion'
 import { TarjetaHero } from '@/components/ui/TarjetaHero'
 import { EstadoVacio } from '@/components/ui/EstadoVacio'
 import { IconoProgreso, IconoCerrar } from '@/components/ui/Iconos'
@@ -210,6 +211,21 @@ function Tarjeta({ m, onAbrir }: { m: Metrica; onAbrir: () => void }) {
   )
 }
 
+interface FlujoItem {
+  etiqueta: string
+  cantidad: number
+  total: number
+  pct: number
+}
+
+interface BugManual {
+  id: string
+  ruta: string
+  mensaje: string
+  version: string | null
+  created_at: string
+}
+
 export default function Monitoreo() {
   const router = useRouter()
   const [cargando, setCargando] = useState(true)
@@ -219,8 +235,72 @@ export default function Monitoreo() {
   const [error, setError] = useState(false)
   const [abierta, setAbierta] = useState<string | null>(null)
 
+  const [cohortes, setCohortes] = useState<{ id: string; name: string; program_id: string }[]>([])
+  const [modulos, setModulos] = useState<{ id: string; name: string; program_id: string }[]>([])
+  const [cohorteSel, setCohorteSel] = useState('')
+  const [moduloSel, setModuloSel] = useState('')
+  const [flujoEst, setFlujoEst] = useState<FlujoItem[]>([])
+  const [flujoProf, setFlujoProf] = useState<FlujoItem[]>([])
+  const [bugsManuales, setBugsManuales] = useState<BugManual[]>([])
+
+  async function cargarFlujosYBugs(cId = cohorteSel, mId = moduloSel) {
+    const supabase = createClient()
+    let qEst = supabase.from('students').select('id', { count: 'exact' })
+    if (cId) qEst = qEst.eq('cohort_id', cId)
+    const { data: estRows, count: totalEst } = await qEst
+    const estIds = (estRows ?? []).map((e) => e.id)
+
+    let conMaterial = 0
+    let conExamen = 0
+    let conTarea = 0
+    if (estIds.length > 0) {
+      const [{ data: mp }, { data: ea }, { data: asub }] = await Promise.all([
+        supabase.from('material_progress').select('student_id').in('student_id', estIds.slice(0, 500)),
+        supabase.from('exam_attempts').select('student_id').in('student_id', estIds.slice(0, 500)),
+        supabase.from('submissions').select('student_id').in('student_id', estIds.slice(0, 500)),
+      ])
+      conMaterial = new Set((mp ?? []).map((r) => r.student_id)).size
+      conExamen = new Set((ea ?? []).map((r) => r.student_id)).size
+      conTarea = new Set((asub ?? []).map((r) => r.student_id)).size
+    }
+
+    const baseEst = Math.max(totalEst ?? 0, 1)
+    setFlujoEst([
+      { etiqueta: 'Estudiantes inscritos', cantidad: totalEst ?? 0, total: totalEst ?? 0, pct: (totalEst ?? 0) > 0 ? 100 : 0 },
+      { etiqueta: 'Vieron material', cantidad: conMaterial, total: totalEst ?? 0, pct: Math.round((conMaterial / baseEst) * 100) },
+      { etiqueta: 'Entregaron tareas', cantidad: conTarea, total: totalEst ?? 0, pct: Math.round((conTarea / baseEst) * 100) },
+      { etiqueta: 'Presentaron exámenes', cantidad: conExamen, total: totalEst ?? 0, pct: Math.round((conExamen / baseEst) * 100) },
+    ])
+
+    let qMat = supabase.from('content_items').select('id, approval_status')
+    if (mId) qMat = qMat.eq('module_id', mId)
+    const [{ data: mats }, { data: dudas }, { data: bugs }] = await Promise.all([
+      qMat,
+      supabase.from('doubts').select('id, status'),
+      supabase.from('app_errors' as never).select('id, ruta, mensaje, version, created_at').ilike('mensaje', '[REPORTE MANUAL%').order('created_at', { ascending: false }).limit(15),
+    ])
+
+    const totalMat = (mats ?? []).length
+    const aprobados = (mats ?? []).filter((m) => m.approval_status === 'aprobado').length
+    const totalDudas = (dudas ?? []).length
+    const dudasResp = (dudas ?? []).filter((d) => d.status !== 'abierta').length
+    setFlujoProf([
+      { etiqueta: 'Materiales aprobados', cantidad: aprobados, total: totalMat, pct: totalMat > 0 ? Math.round((aprobados / totalMat) * 100) : 0 },
+      { etiqueta: 'Dudas respondidas', cantidad: dudasResp, total: totalDudas, pct: totalDudas > 0 ? Math.round((dudasResp / totalDudas) * 100) : 0 },
+    ])
+    setBugsManuales((bugs ?? []) as unknown as BugManual[])
+  }
+
   async function cargar() {
-    const { data, error: e } = await createClient().rpc('fn_metricas_app' as never)
+    const supabase = createClient()
+    const [{ data, error: e }, { data: cohs }, { data: mods }] = await Promise.all([
+      supabase.rpc('fn_metricas_app' as never),
+      supabase.from('cohorts').select('id, name, program_id').eq('status', 'activa').order('name'),
+      supabase.from('modules').select('id, name, program_id').order('order_index'),
+    ])
+    if (cohs) setCohortes(cohs)
+    if (mods) setModulos(mods)
+    await cargarFlujosYBugs()
     if (e || !data) { setError(true); return }
     const d = data as unknown as { generado: string; metricas: Metrica[] }
     setMetricas(d.metricas)
@@ -248,7 +328,17 @@ export default function Monitoreo() {
   if (!autorizado) {
     return (
       <div className="space-y-5 px-5 pt-[calc(3.5rem+env(safe-area-inset-top))]">
+        <div className="flex items-center justify-between gap-3">
         <BotonVolver href="/panel" />
+        <BotonAyudaFuncion
+          titulo="Salud del sistema"
+          pasos={[
+            'Filtra por programa o módulo para ver los porcentajes de avance reales de estudiantes y profesores.',
+            'Revisa los reportes manuales enviados por los usuarios desde el menú ☰.',
+            'Toca cualquier métrica semanal para ver cómo se calcula y su tendencia.',
+          ]}
+        />
+      </div>
         <p className="text-sm text-zr-text-muted">Solo el super admin puede entrar aquí.</p>
       </div>
     )
@@ -261,7 +351,17 @@ export default function Monitoreo() {
 
   return (
     <div className="space-y-8 px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
-      <BotonVolver href="/panel" />
+      <div className="flex items-center justify-between gap-3">
+        <BotonVolver href="/panel" />
+        <BotonAyudaFuncion
+          titulo="Salud del sistema"
+          pasos={[
+            'Filtra por programa o módulo para ver los porcentajes de avance reales de estudiantes y profesores.',
+            'Revisa los reportes manuales enviados por los usuarios desde el menú ☰.',
+            'Toca cualquier métrica semanal para ver cómo se calcula y su tendencia.',
+          ]}
+        />
+      </div>
 
       <div className="animate-rise">
         <TarjetaHero
@@ -278,6 +378,90 @@ export default function Monitoreo() {
           </div>
         </TarjetaHero>
       </div>
+
+      <section className="zr-card space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-bold text-zr-text">Flujos de uso (%) por programa y módulo</p>
+        </div>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <select
+            value={cohorteSel}
+            onChange={(e) => {
+              const val = e.target.value
+              setCohorteSel(val)
+              void cargarFlujosYBugs(val, moduloSel)
+            }}
+            className="min-h-11 rounded-xl border border-zr-border bg-zr-bg px-3 text-sm text-zr-text"
+          >
+            <option value="">Todos los programas (cohortes activas)</option>
+            {cohortes.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+          <select
+            value={moduloSel}
+            onChange={(e) => {
+              const val = e.target.value
+              setModuloSel(val)
+              void cargarFlujosYBugs(cohorteSel, val)
+            }}
+            className="min-h-11 rounded-xl border border-zr-border bg-zr-bg px-3 text-sm text-zr-text"
+          >
+            <option value="">Todos los módulos / períodos</option>
+            {modulos.map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-zr-blue-mid">Flujo Estudiante</p>
+            {flujoEst.map((f) => (
+              <div key={f.etiqueta} className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-zr-text">{f.etiqueta}</span>
+                  <span className="font-bold text-zr-text-muted">{f.pct}% ({f.cantidad}/{f.total})</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-zr-bg">
+                  <div className="h-full rounded-full bg-zr-blue" style={{ width: `${Math.min(f.pct, 100)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-zr-blue-mid">Flujo Docente</p>
+            {flujoProf.map((f) => (
+              <div key={f.etiqueta} className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-zr-text">{f.etiqueta}</span>
+                  <span className="font-bold text-zr-text-muted">{f.pct}% ({f.cantidad}/{f.total})</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-zr-bg">
+                  <div className="h-full rounded-full bg-zr-success" style={{ width: `${Math.min(f.pct, 100)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {bugsManuales.length > 0 && (
+        <section className="zr-card space-y-3 p-5">
+          <p className="text-sm font-bold text-zr-text">Reportes de problemas enviados por usuarios</p>
+          <div className="space-y-2">
+            {bugsManuales.map((b) => (
+              <div key={b.id} className="rounded-xl border border-zr-border bg-zr-bg p-3 text-xs">
+                <div className="flex justify-between gap-2 text-zr-text-muted">
+                  <span className="font-semibold text-zr-blue-mid">{b.ruta}</span>
+                  <span>{new Date(b.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                </div>
+                <p className="mt-1 text-zr-text">{b.mensaje}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {error || metricas.length === 0 ? (
         <EstadoVacio titulo="No se pudieron calcular las métricas" explicacion="Intenta actualizar de nuevo en unos segundos." />

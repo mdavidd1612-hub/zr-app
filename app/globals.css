@@ -3,8 +3,10 @@
 /* Fuentes oficiales del manual de identidad, servidas desde el propio paquete.
    NUNCA desde Google Fonts: el carnet tiene que dibujarse con el teléfono en
    modo avión, y una fuente remota no cargaría. Ver spec/06 §5. */
-@import '@fontsource-variable/roboto';
-@import '@fontsource-variable/raleway';
+@import '@fontsource/poppins/400.css';
+@import '@fontsource/poppins/500.css';
+@import '@fontsource/poppins/600.css';
+@import '@fontsource/poppins/700.css';
 
 /* ===========================================================================
    TOKENS · ÚNICO lugar donde se define color en todo el proyecto
@@ -66,8 +68,8 @@
   --color-zr-text:       var(--zr-text);
   --color-zr-text-muted: var(--zr-text-muted);
 
-  --font-titulo: 'Raleway Variable', system-ui, sans-serif;
-  --font-texto:  'Roboto Variable', system-ui, sans-serif;
+  --font-titulo: 'Poppins', system-ui, sans-serif;
+  --font-texto:  'Poppins', system-ui, sans-serif;
 
   --radius-zr:        var(--zr-radius);
   /* Esquinas más redondeadas en TODA la app a la vez: todos los rounded-lg /

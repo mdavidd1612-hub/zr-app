@@ -17,16 +17,16 @@ interface Perfil {
   cedula: string
   contactEmail: string | null
   cohorte: string
+  sede: string
+  turno: string
   codigoCarnet: string | null
   modulo: string | null
   avatarPath: string | null
   rol: string
 }
 
-// Fase 0 (docs/14_FASE0_PLAN_SPRINTS.md, Sprint 6): sede y turno son fijos
-// por ahora — se conectan a datos reales de cohorte en una fase posterior.
-const SEDE = 'Sede principal'
-const TURNO = 'Sábado · 8:00 am'
+const SEDE_DEFECTO = 'Sede principal'
+const TURNO_DEFECTO = 'Sábado · 8:00 am'
 
 export default function PerfilEstudiante() {
   const router = useRouter()
@@ -47,14 +47,14 @@ export default function PerfilEstudiante() {
         supabase.from('profiles').select('full_name, cedula, contact_email, avatar_url, role').eq('id', user.id).single(),
         supabase
           .from('students')
-          .select('student_code, cohorts(name, modules(name))')
+          .select('student_code, cohorts(name, location, schedule, modules(name))')
           .eq('id', user.id)
           .single(),
       ])
 
       const estData = est as unknown as {
         student_code: string | null
-        cohorts: { name: string; modules: { name: string } | null } | null
+        cohorts: { name: string; location: string | null; schedule: string | null; modules: { name: string } | null } | null
       } | null
 
       if (prof) {
@@ -64,6 +64,8 @@ export default function PerfilEstudiante() {
           cedula: prof.cedula,
           contactEmail: prof.contact_email,
           cohorte: estData?.cohorts?.name ?? 'Sin programa asignado',
+          sede: estData?.cohorts?.location || SEDE_DEFECTO,
+          turno: estData?.cohorts?.schedule || TURNO_DEFECTO,
           codigoCarnet: estData?.student_code ?? null,
           modulo: estData?.cohorts?.modules?.name ?? null,
           avatarPath: prof.avatar_url,
@@ -115,8 +117,8 @@ export default function PerfilEstudiante() {
           <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-white/10 pt-3">
             {[
               ['Código', perfil.codigoCarnet ?? '—'],
-              ['Sede', SEDE],
-              ['Turno', TURNO],
+              ['Sede', perfil.sede],
+              ['Turno', perfil.turno],
               ['Módulo', perfil.modulo ?? 'Sin asignar'],
             ].map(([etiqueta, valor]) => (
               <div key={etiqueta} className="min-w-0">

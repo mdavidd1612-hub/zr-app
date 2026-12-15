@@ -18,6 +18,7 @@ import type { UserRole } from '@/lib/types'
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [verificando, setVerificando] = useState(true)
+  const [errorRed, setErrorRed] = useState(false)
   const [rol, setRol] = useState<UserRole | null>(null)
 
   useEffect(() => {
@@ -46,7 +47,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         return
       }
 
-      if (!perfil) return
+      if (!perfil) {
+        setErrorRed(true)
+        setVerificando(false)
+        return
+      }
       if (!esAdmin(perfil.role as UserRole | undefined)) {
         router.replace('/')
         return
@@ -72,6 +77,21 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return (
       <div className="flex min-h-dvh items-center justify-center bg-zr-bg">
         <p className="text-sm text-zr-text-muted">Verificando acceso…</p>
+      </div>
+    )
+  }
+
+  if (errorRed) {
+    return (
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-zr-bg px-6 text-center">
+        <p className="text-sm text-zr-text-muted">No pudimos verificar tu conexión. Intenta de nuevo.</p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="rounded-xl bg-zr-blue px-5 py-3 text-sm font-bold text-white"
+        >
+          Reintentar
+        </button>
       </div>
     )
   }

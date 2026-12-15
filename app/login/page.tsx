@@ -128,7 +128,7 @@ export default function Login() {
         {/* Links */}
         <div className="space-y-3">
           <Link
-            href="/recuperar"
+            href={cedula.length > 2 ? `/recuperar?cedula=${encodeURIComponent(cedula)}` : '/recuperar'}
             className="block text-center py-3 text-zr-blue font-medium text-sm hover:text-zr-blue-light transition-colors"
           >
             ¿Olvidaste tu contraseña?

@@ -182,6 +182,35 @@ export default function Hoy() {
 
       <Regla delay={80} />
 
+      <div className="grid grid-cols-2 gap-2.5 animate-rise">
+        <button
+          type="button"
+          onClick={() => router.push('/unidades-docente')}
+          className="zr-card zr-card-interactive flex items-center gap-2.5 px-4 py-3.5 text-left"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
+            <IconoNotas size={18} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-bold text-zr-text">Mi módulo</span>
+            <span className="block truncate text-[11px] text-zr-text-muted">Material y unidades</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => router.push('/crear-examen')}
+          className="zr-card zr-card-interactive flex items-center gap-2.5 px-4 py-3.5 text-left"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
+            <IconoDuda size={18} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-bold text-zr-text">Exámenes</span>
+            <span className="block truncate text-[11px] text-zr-text-muted">Publicar y corregir</span>
+          </span>
+        </button>
+      </div>
+
       {sesion?.esHoy && (
         <section className="animate-rise">
           <button

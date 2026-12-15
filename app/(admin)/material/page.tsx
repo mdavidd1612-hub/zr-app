@@ -69,7 +69,7 @@ export default function MaterialAdmin() {
   // Revisar antes de aprobar (19-nov-2026, propuesta D): se ve dentro de la app,
   // sin tener que descargarlo.
   const [viendo, setViendo] = useState<Material | null>(null)
-  const [vistaBib, setVistaBib] = useState<'materiales' | 'plantillas'>('materiales')
+  const [vistaBib, setVistaBib] = useState<'materiales' | 'plantillas' | 'examenes'>('materiales')
   const router = useRouter()
   const [rol, setRol] = useState<UserRole | null>(null)
   const [pendientes, setPendientes] = useState<Material[]>([])
@@ -778,8 +778,9 @@ export default function MaterialAdmin() {
 
       <ToggleSwitch
         opciones={[
-          { id: 'materiales', label: 'Materiales de estudio' },
-          { id: 'plantillas', label: 'Plantillas de unidades' },
+          { id: 'materiales', label: 'Materiales' },
+          { id: 'plantillas', label: 'Plantillas' },
+          { id: 'examenes', label: 'Exámenes' },
         ]}
         valor={vistaBib}
         onChange={setVistaBib}
@@ -787,6 +788,8 @@ export default function MaterialAdmin() {
 
       {vistaBib === 'plantillas' ? (
         <VistaPlantillasBiblioteca />
+      ) : vistaBib === 'examenes' ? (
+        <VistaExamenesBiblioteca modulos={modulosPrograma} />
       ) : (
         <>
           {(rol === 'admin' || rol === 'super_admin') && (
@@ -894,19 +897,6 @@ export default function MaterialAdmin() {
             {error}
           </p>
         )}
-        <div>
-          <label className="mb-2 block text-sm font-semibold text-zr-text">Programa</label>
-          <Select
-            value={programaId}
-            onChange={(e) => cambiarPrograma(e.target.value)}
-            className="w-full rounded-lg border border-zr-border bg-zr-bg px-4 py-3.5 text-base text-zr-text focus:border-zr-blue focus:outline-none"
-          >
-            {cohortes.map((c) => (
-              <option key={c.id} value={c.id}>{c.nombre}</option>
-            ))}
-          </Select>
-        </div>
-
         {modulosPrograma.length > 0 && (
           <div>
             <label className="mb-2 block text-sm font-semibold text-zr-text">Módulo</label>
@@ -1421,6 +1411,146 @@ export default function MaterialAdmin() {
         </div>
       )}
         </>
+      )}
+    </div>
+  )
+}
+
+function VistaExamenesBiblioteca({ modulos }: { modulos: { id: string; nombre: string; orden: number }[] }) {
+  const [moduloSel, setModuloSel] = useState(modulos[0]?.id ?? '')
+  const [examenes, setExamenes] = useState<{ id: string; title: string; duration_minutes: number | null; created_at: string }[]>([])
+  const [cargando, setCargando] = useState(true)
+  const [creando, setCreando] = useState(false)
+  const [titulo, setTitulo] = useState('')
+  const [duracion, setDuracion] = useState('45')
+  const [guardando, setGuardando] = useState(false)
+  const [aviso, setAviso] = useState('')
+
+  useEffect(() => {
+    if (!moduloSel && modulos[0]?.id) setModuloSel(modulos[0].id)
+  }, [modulos, moduloSel])
+
+  useEffect(() => {
+    let vivo = true
+    async function cargar() {
+      if (!moduloSel) { setCargando(false); return }
+      setCargando(true)
+      const { data } = await createClient()
+        .from('exams')
+        .select('id, title, duration_minutes, created_at')
+        .eq('module_id', moduloSel)
+        .order('created_at', { ascending: false })
+      if (vivo) {
+        setExamenes((data ?? []) as typeof examenes)
+        setCargando(false)
+      }
+    }
+    void cargar()
+    return () => { vivo = false }
+  }, [moduloSel])
+
+  async function crearExamen() {
+    if (!titulo.trim() || !moduloSel) return
+    setGuardando(true)
+    setAviso('')
+    const supabase = createClient()
+    const { data, error } = await supabase
+      .from('exams')
+      .insert({
+        module_id: moduloSel,
+        title: titulo.trim(),
+        duration_minutes: Math.max(5, Number(duracion) || 45),
+      })
+      .select('id, title, duration_minutes, created_at')
+      .single()
+    setGuardando(false)
+    if (error) { setAviso(error.message); return }
+    if (data) setExamenes((prev) => [data as (typeof examenes)[number], ...prev])
+    setTitulo('')
+    setCreando(false)
+    setAviso('Examen creado en borrador. Puedes editar sus preguntas desde Exámenes.')
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-[220px] flex-1">
+          <label className="mb-1.5 block text-xs font-semibold uppercase text-zr-text-muted">Módulo</label>
+          <Select
+            value={moduloSel}
+            onChange={(e) => setModuloSel(e.target.value)}
+            className="w-full rounded-lg border border-zr-border bg-zr-bg px-4 py-3 text-sm text-zr-text"
+          >
+            {modulos.map((m) => (
+              <option key={m.id} value={m.id}>Módulo {m.orden} · {m.nombre}</option>
+            ))}
+          </Select>
+        </div>
+        <button
+          type="button"
+          onClick={() => setCreando((v) => !v)}
+          className="min-h-11 rounded-xl bg-zr-blue px-4 text-xs font-bold text-white"
+        >
+          {creando ? 'Cancelar' : '+ Crear examen'}
+        </button>
+      </div>
+
+      {aviso && <p className="rounded-lg border border-zr-blue/30 bg-zr-blue/10 px-4 py-2.5 text-xs text-zr-text">{aviso}</p>}
+
+      {creando && (
+        <div className="zr-card space-y-3 p-4">
+          <input
+            type="text"
+            value={titulo}
+            onChange={(e) => setTitulo(e.target.value)}
+            placeholder="Título del examen (ej. Evaluación Diagnóstica)"
+            className="w-full rounded-lg border border-zr-border bg-zr-bg px-3 py-2.5 text-sm text-zr-text"
+          />
+          <div className="flex items-center gap-3">
+            <input
+              type="number"
+              min={5}
+              max={240}
+              value={duracion}
+              onChange={(e) => setDuracion(e.target.value)}
+              className="w-28 rounded-lg border border-zr-border bg-zr-bg px-3 py-2 text-sm text-zr-text"
+            />
+            <span className="text-xs text-zr-text-muted">minutos de duración</span>
+          </div>
+          <button
+            type="button"
+            disabled={!titulo.trim() || guardando}
+            onClick={crearExamen}
+            className="min-h-11 w-full rounded-xl bg-zr-blue text-sm font-bold text-white disabled:opacity-40"
+          >
+            {guardando ? 'Guardando…' : 'Guardar examen en módulo'}
+          </button>
+        </div>
+      )}
+
+      {cargando ? (
+        <p className="text-sm text-zr-text-muted">Cargando exámenes…</p>
+      ) : examenes.length === 0 ? (
+        <p className="zr-card p-5 text-center text-sm text-zr-text-muted">Sin exámenes en este módulo. Crea uno nuevo arriba para reutilizarlo en cualquier cohorte.</p>
+      ) : (
+        <div className="space-y-2.5">
+          {examenes.map((ex) => (
+            <div key={ex.id} className="zr-card flex items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-zr-text">{ex.title}</p>
+                <p className="text-xs text-zr-text-muted">
+                  {ex.duration_minutes ?? 45} min
+                </p>
+              </div>
+              <a
+                href="/examenes"
+                className="shrink-0 rounded-lg border border-zr-border px-3 py-1.5 text-xs font-semibold text-zr-text hover:border-zr-blue/60"
+              >
+                Abrir ›
+              </a>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   )

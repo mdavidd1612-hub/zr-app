@@ -10,6 +10,7 @@ import { Boton } from '@/components/ui/Boton'
 import { Aviso } from '@/components/ui/Aviso'
 import type { UserRole } from '@/lib/types'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 
 /**
  * A pedido explícito (fuera del plan post-directiva): editor de los
@@ -234,6 +235,18 @@ export default function EditarModulos() {
         sobretitulo={rol === 'super_admin' ? 'Super admin' : 'Dirección académica'}
         titulo="Resúmenes de módulos"
         descripcion="Resumen corto (malla), resumen largo (Mi módulo) y duración. Texto estático — no cambia solo."
+      />
+      <ToggleSwitch
+        opciones={[
+          { id: 'programas', label: 'Programas' },
+          { id: 'modulos', label: 'Módulos' },
+          { id: 'sedes', label: 'Sedes y Salones' },
+        ]}
+        valor="modulos"
+        onChange={(v) => {
+          if (v === 'programas') router.push('/cohortes')
+          if (v === 'sedes') router.push('/salones')
+        }}
       />
       <Regla delay={60} />
 

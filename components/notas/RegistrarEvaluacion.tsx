@@ -1,6 +1,7 @@
 'use client'
 
 import { Select } from '@/components/ui/Select'
+import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -134,6 +135,7 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
   const [minimo, setMinimo] = useState('12')
   const [peso, setPeso] = useState('')
   // Si hay un id, el formulario está editando esa evaluación (no creando una).
+  const [accionEval, setAccionEval] = useState<'crear' | 'modificar'>('crear')
   const [editandoId, setEditandoId] = useState<string | null>(null)
   // Si la evaluación en edición nació compartida en Aula Virtual (cohort_id === null),
   // debe conservar cohort_id === null al guardar para no quitársela a otras cohortes.
@@ -548,51 +550,17 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
         </p>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="group" aria-label="Acciones de evaluaciones">
-        <button
-          type="button"
-          onClick={() => {
-            if (editandoId) limpiarFormulario()
-            document.getElementById('form-evaluacion')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-          }}
-          className={`zr-card flex min-h-16 flex-col items-start justify-center gap-1 p-4 text-left transition-colors ${
-            !historialAbierto && !editandoId
-              ? 'border-zr-blue/70 bg-zr-blue/15'
-              : 'hover:border-zr-blue/45 hover:bg-zr-blue/10'
-          }`}
-        >
-          <span className="zr-display text-lg font-bold text-zr-text">Crear evaluaciones</span>
-          <span className="text-xs text-zr-text-muted">
-            Registra un nuevo examen, práctica o participación
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (esSesion) {
-              setHistorialAbierto(true)
-            } else {
-              document.getElementById('lista-evaluaciones')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }
-          }}
-          className={`zr-card flex min-h-16 flex-col items-start justify-center gap-1 p-4 text-left transition-colors ${
-            historialAbierto || Boolean(editandoId)
-              ? 'border-zr-blue/70 bg-zr-blue/15'
-              : 'border-zr-blue/35 hover:border-zr-blue/65 hover:bg-zr-blue/10'
-          }`}
-        >
-          <span className="flex w-full items-center justify-between gap-2">
-            <span className="zr-display text-lg font-bold text-zr-text">Modificar evaluaciones</span>
-            <span className="rounded-full bg-zr-blue/15 px-2.5 py-0.5 text-xs font-bold text-zr-blue-mid">
-              {evaluaciones.length}
-            </span>
-          </span>
-          <span className="text-xs text-zr-text-muted">
-            Ver historial, editar o quitar evaluaciones existentes
-          </span>
-        </button>
-      </div>
+      <ToggleSwitch
+        opciones={[
+          { id: 'crear', label: 'Crear evaluación' },
+          { id: 'modificar', label: 'Modificar existente', badge: evaluaciones.length },
+        ]}
+        valor={accionEval}
+        onChange={(m) => {
+          setAccionEval(m)
+          if (m === 'crear' && editandoId) limpiarFormulario()
+        }}
+      />
 
       {error && (
         <p className="rounded-lg border border-zr-error/30 bg-zr-error/12 px-4 py-3 text-sm font-medium text-zr-error">
@@ -648,6 +616,31 @@ export function RegistrarEvaluacion({ modo }: { modo: 'direccion' | 'profesor' }
             ))}
           </Select>
         </div>
+
+        {accionEval === 'modificar' && (
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase text-zr-text-muted">
+              Evaluación a modificar
+            </label>
+            <Select
+              value={editandoId ?? ''}
+              onChange={(e) => {
+                const ev = evaluaciones.find((x) => x.id === e.target.value)
+                if (ev) empezarEdicion(ev)
+              }}
+              className={CAMPO}
+            >
+              <option value="">Elige una evaluación de la lista…</option>
+              {evaluaciones
+                .filter((ev) => (!cohorteId || ev.cohortId === cohorteId || ev.cohortId === null) && (!moduloId || ev.moduleId === moduloId))
+                .map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.title} ({ev.pesoPct}%)
+                  </option>
+                ))}
+            </Select>
+          </div>
+        )}
 
         <div>
           <label className="mb-1.5 block text-xs font-semibold uppercase text-zr-text-muted">Nombre de la evaluación</label>

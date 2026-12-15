@@ -68,3 +68,9 @@ create policy "profesor: gestionar manual_exam_definitions de sus modulos"
 2. **Prueba funcional tras aplicar la migración 250:**
    - Entrar como **Profesor** → **Módulo** → **Notas** (`/notas/[cohortId]`) → tocar **`+ Agregar evaluación`**, crear una columna de prueba y verificar que aparece en la tabla Excel sin error de permisos.
    - Entrar como **Super Admin** → **Salud de la app** (`/monitoreo`) → revisar pestañas **Flujos visuales**, **Métricas** y **Reportes de bugs**.
+
+---
+
+## 3. Migración 251 (`supabase/migrations/251_trazabilidad_plantillas.sql`)
+- **Qué hace:** Crea la tabla `public.unit_template_uses` para registrar qué profesor/usuario importó una plantilla de unidad, en qué cohorte/módulo y cuándo (para mostrar la trazabilidad en la Biblioteca por Módulo).
+- **Cómo aplicarla:** Ejecutar `supabase db push` o correr el archivo `supabase/migrations/251_trazabilidad_plantillas.sql` en el SQL Editor de **Staging**.

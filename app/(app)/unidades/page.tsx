@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Encabezado, Regla, Etiqueta } from '@/components/ui/Editorial'
 import { Recorrido, Paso, type EstadoPaso } from '@/components/ui/Recorrido'
 import { BotonVolver } from '@/components/ui/BotonVolver'
+import { BotonAyudaFuncion } from '@/components/ui/BotonAyudaFuncion'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { IconoCalendario, IconoExamen, IconoDocumento } from '@/components/ui/Iconos'
 import { esErrorDeRed, listarDescargas, mb, precachearEntornoOffline, type UnidadGuardada } from '@/lib/offline-unidades'
@@ -136,7 +137,17 @@ export default function Unidades() {
     return (
       <div className="min-h-dvh bg-zr-bg px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
         <div className="space-y-7">
+          <div className="flex items-center justify-between gap-3">
           <BotonVolver href="/" />
+          <BotonAyudaFuncion
+            titulo="Cómo funcionan tus unidades"
+            pasos={[
+              'Toca cualquier unidad abierta para ver sus guías, videos, tareas y exámenes en orden.',
+              'Si tienes un curso virtual en paralelo, puedes cambiar de módulo desde el selector de arriba.',
+              'Usa "Sin conexión" o descarga una unidad cuando tengas Wi-Fi para leerla luego sin gastar datos.',
+            ]}
+          />
+        </div>
           <Encabezado
             sobretitulo="Sin conexión"
             titulo="Tus descargas"
@@ -194,7 +205,17 @@ export default function Unidades() {
   return (
     <div className="min-h-dvh bg-zr-bg px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
       <div className="space-y-9">
-        <BotonVolver href="/" />
+        <div className="flex items-center justify-between gap-3">
+          <BotonVolver href="/" />
+          <BotonAyudaFuncion
+            titulo="Cómo funcionan tus unidades"
+            pasos={[
+              'Toca cualquier unidad abierta para ver sus guías, videos, tareas y exámenes en orden.',
+              'Si tienes un curso virtual en paralelo, puedes cambiar de módulo desde el selector de arriba.',
+              'Usa "Sin conexión" o descarga una unidad cuando tengas Wi-Fi para leerla luego sin gastar datos.',
+            ]}
+          />
+        </div>
 
         <Encabezado
           sobretitulo="Tus unidades"

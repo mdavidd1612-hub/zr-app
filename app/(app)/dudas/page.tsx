@@ -7,6 +7,7 @@ import { Seccion, Etiqueta } from '@/components/ui/Editorial'
 import { TarjetaHero } from '@/components/ui/TarjetaHero'
 import { EstadoVacio } from '@/components/ui/EstadoVacio'
 import { BotonVolver } from '@/components/ui/BotonVolver'
+import { BotonAyudaFuncion } from '@/components/ui/BotonAyudaFuncion'
 import { IconoAviso, IconoDuda } from '@/components/ui/Iconos'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 
@@ -58,6 +59,8 @@ function DudasInterno() {
 
   const [userId, setUserId] = useState<string | null>(null)
   const [texto, setTexto] = useState('')
+  const [unidadSel, setUnidadSel] = useState(unidadPreseleccionada ?? '')
+  const [unidadesDisponibles, setUnidadesDisponibles] = useState<{ id: string; title: string }[]>([])
   const [dudas, setDudas] = useState<Duda[]>([])
   const [unidadNombre, setUnidadNombre] = useState<Record<string, string>>({})
   const [editandoId, setEditandoId] = useState<string | null>(null)
@@ -99,6 +102,11 @@ function DudasInterno() {
         return
       }
       setUserId(user.id)
+      const { data: unids } = await supabase
+        .from('v_units_status')
+        .select('id, title')
+        .order('order_index', { ascending: true })
+      setUnidadesDisponibles((unids ?? []) as { id: string; title: string }[])
       await cargarDudas(user.id)
       setCargando(false)
     }
@@ -112,7 +120,7 @@ function DudasInterno() {
     const { error } = await supabase.from('doubts').insert({
       student_id: userId,
       body: texto.trim(),
-      unit_id: unidadPreseleccionada || null,
+      unit_id: unidadSel || null,
     })
     if (!error) {
       setTexto('')
@@ -162,7 +170,17 @@ function DudasInterno() {
   return (
     <div className="px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
       <div className="space-y-8">
-        <BotonVolver href="/" />
+        <div className="flex items-center justify-between gap-3">
+          <BotonVolver href="/" />
+          <BotonAyudaFuncion
+            titulo="Cómo funcionan las dudas"
+            pasos={[
+              'Elige la unidad si tu pregunta es sobre un tema puntual: el profesor podrá responderte por escrito aquí mismo.',
+              'Si la dejas como "Duda general del módulo", el profesor la verá agrupada para explicarla el sábado en clase.',
+              'Puedes editar o borrar tu duda mientras el profesor no la haya respondido.',
+            ]}
+          />
+        </div>
 
         <div className="animate-rise">
           <TarjetaHero
@@ -175,12 +193,22 @@ function DudasInterno() {
 
         <Seccion numero={1} titulo="Mandar una duda" delay={60}>
           <div id="tour-dudas" className="zr-card space-y-4 p-5">
-            {unidadPreseleccionada && (
-              <p className="flex items-center gap-2 text-xs font-semibold text-zr-blue-mid">
-                <IconoDuda size={15} className="shrink-0" />
-                Se va a ligar a la unidad{unidadNombre[unidadPreseleccionada] ? `: ${unidadNombre[unidadPreseleccionada]}` : ' desde la que entraste'}.
-              </p>
-            )}
+            <div>
+              <label htmlFor="d-unidad" className="mb-1.5 block text-xs font-semibold text-zr-text-muted">
+                ¿Sobre qué tema es tu duda?
+              </label>
+              <select
+                id="d-unidad"
+                value={unidadSel}
+                onChange={(e) => setUnidadSel(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-zr-border bg-zr-bg px-3.5 text-sm text-zr-text outline-none focus:border-zr-blue"
+              >
+                <option value="">Duda general del módulo (se responde el sábado)</option>
+                {unidadesDisponibles.map((u) => (
+                  <option key={u.id} value={u.id}>{u.title} (respuesta directa)</option>
+                ))}
+              </select>
+            </div>
             <div>
               <label htmlFor="d-txt" className="mb-2 block text-sm font-semibold text-zr-text">
                 ¿Qué es lo que no te quedó claro? Escríbelo como pregunta.

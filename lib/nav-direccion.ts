@@ -42,7 +42,7 @@ const UNIDADES: ItemBarra = {
   Icono: IconoVideo,
   ...(PROTOTIPO_PRACTICAS_HABILITADO ? { tambienEn: ['/practicas'] } : {}),
 }
-const MATERIAL: ItemBarra = { href: '/material', label: 'Material', Icono: IconoDocumento }
+const MATERIAL: ItemBarra = { href: '/material', label: 'Biblioteca', Icono: IconoDocumento }
 
 /** Píldora flotante del teléfono (máximo 5 secciones). */
 export const NAV_DIRECCION: ItemBarra[] = [

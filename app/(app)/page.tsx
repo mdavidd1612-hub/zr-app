@@ -471,6 +471,36 @@ export default function Inicio() {
                 icono={<IconoDocumento size={24} />}
               />
             )}
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => router.push('/unidades')}
+                className="zr-card zr-card-interactive flex items-center gap-2.5 px-4 py-3.5 text-left"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
+                  <IconoDocumento size={18} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-bold text-zr-text">Mis Unidades</span>
+                  <span className="block truncate text-[11px] text-zr-text-muted">Material y tareas</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/descargas')}
+                className="zr-card zr-card-interactive flex items-center gap-2.5 px-4 py-3.5 text-left"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
+                  <IconoCheck size={18} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-bold text-zr-text">Sin conexión</span>
+                  <span className="block truncate text-[11px] text-zr-text-muted">
+                    {descargasLocales.length > 0 ? `${descargasLocales.length} guardada${descargasLocales.length === 1 ? '' : 's'}` : 'Ver descargas'}
+                  </span>
+                </span>
+              </button>
+            </div>
             {virtual && (
               <button
                 onClick={() => router.push(`/unidades?modulo=${virtual.id}`)}
@@ -509,31 +539,27 @@ export default function Inicio() {
           </button>
         )}
 
-        <button
-          id="tour-comunicados"
-          type="button"
-          onClick={() => router.push('/comunicados')}
-          className={`zr-card zr-card-interactive flex w-full items-center justify-between gap-3 p-4 text-left ${
-            avisosSinLeer > 0 ? 'border-zr-blue/40 bg-zr-blue/10' : ''
-          }`}
-        >
-          <div className="min-w-0">
-            <p className="flex items-center gap-2 text-sm font-bold text-zr-text">
-              Avisos importantes
-              {avisosSinLeer > 0 && (
+        {avisosSinLeer > 0 && (
+          <button
+            id="tour-comunicados"
+            type="button"
+            onClick={() => router.push('/comunicados')}
+            className="zr-card zr-card-interactive flex w-full items-center justify-between gap-3 border-zr-blue/40 bg-zr-blue/10 p-4 text-left"
+          >
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm font-bold text-zr-text">
+                Avisos importantes
                 <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-zr-blue px-1.5 py-0.5 text-[11px] font-bold text-white">
                   {avisosSinLeer}
                 </span>
-              )}
-            </p>
-            <p className="mt-0.5 text-xs text-zr-text-muted">
-              {avisosSinLeer > 0
-                ? `Tienes ${avisosSinLeer} comunicado${avisosSinLeer === 1 ? '' : 's'} sin leer de Dirección Académica.`
-                : 'Consulta los comunicados oficiales de la academia.'}
-            </p>
-          </div>
-          <span className="shrink-0 text-zr-blue-mid">›</span>
-        </button>
+              </p>
+              <p className="mt-0.5 text-xs text-zr-text-muted">
+                Tienes {avisosSinLeer} comunicado{avisosSinLeer === 1 ? '' : 's'} sin leer de Dirección Académica.
+              </p>
+            </div>
+            <span className="shrink-0 text-zr-blue-mid">›</span>
+          </button>
+        )}
 
         <Regla delay={60} />
 

@@ -61,7 +61,7 @@ const ACCESOS_DIRECCION = [
   // coordinador, nov 2026).
   { href: '/unidades-docente',     titulo: 'Unidades',                sub: 'Aula Virtual: material, exámenes y tareas por unidad', Icono: IconoVideo },
   { href: '/personal',             titulo: 'Personal',                sub: 'Profesores y administradores',      Icono: IconoPersonal },
-  { href: '/material',             titulo: 'Material',                sub: 'Explorador de archivos por programa', Icono: IconoDocumento },
+  { href: '/material',             titulo: 'Biblioteca de módulos',   sub: 'Banco reutilizable de material por módulo', Icono: IconoDocumento },
   { href: '/notas-academicas',     titulo: 'Notas',                   sub: 'Calificaciones de cualquier programa', Icono: IconoNotas },
   { href: '/examenes-academicos',  titulo: 'Exámenes',                sub: 'Supervisar evaluaciones',           Icono: IconoExamen },
   { href: '/dudas-docente',        titulo: 'Dudas',                   sub: 'Dudas de los estudiantes por módulo', Icono: IconoDuda },
@@ -291,7 +291,13 @@ export default function Panel() {
                 explica para qué"). */}
             {verOperativo && (
               <div id="tour-panel-accesos">
-                <GrupoAccesos numero={nEstudiantes} titulo="Estudiantes y clase de hoy" accesos={rol === 'direccion_academica' ? ACCESOS.filter((a) => a.href !== '/inscribir') : ACCESOS} delay={200} />
+                <GrupoAccesos
+                  numero={nEstudiantes}
+                  titulo="Estudiantes y clase de hoy"
+                  accesos={rol === 'direccion_academica' ? ACCESOS.filter((a) => a.href !== '/inscribir') : ACCESOS}
+                  delay={200}
+                  colegable={rol !== 'admin'}
+                />
               </div>
             )}
 
@@ -301,17 +307,30 @@ export default function Panel() {
                 titulo="Administración"
                 accesos={rol === 'admin' ? [...ACCESOS_FINANZAS, ACCESO_PERSONAL] : ACCESOS_FINANZAS}
                 delay={220}
+                colegable={rol === 'super_admin'}
               />
             )}
 
             {esDireccionAcademica(rol) && (
               <div id={verOperativo ? undefined : 'tour-panel-accesos'}>
-                <GrupoAccesos numero={nDireccion} titulo="Dirección académica" accesos={ACCESOS_DIRECCION} delay={240} />
+                <GrupoAccesos
+                  numero={nDireccion}
+                  titulo="Dirección académica"
+                  accesos={ACCESOS_DIRECCION}
+                  delay={240}
+                  colegable={rol === 'super_admin'}
+                />
               </div>
             )}
 
             {esDireccionAcademica(rol) && (
-              <GrupoAccesos numero={nProgramas} titulo="Programas y seguimiento" accesos={ACCESOS_PROGRAMAS} delay={260} />
+              <GrupoAccesos
+                numero={nProgramas}
+                titulo="Programas y seguimiento"
+                accesos={ACCESOS_PROGRAMAS}
+                delay={260}
+                colegable
+              />
             )}
 
             {rol === 'super_admin' && (

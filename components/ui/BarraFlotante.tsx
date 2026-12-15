@@ -52,7 +52,7 @@ interface Props {
   alTocarBloqueado?: () => void
 }
 
-export function BarraFlotante({ items, todasLasSecciones, deslizable = true, alTocarBloqueado }: Props) {
+export function BarraFlotante({ items, todasLasSecciones, deslizable = false, alTocarBloqueado }: Props) {
   const pathname = usePathname()
   const router = useRouter()
   const inicioX = useRef(0)
@@ -186,7 +186,7 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = true, alT
                   onClick={() => (item.bloqueado ? alTocarBloqueado?.() : router.push(item.href))}
                   aria-current={on ? 'page' : undefined}
                   aria-disabled={item.bloqueado || undefined}
-                  className={`flex min-w-0 flex-1 basis-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 transition-all duration-300 ${
+                  className={`flex min-h-12 min-w-0 flex-1 basis-14 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 transition-all duration-300 ${
                     item.bloqueado
                       ? 'text-zr-text-muted/40 grayscale'
                       : on
@@ -195,7 +195,7 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = true, alT
                   }`}
                 >
                   <item.Icono size={21} />
-                  <span className="max-w-full truncate text-[11px] font-semibold leading-none">
+                  <span className="max-w-full truncate text-xs font-semibold leading-none">
                     {item.label}
                   </span>
                 </button>

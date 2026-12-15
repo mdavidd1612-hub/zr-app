@@ -177,9 +177,18 @@ export default function ProfesorLayout({ children }: { children: React.ReactNode
     ? (rolStaff === 'super_admin' ? TODAS_SUPER : TODAS_DIRECCION)
     : TODAS_PROFESOR
 
+  const vistaCookie = leerVistaRecorridoCookie()
+  const bannerEtiqueta = enRecorrido
+    ? 'Profesor'
+    : rolStaff === 'super_admin' && vistaCookie === 'direccion_academica'
+      ? 'Dirección Académica'
+      : rolStaff === 'super_admin' && vistaCookie === 'admin'
+        ? 'Administración'
+        : null
+
   return (
     <Marco items={itemsBarra} todasLasSecciones={todasLasSecciones} sinNavegacion={escaneando}>
-      {enRecorrido && <BannerSimulacion etiqueta="Profesor" />}
+      {bannerEtiqueta && <BannerSimulacion etiqueta={bannerEtiqueta} />}
       {children}
       {pasosTour && <Tour pasos={pasosTour} incremental={tourIncremental} onTerminado={terminarTour} />}
       <ComunicadosLibroModal

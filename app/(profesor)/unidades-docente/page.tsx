@@ -282,19 +282,19 @@ function UnidadesInterno({ ctx }: { ctx: ContextoSel }) {
               const editandoEsta = editandoId === u.id
               const borrandoEsta = borrandoId === u.id
               return (
-                <div key={u.id} className="zr-card space-y-3 p-5 transition-all hover:border-zr-blue/60">
+                <div key={u.id} className="zr-card space-y-3 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-zr-blue/60 hover:shadow-lg hover:shadow-zr-blue/10">
                   <Link
                     href={`/unidades-docente/${u.id}`}
                     data-tour-target={i === 0 ? 'td-primera-unidad' : undefined}
-                    className="group flex items-center justify-between gap-3 rounded-xl p-1 -m-1 transition-colors hover:bg-white/5"
+                    className="group flex items-center justify-between gap-4 rounded-xl p-1 -m-1"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold uppercase tracking-wider text-zr-text-muted">Unidad {i + 1}</p>
-                      <p className="mt-1 break-words text-base font-bold text-zr-text group-hover:text-zr-blue-light transition-colors">{u.title}</p>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-zr-text-muted">Unidad {i + 1}</p>
+                      <p className="mt-1 break-words text-base font-bold text-zr-text transition-colors group-hover:text-zr-blue-light">{u.title}</p>
                       <div className="mt-2"><Etiqueta tono={estado.tono}>{estado.texto}</Etiqueta></div>
                     </div>
-                    <span className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-zr-blue/40 bg-zr-blue/15 px-3.5 text-xs font-bold text-zr-blue-light transition-colors group-hover:bg-zr-blue group-hover:text-white">
-                      Abrir unidad →
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zr-border/80 bg-zr-bg/60 text-zr-text-muted transition-all duration-200 group-hover:translate-x-0.5 group-hover:border-zr-blue/60 group-hover:bg-zr-blue/15 group-hover:text-zr-blue-light">
+                      <span className="text-base leading-none">›</span>
                     </span>
                   </Link>
 

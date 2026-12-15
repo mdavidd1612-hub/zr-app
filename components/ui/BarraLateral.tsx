@@ -4,7 +4,8 @@ import { APP_VERSION } from '@/lib/version'
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import type { ItemBarra } from '@/components/ui/BarraFlotante'
-import { IconoChevron } from '@/components/ui/Iconos'
+import { IconoChevron, IconoAviso } from '@/components/ui/Iconos'
+import { ModalReporteBug } from '@/components/ui/ModalReporteBug'
 
 /**
  * Navegación de escritorio. En un teléfono la píldora flotante es lo correcto
@@ -32,6 +33,7 @@ export function BarraLateral({ items, alTocarBloqueado }: { items: ItemBarra[]; 
   const pathname = usePathname()
   const router = useRouter()
   const [colapsada, setColapsada] = useState(false)
+  const [bugAbierto, setBugAbierto] = useState(false)
 
   // Se lee en un efecto (no en el estado inicial) para no desincronizar el
   // HTML del servidor con el del navegador en la primera pintada.
@@ -127,6 +129,21 @@ export function BarraLateral({ items, alTocarBloqueado }: { items: ItemBarra[]; 
           )
         })}
       </nav>
+
+      <div className="mt-auto border-t border-zr-border/60 pt-3">
+        <button
+          type="button"
+          onClick={() => setBugAbierto(true)}
+          title={colapsada ? 'Reportar un problema' : undefined}
+          className={`flex w-full items-center gap-3 rounded-xl py-3 text-left text-zr-text-muted transition-colors hover:bg-white/5 hover:text-zr-text ${
+            colapsada ? 'justify-center px-0' : 'px-3'
+          }`}
+        >
+          <IconoAviso size={20} />
+          {!colapsada && <span className="truncate text-sm font-semibold">Reportar problema</span>}
+        </button>
+      </div>
+      <ModalReporteBug abierto={bugAbierto} onCerrar={() => setBugAbierto(false)} />
     </aside>
   )
 }

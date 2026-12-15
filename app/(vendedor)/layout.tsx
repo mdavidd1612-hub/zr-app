@@ -21,9 +21,17 @@ import type { UserRole } from '@/lib/types'
 // (cohortes de PTMA/PFTA, puede dar de alta una nueva) son secciones aparte.
 const NAV: ItemBarra[] = [
   { href: '/carga-ventas',       label: 'Inscribir',      Icono: IconoEstudiantes },
-  { href: '/mis-inscripciones',  label: 'Inscripciones',  Icono: IconoNotas },
+  { href: '/mis-inscripciones',  label: 'Registros',      Icono: IconoNotas },
   { href: '/programas',          label: 'Programas',      Icono: IconoPanel },
   { href: '/perfil-vendedor',    label: 'Perfil',         Icono: IconoPerfil },
+]
+
+const TODAS_VENDEDOR: ItemBarra[] = [
+  { ...NAV[0], grupo: 'Ventas' },
+  { ...NAV[1], grupo: 'Ventas' },
+  { ...NAV[2], grupo: 'Ventas' },
+  { href: '/refrigerio', label: 'Mi refrigerio', Icono: IconoTaza, grupo: 'General' },
+  { ...NAV[3], grupo: 'Cuenta' },
 ]
 
 export default function VendedorLayout({ children }: { children: React.ReactNode }) {
@@ -113,7 +121,7 @@ export default function VendedorLayout({ children }: { children: React.ReactNode
   }
 
   return (
-    <Marco items={NAV} deslizable={false} campanita={false}>
+    <Marco items={NAV} todasLasSecciones={TODAS_VENDEDOR} deslizable={false} campanita={false}>
       {simulando && <BannerSimulacion etiqueta="Ventas" />}
       {children}
       {pasosTour && <Tour pasos={pasosTour} incremental={tourIncremental} onTerminado={terminarTour} />}

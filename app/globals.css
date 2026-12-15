@@ -68,6 +68,7 @@
   --color-zr-text:       var(--zr-text);
   --color-zr-text-muted: var(--zr-text-muted);
 
+  --font-sans:   'Poppins', system-ui, sans-serif;
   --font-titulo: 'Poppins', system-ui, sans-serif;
   --font-texto:  'Poppins', system-ui, sans-serif;
 

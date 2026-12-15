@@ -4,8 +4,9 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { esAdmin, esDireccionAcademica } from '@/lib/auth-helpers'
-import { salirDeVistaRecorrido } from '@/lib/vista-recorrido'
+import { leerVistaRecorridoCookie, salirDeVistaRecorrido } from '@/lib/vista-recorrido'
 import { Marco } from '@/components/ui/Marco'
+import { BannerSimulacion } from '@/components/ui/BannerSimulacion'
 import { Tour } from '@/components/ui/Tour'
 import { useTour } from '@/lib/useTour'
 import { rolDeTour, PASOS_POR_ROL, SIN_PASOS_DE_TOUR } from '@/lib/tour-pasos'
@@ -20,6 +21,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [verificando, setVerificando] = useState(true)
   const [errorRed, setErrorRed] = useState(false)
   const [rol, setRol] = useState<UserRole | null>(null)
+  const [vistaSimulada, setVistaSimulada] = useState<'admin' | 'direccion_academica' | null>(null)
 
   useEffect(() => {
     let vigente = true
@@ -63,9 +65,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       // haber tocado "Salir a mi panel" (p. ej. navegó para atrás en vez de
       // usar el botón). Sin esto, la próxima vez que abriera la app podía
       // volver a caer en esa vista vieja en vez de en su panel real.
-      salirDeVistaRecorrido()
-
-      setRol((perfil?.role as UserRole) ?? null)
+      const rolReal = (perfil.role as UserRole) ?? null
+      const vista = leerVistaRecorridoCookie()
+      if (rolReal === 'super_admin' && (vista === 'admin' || vista === 'direccion_academica')) {
+        setVistaSimulada(vista)
+        setRol(vista)
+      } else {
+        salirDeVistaRecorrido()
+        setVistaSimulada(null)
+        setRol(rolReal)
+      }
       setVerificando(false)
     }
 
@@ -103,17 +112,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <Marco
         items={rol === 'super_admin' ? NAV_SUPER : esDireccionAcademica(rol) ? NAV_DIRECCION : NAV}
         todasLasSecciones={secciones}
-        // Bug real de producción (sept. 2026): `deslizable` viene en `true`
-        // por defecto (pensado para la barra del estudiante, donde deslizar
-        // cambia de sección). Nadie lo apagó aquí, así que cualquier gesto
-        // horizontal en una pantalla de administración -- por ejemplo
-        // deslizar la fila de programas (PTMA/PFTA) en Asistencia -- se
-        // interpretaba como "cambiar de sección" y mandaba a otra pantalla
-        // sin que nadie lo pidiera. El personal nunca pidió deslizar para
-        // navegar; se apaga.
         deslizable={false}
         imprimible
       >
+        {vistaSimulada && (
+          <BannerSimulacion etiqueta={vistaSimulada === 'admin' ? 'Administración' : 'Dirección Académica'} />
+        )}
         {children}
       </Marco>
     </AdminLayoutConTour>

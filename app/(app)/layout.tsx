@@ -16,7 +16,7 @@ import { ComunicadosLibroModal } from '@/components/comunicados/ComunicadosLibro
 import { ACTUALIZACION_OBLIGATORIA } from '@/lib/version'
 import { esErrorDeRed } from '@/lib/offline-unidades'
 import {
-  IconoInicio, IconoPerfil, IconoVideo, IconoDuda, IconoNotas,
+  IconoInicio, IconoPerfil, IconoBirrete, IconoDuda, IconoNotas, IconoComunicado,
 } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
@@ -43,7 +43,7 @@ const NAV: ItemBarra[] = [
   // Barra de 5 (19-nov-2026, propuesta E): "Mi módulo" (con Malla y Mi
   // progreso como pestañas) se abre desde una tarjeta de Inicio.
   { href: '/',          label: 'Inicio',    Icono: IconoInicio, tambienEn: ['/clases', '/malla', '/progreso', '/comunicados'] },
-  { href: '/unidades',  label: 'Unidades',  Icono: IconoVideo, tambienEn: ['/examenes', '/descargas', '/calendario'] },
+  { href: '/unidades',  label: 'Unidades',  Icono: IconoBirrete, tambienEn: ['/examenes', '/descargas', '/calendario'] },
   { href: '/notas',     label: 'Notas',     Icono: IconoNotas },
   { href: '/dudas',     label: 'Dudas',     Icono: IconoDuda },
   { href: '/perfil',    label: 'Perfil',    Icono: IconoPerfil },
@@ -53,7 +53,7 @@ const NAV: ItemBarra[] = [
 // sin romper el límite de 5 botones en la píldora móvil.
 const TODAS_ESTUDIANTE: ItemBarra[] = [
   { ...NAV[0], grupo: 'General' },
-  { href: '/comunicados', label: 'Avisos', Icono: IconoDuda, grupo: 'General' },
+  { href: '/comunicados', label: 'Avisos', Icono: IconoComunicado, grupo: 'General' },
   { ...NAV[1], grupo: 'Mi formación' },
   { ...NAV[2], grupo: 'Mi formación' },
   { ...NAV[3], grupo: 'Mi formación' },

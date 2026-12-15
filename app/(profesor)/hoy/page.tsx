@@ -6,7 +6,8 @@ import { createClient } from '@/lib/supabase/client'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { useEsqueletoVisible } from '@/lib/useEsqueletoVisible'
 import { Encabezado, Seccion, Regla, Dato } from '@/components/ui/Editorial'
-import { IconoDuda, IconoNotas } from '@/components/ui/Iconos'
+import { IconoDuda, IconoNotas, IconoBirrete, IconoExamen } from '@/components/ui/Iconos'
+import { saludoCercano } from '@/lib/saludo'
 import { esAdmin } from '@/lib/auth-helpers'
 import { leerCohorteVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import type { UserRole } from '@/lib/types'
@@ -176,38 +177,28 @@ export default function Hoy() {
     <div className="space-y-11 px-5 pt-[calc(3.5rem+env(safe-area-inset-top))]">
       <Encabezado
         sobretitulo="Panel del profesor"
-        titulo={nombre || 'Hoy'}
-        descripcion="Todo lo que necesitas para el sábado, en una pantalla."
+        titulo={saludoCercano(nombre)}
+        descripcion="Todo lo que necesitas para tus clases y módulos, en una pantalla."
       />
 
       <Regla delay={80} />
 
-      <div className="grid grid-cols-2 gap-2.5 animate-rise">
+      <div className="flex flex-wrap gap-2 animate-rise">
         <button
           type="button"
           onClick={() => router.push('/unidades-docente')}
-          className="zr-card zr-card-interactive flex items-center gap-2.5 px-4 py-3.5 text-left"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-zr-surface/80 px-4 py-2 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/50"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
-            <IconoNotas size={18} />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-zr-text">Mi módulo</span>
-            <span className="block truncate text-[11px] text-zr-text-muted">Material y unidades</span>
-          </span>
+          <IconoBirrete size={18} className="text-zr-blue-light" />
+          <span>Ir a Mi módulo</span>
         </button>
         <button
           type="button"
           onClick={() => router.push('/crear-examen')}
-          className="zr-card zr-card-interactive flex items-center gap-2.5 px-4 py-3.5 text-left"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-zr-surface/80 px-4 py-2 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/50"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
-            <IconoDuda size={18} />
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-zr-text">Exámenes</span>
-            <span className="block truncate text-[11px] text-zr-text-muted">Publicar y corregir</span>
-          </span>
+          <IconoExamen size={18} className="text-zr-blue-light" />
+          <span>Exámenes</span>
         </button>
       </div>
 

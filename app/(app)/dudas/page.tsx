@@ -170,7 +170,7 @@ function DudasInterno() {
   return (
     <div className="px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
       <div className="space-y-8">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <BotonVolver href="/" />
           <BotonAyudaFuncion
             titulo="Cómo funcionan las dudas"

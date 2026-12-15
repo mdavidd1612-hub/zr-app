@@ -1,11 +1,13 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { esZRCoffee, INICIO_POR_ROL } from '@/lib/auth-helpers'
+import { esAdmin, esZRCoffee, INICIO_POR_ROL } from '@/lib/auth-helpers'
+import { leerVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import { type ItemBarra } from '@/components/ui/BarraFlotante'
 import { Marco } from '@/components/ui/Marco'
+import { BannerSimulacion } from '@/components/ui/BannerSimulacion'
 import { Tour } from '@/components/ui/Tour'
 import { useTour } from '@/lib/useTour'
 import { PASOS_POR_ROL } from '@/lib/tour-pasos'
@@ -26,8 +28,10 @@ const NAV: ItemBarra[] = [
 
 export default function ZRCoffeeLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const pathname = usePathname()
   const [verificando, setVerificando] = useState(true)
   const [errorRed, setErrorRed] = useState(false)
+  const [simulando, setSimulando] = useState(false)
 
   useEffect(() => {
     let vigente = true
@@ -57,7 +61,13 @@ export default function ZRCoffeeLayout({ children }: { children: React.ReactNode
       }
 
       const rol = perfil.role as UserRole | undefined
-      if (!esZRCoffee(rol)) {
+      const enRecorrido = leerVistaRecorridoCookie() === 'zr_coffee'
+      const esStatsAdmin = pathname === '/zr-coffee/refrigerios' && (rol === 'admin' || rol === 'super_admin')
+      if ((rol === 'super_admin' || rol === 'admin') && enRecorrido) {
+        setSimulando(true)
+      } else if (esStatsAdmin) {
+        setSimulando(false)
+      } else if (!esZRCoffee(rol)) {
         router.replace(INICIO_POR_ROL[rol ?? 'estudiante'] ?? '/')
         return
       }
@@ -67,7 +77,7 @@ export default function ZRCoffeeLayout({ children }: { children: React.ReactNode
 
     verificarRol()
     return () => { vigente = false }
-  }, [router])
+  }, [router, pathname])
 
   // Tour guiado (migración 173, pedido explícito del coordinador): este
   // layout solo se entra como zr_coffee de verdad (esZRCoffee() arriba
@@ -103,7 +113,8 @@ export default function ZRCoffeeLayout({ children }: { children: React.ReactNode
     // `imprimible`: el QR de refrigerio ahora se puede imprimir (pedido
     // explícito del coordinador, oct. 2026) -- sin esto, la barra de
     // navegación y la campanita salían en la hoja impresa.
-    <Marco items={NAV} deslizable={false} campanita={false} imprimible>
+    <Marco items={NAV} todasLasSecciones={NAV} deslizable={false} campanita={false} imprimible>
+      {simulando && <BannerSimulacion etiqueta="ZR Coffee" />}
       {children}
       {pasosTour && <Tour pasos={pasosTour} incremental={tourIncremental} onTerminado={terminarTour} />}
     </Marco>

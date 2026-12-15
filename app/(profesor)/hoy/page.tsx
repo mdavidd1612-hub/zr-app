@@ -7,6 +7,7 @@ import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { useEsqueletoVisible } from '@/lib/useEsqueletoVisible'
 import { Encabezado, Seccion, Regla, Dato } from '@/components/ui/Editorial'
 import { IconoDuda, IconoNotas, IconoBirrete, IconoExamen } from '@/components/ui/Iconos'
+import { BotonAyudaFuncion } from '@/components/ui/BotonAyudaFuncion'
 import { saludoCercano } from '@/lib/saludo'
 import { esAdmin } from '@/lib/auth-helpers'
 import { leerCohorteVistaRecorridoCookie } from '@/lib/vista-recorrido'
@@ -179,6 +180,16 @@ export default function Hoy() {
         sobretitulo="Panel del profesor"
         titulo={saludoCercano(nombre)}
         descripcion="Todo lo que necesitas para tus clases y módulos, en una pantalla."
+        accion={
+          <BotonAyudaFuncion
+            titulo="Panel del profesor"
+            pasos={[
+              'Toca "Ir a Mi módulo" para subir material, crear unidades, ver notas o responder dudas.',
+              'Usa "Exámenes" para publicar evaluaciones y corregir intentos.',
+              'Los sábados verás aquí tu clase del día y la asistencia en vivo.',
+            ]}
+          />
+        }
       />
 
       <Regla delay={80} />

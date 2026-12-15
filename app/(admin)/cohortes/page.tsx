@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Encabezado, Regla, Seccion, Etiqueta } from '@/components/ui/Editorial'
 import { BotonVolver } from '@/components/ui/BotonVolver'
+import { BotonAyudaFuncion } from '@/components/ui/BotonAyudaFuncion'
 import { EtiquetaSede } from '@/components/ui/EtiquetaSede'
 import { ordenarCohortesPorPrioridad } from '@/lib/cohortes'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
@@ -282,7 +283,17 @@ export default function Cohortes() {
 
   return (
     <div className="space-y-11 px-5 pt-[calc(3.5rem+env(safe-area-inset-top))]">
-      <BotonVolver href="/panel" />
+      <div className="flex flex-wrap items-center gap-3">
+        <BotonVolver href="/panel" />
+        <BotonAyudaFuncion
+          titulo="Programas y cortes"
+          pasos={[
+            'Usa las pestañas de arriba para moverte entre Cortes, Módulos, Salones y Catálogo.',
+            'Toca "Abrir ficha" en cualquier corte para asignar profesores por módulo, salones y calendario.',
+            'Usa "Avanzar de módulo" cuando el grupo termine su módulo actual.',
+          ]}
+        />
+      </div>
 
       <Encabezado
         sobretitulo="Gestión académica"

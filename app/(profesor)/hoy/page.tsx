@@ -183,10 +183,8 @@ export default function Hoy() {
         accion={
           <BotonAyudaFuncion
             titulo="Panel del profesor"
-            pasos={[
-              'Toca "Ir a Mi módulo" para subir material, crear unidades, ver notas o responder dudas.',
-              'Usa "Exámenes" para publicar evaluaciones y corregir intentos.',
-              'Los sábados verás aquí tu clase del día y la asistencia en vivo.',
+            tourPasos={[
+              { id: 'ayuda-prof-clase', ruta: '/hoy', targetId: 'tour-hoy-clase', titulo: 'Tu clase', texto: 'Aquí ves tu clase de hoy o la próxima sesión programada.' },
             ]}
           />
         }

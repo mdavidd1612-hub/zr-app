@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { PestanasModulo } from '@/components/ui/ContextoDocente'
 import { EstadoVacio } from '@/components/ui/EstadoVacio'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
+import { IconoLapiz } from '@/components/ui/Iconos'
 import { ModalNuevaEvaluacionRapida } from '@/components/notas/ModalNuevaEvaluacionRapida'
 
 /**
@@ -117,8 +118,10 @@ export default function NotasCohorteProfesor() {
         supabase.rpc('profesor_puede_editar_notas', { p_cohort: cohortId, p_module: modulo }),
       ])
       if (!vigente) return
+      const { data: miPerfil } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
+      const esStaffAcademico = miPerfil?.role === 'super_admin' || miPerfil?.role === 'direccion_academica'
       setEstadoModulo((estado as typeof estadoModulo | null) ?? 'sin_calendario')
-      setPuedeEditar(editable ?? false)
+      setPuedeEditar(esStaffAcademico || (editable ?? false))
 
       const [{ data: estudiantes }, { data: matriculas }, { data: exs }, { data: sub }] = await Promise.all([
         supabase.from('students').select('id, profiles!students_id_fkey(full_name, cedula)').eq('cohort_id', cohortId),
@@ -351,8 +354,9 @@ export default function NotasCohorteProfesor() {
           <button
             type="button"
             onClick={() => router.push('/evaluaciones')}
-            className="min-h-11 rounded-xl border border-zr-border px-4 text-sm font-semibold text-zr-text-muted hover:text-zr-text"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-zr-blue/40 bg-zr-blue/10 px-4 text-sm font-bold text-zr-blue-light hover:bg-zr-blue hover:text-white"
           >
+            <IconoLapiz size={16} />
             Editar columnas
           </button>
         </div>

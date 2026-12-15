@@ -8,6 +8,7 @@ import { BotonVolver } from '@/components/ui/BotonVolver'
 import { EstadoVacio } from '@/components/ui/EstadoVacio'
 import { esDireccionAcademica } from '@/lib/auth-helpers'
 import { ordenarCohortesPorPrioridad } from '@/lib/cohortes'
+import { IconoNotas, IconoLapiz } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 
@@ -105,19 +106,24 @@ export default function NotasAcademicas() {
 
       <Regla delay={60} />
 
-      {/* "General - Por Módulo" se quitó (pedido explícito del coordinador,
-          sept. 2026): teoría y práctica ahora se calculan solas a partir de
-          lo que se registra aquí -- nadie las pone a mano. */}
       <button
         onClick={() => router.push('/notas-academicas/registrar-evaluacion')}
-        className="zr-card zr-card-interactive block w-full p-4 text-left"
+        className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-zr-blue px-5 py-3.5 text-left text-white shadow-lg shadow-zr-blue/25 transition-all hover:bg-zr-blue-deep"
       >
-        <p className="text-sm font-bold text-zr-text">Registrar Evaluación</p>
-        <p className="mt-1 text-xs text-zr-text-muted">Exámenes, prácticas y otras evaluaciones</p>
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+            <IconoLapiz size={20} />
+          </span>
+          <div>
+            <p className="text-sm font-bold">Crear o editar evaluaciones</p>
+            <p className="text-xs text-white/80">Define exámenes, prácticas y porcentajes (100%)</p>
+          </div>
+        </div>
+        <span className="shrink-0 text-sm font-bold">Abrir ›</span>
       </button>
 
       <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
-        Ver calificaciones (por estudiante)
+        Planillas por grupo (estilo Excel)
       </p>
 
       {cohortes.length === 0 ? (
@@ -128,19 +134,27 @@ export default function NotasAcademicas() {
             <button
               key={c.id}
               onClick={() => router.push(`/notas-academicas/${c.id}`)}
-              className="zr-card zr-card-interactive flex w-full items-center justify-between gap-3 p-5 text-left"
+              className="zr-card group flex w-full items-center justify-between gap-3 p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-zr-blue/60"
             >
-              <div className="min-w-0">
-                <p className="truncate text-base font-semibold text-zr-text">
-                  {c.programaNombre ?? c.nombre}
-                </p>
-                <p className="mt-1 truncate text-sm text-zr-text-muted">
-                  {c.moduloNombre ? `${c.moduloNombre} · ` : ''}{c.nombre}
-                </p>
-                <p className="mt-1 text-xs text-zr-text-muted">
-                  {c.profesorNombre ?? 'Sin profesor asignado'} · {c.estudiantes} estudiante{c.estudiantes === 1 ? '' : 's'}
-                </p>
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zr-blue/15 text-zr-blue-light">
+                  <IconoNotas size={20} />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold text-zr-text group-hover:text-zr-blue-light">
+                    {c.programaNombre ?? c.nombre}
+                  </p>
+                  <p className="mt-0.5 truncate text-sm text-zr-text-muted">
+                    {c.moduloNombre ? `${c.moduloNombre} · ` : ''}{c.nombre}
+                  </p>
+                  <p className="mt-0.5 text-xs text-zr-text-muted">
+                    {c.profesorNombre ?? 'Sin profesor asignado'} · {c.estudiantes} estudiante{c.estudiantes === 1 ? '' : 's'}
+                  </p>
+                </div>
               </div>
+              <span className="shrink-0 rounded-full border border-zr-blue/35 bg-zr-blue/10 px-3 py-1.5 text-xs font-bold text-zr-blue-light group-hover:bg-zr-blue group-hover:text-white">
+                Abrir planilla ›
+              </span>
             </button>
           ))}
         </div>

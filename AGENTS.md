@@ -48,6 +48,14 @@ Para optimizar el consumo de tokens sin abrir pestañas extra, se trabaja siempr
 - Al terminar cualquier bloque, el **Agente 1** debe incluir en el cuadrito final `PROMPT PARA AGENTE 2` qué sub-rol específico (`Agente 2.1`, `2.2` o `2.3`) y qué modelo se debe seleccionar en la segunda pestaña para cerrar ese bloque con el menor gasto de tokens posible.
 - Abrir un hilo limpio al iniciar bloques grandes nuevos para no arrastrar historiales largos que multipliquen el consumo de tokens.
 
+### Presupuesto diario compartido (2 técnicos, 50/50 sobre la cuota semanal)
+Para no agotar la cuota antes de tiempo mientras se valida UX en Staging (`develop`), se maneja esta guía orientativa de control de ritmo entre los 2 técnicos (reparto 50/50 sobre el 100 % de la cuota semanal):
+- **Lunes a Viernes:** `5.5%` individual / `11.0%` conjunto (`5.5%` c/u).
+- **Sábado:** `14.0%` individual / `28.0%` conjunto (con margen flexible hasta ~`30%` en jornadas fuertes si hace falta).
+- **Domingo:** `8.5%` individual / `17.0%` conjunto.
+
+> Esta tabla es una **guía de control de ritmo** (no un bloqueo técnico) para sostener el ritmo de entregas y validación UX en Staging (`develop`) durante toda la semana sin quedarse sin cuota.
+
 ---
 
 ## Agente 1 — Builder Principal (sub-roles 1.1 a 1.4)

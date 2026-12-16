@@ -72,5 +72,49 @@ create policy "profesor: gestionar manual_exam_definitions de sus modulos"
 ---
 
 ## 3. Migración 251 (`supabase/migrations/251_trazabilidad_plantillas.sql`)
-- **Qué hace:** Crea la tabla `public.unit_template_uses` para registrar qué profesor/usuario importó una plantilla de unidad, en qué cohorte/módulo y cuándo (para mostrar la trazabilidad en la Biblioteca por Módulo).
+- **Qué hace:** Crea la tabla `public.unit_template_uses` (con índice `idx_unit_template_uses_template` y RLS) para registrar qué profesor/usuario importó una plantilla de unidad, en qué cohorte/módulo y cuándo (para mostrar la trazabilidad en la Biblioteca por Módulo).
 - **Cómo aplicarla:** Ejecutar `supabase db push` o correr el archivo `supabase/migrations/251_trazabilidad_plantillas.sql` en el SQL Editor de **Staging**.
+
+---
+
+## 4. Migración 252 (`supabase/migrations/252_lugares_practica_salones.sql`)
+- **Qué hace:** Agrega `room_type` (`'teoria' | 'practica'`, default `'teoria'`) en `public.rooms` y `practice_room_id` en `public.cohort_room_days` para distinguir salones teóricos y lugares de prácticas y permitir ambos en un mismo día de clase.
+- **Cómo aplicarla:** Ejecutar `supabase db push` o correr el archivo `supabase/migrations/252_lugares_practica_salones.sql` en el SQL Editor de **Staging**.
+
+---
+
+## 5. Migración 253 (`supabase/migrations/253_competencias_modulo.sql`)
+- **Qué hace:** Crea la tabla `public.module_competencies` (con RLS: lectura para `authenticated`, gestión completa para `super_admin` y `direccion_academica`) para almacenar las competencias por módulo editables por Dirección Académica y Super Admin y visibles en logros del estudiante.
+- **Cómo aplicarla:** Ejecutar `supabase db push` o correr el archivo `supabase/migrations/253_competencias_modulo.sql` en el SQL Editor de **Staging**.
+
+---
+
+## 6. Checklist de Notificaciones Push (VAPID) — Supabase Staging y Vercel (`develop`)
+
+El código cliente (`lib/push-subscribe.ts`), la Edge Function (`supabase/functions/send-push/index.ts`) y el cron cada 5 minutos (`supabase/migrations/019_push_cron.sql`, job `send-push-cada-5-min`) ya existen en el repositorio. Para activar Web Push en **Staging (`develop`)** sin tocar Producción:
+
+1. **Generar el par de claves VAPID** (una sola vez para Staging; Producción debe usar su propio par distinto):
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+   > **Seguridad:** nunca guardar `VAPID_PRIVATE_KEY` en el repositorio ni en variables `NEXT_PUBLIC_*`.
+
+2. **Configurar variable en Vercel (entorno Preview / rama `develop`):**
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` = `<clave pública generada>`
+
+3. **Configurar secretos en Supabase Staging (`iazqmnfekulxjcqelzog`):**
+   - En **Project Settings → Edge Functions → Secrets** (o vía CLI enlazado a Staging):
+     ```bash
+     supabase secrets set VAPID_PUBLIC_KEY="<clave pública>" VAPID_PRIVATE_KEY="<clave privada>"
+     ```
+   - Verificar en **Project Settings → Vault** que existan los secretos usados por `019_push_cron.sql`:
+     - `project_url` → `https://iazqmnfekulxjcqelzog.supabase.co`
+     - `service_role_key` → clave `service_role` de `zr-staging`
+   - Confirmar que la Edge Function `send-push` está desplegada en Staging (`supabase functions deploy send-push --no-verify-jwt` si hiciera falta).
+
+4. **Redesplegar `develop` en Vercel:**
+   - Disparar un redeploy de `develop` (sin caché si aplica) para que Next.js incruste `NEXT_PUBLIC_VAPID_PUBLIC_KEY` en el bundle cliente.
+
+5. **Verificación en Staging:**
+   - Abrir la app en un teléfono/navegador compatible → **Perfil** → activar notificaciones (no debe salir *"Notificaciones no configuradas"*).
+   - Confirmar en `/monitoreo` que **"Personas con avisos activados"** sube de `0` y **"Avisos push sin enviar"** baja tras el ciclo de 5 min de `send-push`.

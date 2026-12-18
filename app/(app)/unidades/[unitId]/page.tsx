@@ -407,7 +407,11 @@ export default function UnidadDetalle() {
                 }
 
                 if (examNoAbre) {
-                  const fecha = new Date(item.examAbreEl as string).toLocaleString('es-VE', { dateStyle: 'long', timeStyle: 'short' })
+                  const fecha = new Date(item.examAbreEl as string).toLocaleString('es-VE', {
+                    dateStyle: 'long',
+                    timeStyle: 'short',
+                    timeZone: 'America/Caracas',
+                  })
                   return (
                     <Paso
                       key={item.id}
@@ -475,12 +479,12 @@ export default function UnidadDetalle() {
         </section>
 
         {/* Descargar va al final: primero lo que el estudiante tiene que hacer. */}
-        {items.length > 0 && (
+        {items.some((i) => i.type === 'material' && i.content_item_id && i.visible) && (
           <div data-tour-target="tour-unidad-descargar">
           <BotonDescargarUnidad
             unitId={unitId}
             titulo={titulo}
-            items={items.filter((i) => i.type === 'material' && i.content_item_id).map((i) => ({
+            items={items.filter((i) => i.type === 'material' && i.content_item_id && i.visible).map((i) => ({
               contentItemId: i.content_item_id!, titulo: i.titulo, tipo: i.materialTipo, esTexto: i.esTexto, cuerpoTexto: i.cuerpoTexto,
             }))}
           />

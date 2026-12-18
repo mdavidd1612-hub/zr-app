@@ -111,14 +111,14 @@ export function VistaPlantillasBiblioteca({ moduloFiltroId }: { moduloFiltroId?:
       {plantillas.map((p) => (
         <div key={p.id} className="zr-card space-y-2.5 p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="text-base font-bold text-zr-text">{p.title}</p>
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-base font-bold text-zr-text">{p.title}</p>
               <p className="mt-0.5 text-xs text-zr-text-muted">
                 Creada por <b className="text-zr-text">{p.creadorNombre}</b> ·{' '}
-                {new Date(p.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', year: 'numeric' })}
+                {new Date(p.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Caracas' })}
               </p>
             </div>
-            <span className="cifra rounded-full border border-zr-blue/30 bg-zr-blue/10 px-3 py-1 text-xs font-bold text-zr-blue-light">
+            <span className="cifra shrink-0 rounded-full border border-zr-blue/30 bg-zr-blue/10 px-3 py-1 text-xs font-bold text-zr-blue-light">
               {p.usos.length} {p.usos.length === 1 ? 'uso' : 'usos'}
             </span>
           </div>
@@ -126,11 +126,11 @@ export function VistaPlantillasBiblioteca({ moduloFiltroId }: { moduloFiltroId?:
           {p.usos.length > 0 && (
             <div className="space-y-1 border-t border-zr-border/60 pt-2.5 text-xs text-zr-text-muted">
               {p.usos.slice(0, 3).map((u, idx) => (
-                <p key={idx}>
+                <p key={idx} className="break-words">
                   Usada por <b className="text-zr-text">{u.usuarioNombre}</b>
                   {u.cohorteNombre ? ` en ${u.cohorteNombre}` : ''}
                   {u.moduloNombre ? ` (${u.moduloNombre})` : ''} ·{' '}
-                  {new Date(u.used_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short' })}
+                  {new Date(u.used_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', timeZone: 'America/Caracas' })}
                 </p>
               ))}
             </div>

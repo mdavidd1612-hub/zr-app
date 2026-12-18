@@ -31,14 +31,28 @@ export function BotonDescargarUnidad({ unitId, titulo, items }: { unitId: string
       const r = await descargarUnidad(unitId, titulo, items, (h, t) => setProgreso(`Descargando ${h} de ${t}…`))
       setGuardada(await unidadDescargada(unitId))
       // Deja lista la pantalla "Sin conexión", sus scripts y el worker de PDF en el caché del SW.
-      precachearEntornoOffline()
-      setAviso(
-        r.guardados + items.filter((i) => i.esTexto).length === 0
-          ? 'Esta unidad no tiene nada que se pueda descargar (video, audio y enlaces necesitan internet).'
-          : r.omitidos > 0 ? `Listo. ${r.omitidos} material${r.omitidos === 1 ? '' : 'es'} (video, audio, enlaces o muy pesados) necesitan internet.` : '',
-      )
+      if (r.guardados + r.textos > 0) precachearEntornoOffline()
+
+      if (r.guardados + r.textos === 0) {
+        setAviso(
+          r.fallidos > 0
+            ? 'No se pudieron bajar los archivos de esta unidad. Revisa tu conexión e inténtalo otra vez.'
+            : 'Esta unidad no tiene archivos descargables sin conexión (video, audio, enlaces o presentaciones sin convertir requieren internet).',
+        )
+      } else if (r.fallidos > 0 || r.omitidos > 0) {
+        const partes: string[] = []
+        if (r.fallidos > 0) partes.push(`${r.fallidos} no se pudo${r.fallidos === 1 ? '' : 'ron'} descargar ahora`)
+        if (r.omitidos > 0) partes.push(`${r.omitidos} requiere${r.omitidos === 1 ? '' : 'n'} internet (video, audio, enlace o archivo muy pesado)`)
+        setAviso(`Unidad guardada. ${partes.join('; ')}.`)
+      } else {
+        setAviso('Unidad guardada y lista para leer sin conexión.')
+      }
     } catch (e) {
-      setAviso((e as Error).message === 'espacio' ? 'No hay espacio suficiente en el teléfono.' : 'No se pudo descargar. Revisa tu conexión e inténtalo otra vez.')
+      const codigo = (e as Error).message
+      if (codigo === 'espacio') setAviso('No hay espacio suficiente en el dispositivo.')
+      else if (codigo === 'permisos') setAviso('No tienes permiso para descargar estos materiales en este momento.')
+      else if (codigo === 'sin_indexeddb') setAviso('Tu navegador no permite guardar archivos sin conexión (revisa si estás en modo privado).')
+      else setAviso('No se pudo descargar. Revisa tu conexión e inténtalo otra vez.')
     }
     setProgreso(null)
   }

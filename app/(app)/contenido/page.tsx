@@ -292,36 +292,42 @@ export default function Contenido() {
 
     const pestañaNueva = window.open('', '_blank')
 
-    const supabase = createClient()
-    const { data: item } = await supabase
-      .from('content_items').select('storage_path').eq('id', m.id).single()
+    try {
+      const supabase = createClient()
+      const { data: item, error: errItem } = await supabase
+        .from('content_items').select('storage_path').eq('id', m.id).single()
 
-    if (!item?.storage_path) {
+      if (errItem || !item?.storage_path) {
+        pestañaNueva?.close()
+        void registrarEvento({ contentId: m.id, event: 'descargar', outcome: 'error_url', viewer: 'descarga', fileType: m.tipo })
+        setError('No se pudo descargar el archivo. Intenta de nuevo.')
+        return
+      }
+
+      const { data: firmada, error: errFirma } = await supabase.storage
+        .from('contenido')
+        .createSignedUrl(item.storage_path, 300, { download: nombreDescarga({ originalName: m.nombreOriginal, titulo: m.titulo, rutaStorage: item.storage_path }) })
+
+      if (errFirma || !firmada?.signedUrl) {
+        pestañaNueva?.close()
+        void registrarEvento({ contentId: m.id, event: 'descargar', outcome: 'error_url', viewer: 'descarga', fileType: m.tipo })
+        setError('No se pudo descargar el archivo. Intenta de nuevo.')
+        return
+      }
+
+      void registrarEvento({
+        contentId: m.id, event: 'descargar', outcome: 'abierto', viewer: 'descarga',
+        fileType: m.tipo, sizeBytes: m.tamañoKB ? m.tamañoKB * 1024 : null,
+      })
+      if (pestañaNueva) pestañaNueva.location.href = firmada.signedUrl
+      else window.location.assign(firmada.signedUrl)
+    } catch {
       pestañaNueva?.close()
       void registrarEvento({ contentId: m.id, event: 'descargar', outcome: 'error_url', viewer: 'descarga', fileType: m.tipo })
+      setError('No se pudo descargar el archivo. Intenta de nuevo.')
+    } finally {
       setDescargando(null)
-      setError('No se pudo descargar el archivo. Intenta de nuevo.')
-      return
     }
-
-    const { data: firmada } = await supabase.storage
-      .from('contenido')
-      .createSignedUrl(item.storage_path, 300, { download: nombreDescarga({ originalName: m.nombreOriginal, titulo: m.titulo, rutaStorage: item.storage_path }) })
-
-    setDescargando(null)
-    if (!firmada?.signedUrl) {
-      pestañaNueva?.close()
-      void registrarEvento({ contentId: m.id, event: 'descargar', outcome: 'error_url', viewer: 'descarga', fileType: m.tipo })
-      setError('No se pudo descargar el archivo. Intenta de nuevo.')
-      return
-    }
-
-    void registrarEvento({
-      contentId: m.id, event: 'descargar', outcome: 'abierto', viewer: 'descarga',
-      fileType: m.tipo, sizeBytes: m.tamañoKB ? m.tamañoKB * 1024 : null,
-    })
-    if (pestañaNueva) pestañaNueva.location.href = firmada.signedUrl
-    else window.open(firmada.signedUrl, '_blank', 'noopener,noreferrer')
   }
 
   // "Ver": abre el material dentro de la app usando VisorMaterial (PDF

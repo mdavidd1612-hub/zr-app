@@ -155,24 +155,31 @@ export default function MaterialDeUnidad() {
     setErrorDescarga(null)
     setDescargando(true)
     const pestañaNueva = window.open('', '_blank')
-    const nombre = nombreDescarga({
-      originalName: material.original_name,
-      titulo: material.title,
-      rutaStorage: material.storage_path,
-    })
-    const { data: firmada } = await createClient().storage
-      .from('contenido')
-      .createSignedUrl(material.storage_path, 300, { download: nombre })
-    setDescargando(false)
-    if (!firmada?.signedUrl) {
+    try {
+      const nombre = nombreDescarga({
+        originalName: material.original_name,
+        titulo: material.title,
+        rutaStorage: material.storage_path,
+      })
+      const { data: firmada, error: errFirma } = await createClient().storage
+        .from('contenido')
+        .createSignedUrl(material.storage_path, 300, { download: nombre })
+      if (errFirma || !firmada?.signedUrl) {
+        pestañaNueva?.close()
+        void registrarEvento({ contentId: itemId, event: 'descargar', outcome: 'error_url', viewer: 'descarga', fileType: material.type })
+        setErrorDescarga('No se pudo preparar la descarga. Revisa tu conexión e intenta de nuevo.')
+        return
+      }
+      void registrarEvento({ contentId: itemId, event: 'descargar', outcome: 'abierto', viewer: 'descarga', fileType: material.type })
+      if (pestañaNueva) pestañaNueva.location.href = firmada.signedUrl
+      else window.location.assign(firmada.signedUrl)
+    } catch {
       pestañaNueva?.close()
       void registrarEvento({ contentId: itemId, event: 'descargar', outcome: 'error_url', viewer: 'descarga', fileType: material.type })
       setErrorDescarga('No se pudo preparar la descarga. Revisa tu conexión e intenta de nuevo.')
-      return
+    } finally {
+      setDescargando(false)
     }
-    void registrarEvento({ contentId: itemId, event: 'descargar', outcome: 'abierto', viewer: 'descarga', fileType: material.type })
-    if (pestañaNueva) pestañaNueva.location.href = firmada.signedUrl
-    else window.open(firmada.signedUrl, '_blank', 'noopener,noreferrer')
   }
 
   if (cargando) return <PantallaEsqueleto />

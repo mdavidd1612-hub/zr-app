@@ -81,12 +81,19 @@ export function CompetenciasModuloEditor({ nombreModulo }: { nombreModulo: strin
       ) : (
         <ul className="space-y-1.5">
           {lista.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-zr-border/60 bg-zr-surface/50 px-3 py-2 text-xs">
-              <span className="font-medium text-zr-text">
+            <li key={c.id} className="flex items-center justify-between gap-2 rounded-lg border border-zr-border/60 bg-zr-surface/50 px-3 py-1.5 text-xs">
+              <span className="min-w-0 flex-1 break-words font-medium text-zr-text">
                 {c.titulo}
                 {c.semana ? <span className="ml-2 text-zr-blue-mid">· Semana {c.semana}</span> : null}
               </span>
-              <button type="button" onClick={() => quitar(c.titulo)} className="font-bold text-zr-error">×</button>
+              <button
+                type="button"
+                onClick={() => quitar(c.titulo)}
+                aria-label={`Quitar competencia ${c.titulo}`}
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-base font-bold text-zr-error hover:bg-zr-error/10"
+              >
+                ×
+              </button>
             </li>
           ))}
         </ul>
@@ -97,7 +104,7 @@ export function CompetenciasModuloEditor({ nombreModulo }: { nombreModulo: strin
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
           placeholder="Ej. Uso de multímetro automotriz"
-          className="min-h-10 flex-1 rounded-lg border border-zr-border bg-zr-bg px-3 text-xs text-zr-text"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-zr-border bg-zr-bg px-3 text-xs text-zr-text"
         />
         <input
           type="number"
@@ -106,13 +113,13 @@ export function CompetenciasModuloEditor({ nombreModulo }: { nombreModulo: strin
           value={semana}
           onChange={(e) => setSemana(e.target.value)}
           placeholder="Sem. (opc)"
-          className="min-h-10 w-24 rounded-lg border border-zr-border bg-zr-bg px-2.5 text-xs text-zr-text"
+          className="min-h-11 w-24 shrink-0 rounded-lg border border-zr-border bg-zr-bg px-2.5 text-xs text-zr-text"
         />
         <button
           type="button"
           disabled={!titulo.trim() || guardando}
           onClick={agregar}
-          className="min-h-10 rounded-lg bg-zr-blue px-3.5 text-xs font-bold text-white disabled:opacity-40"
+          className="min-h-11 shrink-0 rounded-lg bg-zr-blue px-3.5 text-xs font-bold text-white disabled:opacity-40"
         >
           + Agregar
         </button>

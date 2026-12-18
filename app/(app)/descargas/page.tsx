@@ -127,7 +127,7 @@ function DescargasInterno() {
           </button>
           <h1 className="zr-display text-2xl text-zr-text">{unidad.titulo}</h1>
           <p className="text-xs text-zr-text-muted">
-            Descargada el {new Date(unidad.savedAt).toLocaleDateString('es-VE', { day: 'numeric', month: 'long' })} · {mb(unidad.bytes)}
+            Descargada el {new Date(unidad.savedAt).toLocaleDateString('es-VE', { day: 'numeric', month: 'long', timeZone: 'America/Caracas' })} · {mb(unidad.bytes)}
           </p>
           {unidad.items.length === 0 ? (
             <div className="zr-card p-6 text-center text-sm text-zr-text-muted">

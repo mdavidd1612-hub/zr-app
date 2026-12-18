@@ -41,6 +41,24 @@ export interface ArchivoGuardado {
   storagePath: string
 }
 
+interface ArchivoPersistido {
+  itemId: string
+  unitId: string
+  blob?: Blob
+  buffer?: ArrayBuffer
+  mimeType?: string
+  tipo: string | null
+  storagePath: string
+}
+
+export interface ResultadoDescargaUnidad {
+  guardados: number
+  textos: number
+  omitidos: number
+  fallidos: number
+  bytes: number
+}
+
 function abrir(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const r = indexedDB.open(DB, 1)
@@ -81,7 +99,19 @@ export async function unidadDescargada(unitId: string): Promise<UnidadGuardada |
 export async function leerArchivoLocal(itemId: string): Promise<ArchivoGuardado | null> {
   if (typeof indexedDB === 'undefined') return null
   const db = await abrir()
-  return (await pedir<ArchivoGuardado | undefined>(db, 'archivos', 'readonly', (s) => s.get(itemId))) ?? null
+  const raw = await pedir<ArchivoPersistido | undefined>(db, 'archivos', 'readonly', (s) => s.get(itemId))
+  if (!raw) return null
+  const blob = raw.buffer
+    ? new Blob([raw.buffer], { type: raw.mimeType || 'application/octet-stream' })
+    : raw.blob
+  if (!blob) return null
+  return {
+    itemId: raw.itemId,
+    unitId: raw.unitId,
+    blob,
+    tipo: raw.tipo,
+    storagePath: raw.storagePath,
+  }
 }
 
 export async function borrarDescarga(unitId: string): Promise<void> {
@@ -128,26 +158,40 @@ export async function descargarUnidad(
   titulo: string,
   items: ItemDescargable[],
   alAvanzar?: (hechos: number, total: number) => void,
-): Promise<{ guardados: number; omitidos: number; bytes: number }> {
+): Promise<ResultadoDescargaUnidad> {
+  if (typeof indexedDB === 'undefined') throw new Error('sin_indexeddb')
   const supabase = createClient()
   const db = await abrir()
 
   const conArchivo = items.filter((i) => !i.esTexto && i.tipo && SE_DESCARGAN.has(i.tipo))
+  const textos = items.filter((i) => i.esTexto)
+  const noSoportados = items.filter((i) => !i.esTexto && !(i.tipo && SE_DESCARGAN.has(i.tipo))).length
+
   const ids = conArchivo.map((i) => i.contentItemId)
-  const { data: filas } = ids.length > 0
-    ? await supabase.from('content_items').select('id, storage_path').in('id', ids)
-    : { data: [] as { id: string; storage_path: string | null }[] }
-  const rutaDe = new Map((filas ?? []).map((f) => [f.id, f.storage_path]))
+  let rutaDe = new Map<string, string | null>()
+  if (ids.length > 0) {
+    const { data: filas, error: errFilas } = await supabase
+      .from('content_items')
+      .select('id, storage_path')
+      .in('id', ids)
+    if (errFilas) {
+      throw new Error(esErrorDeRed(errFilas) ? 'red' : 'permisos')
+    }
+    rutaDe = new Map((filas ?? []).map((f) => [f.id, f.storage_path]))
+  }
 
   if (navigator.storage?.estimate) {
     const { quota = 0, usage = 0 } = await navigator.storage.estimate()
     if (quota > 0 && quota - usage < 20 * 1024 * 1024) throw new Error('espacio')
   }
 
-  await borrarDescarga(unitId).catch(() => {})
+  // Conservamos la copia anterior intacta hasta confirmar que los archivos nuevos
+  // se descargaron y guardaron bien; solo al final limpiamos ítems obsoletos.
+  const previa = await unidadDescargada(unitId).catch(() => null)
 
   let bytes = 0
   let omitidos = 0
+  let fallidos = 0
   const guardadosMeta = new Map<string, { tipo: string; storagePath: string }>()
   let hechos = 0
 
@@ -155,35 +199,72 @@ export async function descargarUnidad(
     const ruta = rutaDe.get(it.contentItemId)
     hechos++
     alAvanzar?.(hechos, conArchivo.length)
-    if (!ruta) { omitidos++; continue }
+    if (!ruta) { fallidos++; continue }
 
-    let urlDescarga: string | null = null
-    let tipoGuardado = it.tipo ?? 'pdf'
-    let rutaGuardada = ruta
+    try {
+      let urlDescarga: string | null = null
+      let tipoGuardado = it.tipo ?? 'pdf'
+      let rutaGuardada = ruta
 
-    if (it.tipo === 'presentacion') {
-      // Si el servidor puede entregar la presentación convertida a PDF, la
-      // guardamos como PDF para que se vea offline con zoom y ampliación.
-      urlDescarga = await obtenerPdfPresentacion(it.contentItemId)
-      if (!urlDescarga) { omitidos++; continue }
-      tipoGuardado = 'pdf'
-      rutaGuardada = `${ruta}.pdf`
-    } else {
-      const { data: firma } = await supabase.storage.from('contenido').createSignedUrl(ruta, 600)
-      urlDescarga = firma?.signedUrl ?? null
+      if (it.tipo === 'presentacion') {
+        // Si el servidor puede entregar la presentación convertida a PDF, la
+        // guardamos como PDF para que se vea offline con zoom y ampliación.
+        urlDescarga = await obtenerPdfPresentacion(it.contentItemId)
+        if (!urlDescarga) { omitidos++; continue }
+        tipoGuardado = 'pdf'
+        rutaGuardada = `${ruta}.pdf`
+      } else {
+        const { data: firma, error: errFirma } = await supabase.storage
+          .from('contenido')
+          .createSignedUrl(ruta, 600)
+        if (errFirma || !firma?.signedUrl) { fallidos++; continue }
+        urlDescarga = firma.signedUrl
+      }
+
+      const resp = await fetch(urlDescarga, { signal: AbortSignal.timeout(45_000) })
+      if (!resp.ok) { fallidos++; continue }
+      const buffer = await resp.arrayBuffer()
+      if (buffer.byteLength === 0) { fallidos++; continue }
+      if (buffer.byteLength > MAX_ARCHIVO || bytes + buffer.byteLength > MAX_TOTAL) { omitidos++; continue }
+
+      const mimeType = resp.headers.get('content-type') || (tipoGuardado === 'pdf' ? 'application/pdf' : 'application/octet-stream')
+      await pedir(db, 'archivos', 'readwrite', (s) =>
+        s.put({
+          itemId: it.contentItemId,
+          unitId,
+          buffer,
+          mimeType,
+          tipo: tipoGuardado,
+          storagePath: rutaGuardada,
+        } satisfies ArchivoPersistido),
+      )
+      bytes += buffer.byteLength
+      guardadosMeta.set(it.contentItemId, { tipo: tipoGuardado, storagePath: rutaGuardada })
+    } catch {
+      fallidos++
     }
+  }
 
-    if (!urlDescarga) { omitidos++; continue }
-    const resp = await fetch(urlDescarga)
-    if (!resp.ok) { omitidos++; continue }
-    const blob = await resp.blob()
-    if (blob.size > MAX_ARCHIVO || bytes + blob.size > MAX_TOTAL) { omitidos++; continue }
+  const itemsGuardados = items
+    .filter((i) => i.esTexto || guardadosMeta.has(i.contentItemId))
+    .map((i) => ({
+      id: i.contentItemId,
+      titulo: i.titulo,
+      tipo: guardadosMeta.get(i.contentItemId)?.tipo ?? i.tipo,
+      esTexto: i.esTexto,
+      cuerpoTexto: i.cuerpoTexto,
+      hayArchivo: guardadosMeta.has(i.contentItemId),
+    }))
 
-    await pedir(db, 'archivos', 'readwrite', (s) =>
-      s.put({ itemId: it.contentItemId, unitId, blob, tipo: tipoGuardado, storagePath: rutaGuardada } satisfies ArchivoGuardado),
-    )
-    bytes += blob.size
-    guardadosMeta.set(it.contentItemId, { tipo: tipoGuardado, storagePath: rutaGuardada })
+  // Nunca persistir una unidad vacía (0 archivos y 0 bloques de texto) en IndexedDB.
+  if (itemsGuardados.length === 0) {
+    return {
+      guardados: 0,
+      textos: 0,
+      omitidos: omitidos + noSoportados,
+      fallidos,
+      bytes: 0,
+    }
   }
 
   const guardar: UnidadGuardada = {
@@ -191,22 +272,24 @@ export async function descargarUnidad(
     titulo,
     savedAt: Date.now(),
     bytes,
-    items: items
-      .filter((i) => i.esTexto || guardadosMeta.has(i.contentItemId))
-      .map((i) => ({
-        id: i.contentItemId,
-        titulo: i.titulo,
-        tipo: guardadosMeta.get(i.contentItemId)?.tipo ?? i.tipo,
-        esTexto: i.esTexto,
-        cuerpoTexto: i.cuerpoTexto,
-        hayArchivo: guardadosMeta.has(i.contentItemId),
-      })),
+    items: itemsGuardados,
   }
   await pedir(db, 'unidades', 'readwrite', (s) => s.put(guardar))
+
+  // Eliminar archivos locales de ítems que ya no pertenecen a esta unidad.
+  const vigentes = new Set(itemsGuardados.map((i) => i.id))
+  for (const viejo of previa?.items ?? []) {
+    if (!vigentes.has(viejo.id)) {
+      await pedir(db, 'archivos', 'readwrite', (s) => s.delete(viejo.id)).catch(() => {})
+    }
+  }
+
   precachearEntornoOffline()
   return {
     guardados: guardadosMeta.size,
-    omitidos: omitidos + items.filter((i) => !i.esTexto && !(i.tipo && SE_DESCARGAN.has(i.tipo))).length,
+    textos: textos.length,
+    omitidos: omitidos + noSoportados,
+    fallidos,
     bytes,
   }
 }

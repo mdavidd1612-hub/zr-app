@@ -34,16 +34,16 @@ export function ToggleSwitch<T extends string>({ opciones, valor, onChange, clas
             role="tab"
             aria-selected={activo}
             onClick={() => onChange(op.id)}
-            className={`flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-all ${
+            className={`flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-all sm:gap-2 sm:px-3 sm:text-sm ${
               activo
                 ? 'bg-zr-blue text-white shadow-md shadow-zr-blue/25'
                 : 'text-zr-text-muted hover:bg-white/5 hover:text-zr-text'
             }`}
           >
-            <span>{op.label}</span>
+            <span className="truncate">{op.label}</span>
             {op.badge !== undefined && (
               <span
-                className={`cifra rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                className={`cifra shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold sm:px-2 ${
                   activo ? 'bg-white/20 text-white' : 'bg-zr-surface text-zr-text-muted'
                 }`}
               >

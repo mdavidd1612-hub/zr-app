@@ -91,8 +91,8 @@ export function LogrosCompetencias({ studentId }: { studentId: string }) {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-zr-blue/15 text-base" aria-hidden="true">
               🏅
             </div>
-            <div>
-              <p className="line-clamp-2 text-xs font-bold leading-snug text-zr-text">{l.titulo}</p>
+            <div className="min-w-0">
+              <p className="line-clamp-2 break-words text-xs font-bold leading-snug text-zr-text">{l.titulo}</p>
               <p className="mt-1 truncate text-[10px] text-zr-text-muted">
                 {l.modulo}{l.semana ? ` · Sem. ${l.semana}` : ''}
               </p>

@@ -1285,14 +1285,14 @@ export default function MaterialAdmin() {
       </Seccion>
 
       {mensajeMovido && (
-        <p className="fixed inset-x-5 bottom-24 z-40 rounded-lg bg-zr-success px-4 py-3 text-center text-sm font-semibold text-white shadow-lg">
+        <p className="fixed inset-x-5 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-[70] rounded-lg bg-zr-success px-4 py-3 text-center text-sm font-semibold text-white shadow-lg">
           {mensajeMovido}
         </p>
       )}
 
       {moviendo && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-5">
-          <div className="max-h-[80dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-2xl bg-zr-surface p-5 sm:rounded-2xl">
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-5">
+          <div className="max-h-[80dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-2xl bg-zr-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-2xl sm:pb-5">
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-zr-text-muted">
                 Mover {moviendo.tipo === 'item' ? 'archivo' : 'carpeta'}

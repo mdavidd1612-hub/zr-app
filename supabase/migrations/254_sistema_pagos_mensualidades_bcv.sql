@@ -1,0 +1,619 @@
+-- 254_sistema_pagos_mensualidades_bcv.sql
+-- Sistema completo de Mensualidades, Abonos, Tasa BCV histórica, Reporte de
+-- Comprobantes (Captures), Alertas escalonadas del mes (días 15, 20-25, fin de
+-- mes) y Planes Fraccionados estilo Cashea para ZR App.
+
+-- ============================================================================
+-- 1. Histórico y caché de tasas oficiales BCV (Bs. por 1 USD)
+-- ============================================================================
+create table if not exists public.exchange_rates (
+  rate_date date primary key,
+  usd_to_ves numeric(12, 4) not null check (usd_to_ves > 0),
+  source text not null default 'bcv',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.exchange_rates enable row level security;
+
+drop policy if exists "Lectura tasas BCV para autenticados" on public.exchange_rates;
+create policy "Lectura tasas BCV para autenticados"
+  on public.exchange_rates for select
+  to authenticated
+  using (true);
+
+drop policy if exists "Admin gestiona tasas BCV" on public.exchange_rates;
+create policy "Admin gestiona tasas BCV"
+  on public.exchange_rates for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+-- ============================================================================
+-- 2. Cuentas receptoras de la academia (Pago Móvil, Transferencias, Binance…)
+-- ============================================================================
+create table if not exists public.payment_accounts (
+  id uuid primary key default gen_random_uuid(),
+  channel text not null check (channel in ('pago_movil', 'transferencia', 'binance', 'zelle', 'efectivo', 'otro')),
+  label text not null,
+  bank_name text,
+  account_holder text,
+  rif_or_id text,
+  phone_or_account text,
+  instructions text,
+  currency text not null default 'VES' check (currency in ('VES', 'USD')),
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+alter table public.payment_accounts enable row level security;
+
+drop policy if exists "Lectura cuentas de pago activas para autenticados" on public.payment_accounts;
+create policy "Lectura cuentas de pago activas para autenticados"
+  on public.payment_accounts for select
+  to authenticated
+  using (
+    is_active = true
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+drop policy if exists "Admin gestiona cuentas de pago" on public.payment_accounts;
+create policy "Admin gestiona cuentas de pago"
+  on public.payment_accounts for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+-- Semilla inicial editable desde Administración -> Finanzas -> Cuentas
+insert into public.payment_accounts (channel, label, bank_name, account_holder, rif_or_id, phone_or_account, instructions, currency, sort_order)
+select * from (values
+  ('pago_movil', 'Pago Móvil ZR Mecademy', 'Banesco (0134)', 'ZR Mecademy', 'J-50000000-0', '0412-8217792', 'Paga el monto exacto en Bolívares a la tasa BCV vigente y guarda el capture con el número de referencia.', 'VES', 1),
+  ('transferencia', 'Cuenta Corriente Nacional', 'Banco Nacional de Crédito - BNC (0191)', 'ZR Mecademy', 'J-50000000-0', '0191-0000-00-0000000000', 'Transferencia nacional en Bolívares a tasa BCV del día.', 'VES', 2),
+  ('binance', 'Binance Pay (USDT)', 'Binance', 'ZR Mecademy Oficial', 'Pay ID / Correo', 'pagos@zrmecademy.com', 'Envía USDT (1 USDT = 1 USD) y adjunta el capture con el Order ID.', 'USD', 3),
+  ('efectivo', 'Taquilla / Efectivo en Sede', 'Sede ZR', 'Administración ZR', null, 'Recepción de sede', 'Entrega en administración y reporta o pide tu recibo digital.', 'USD', 4)
+) as v(channel, label, bank_name, account_holder, rif_or_id, phone_or_account, instructions, currency, sort_order)
+where not exists (select 1 from public.payment_accounts limit 1);
+
+-- ============================================================================
+-- 3. Perfil financiero por estudiante (cuota mensual USD + nivel estilo Cashea)
+-- ============================================================================
+alter table public.programs
+  add column if not exists default_monthly_fee_usd numeric(10, 2) not null default 100.00;
+
+create table if not exists public.student_billing_profiles (
+  student_id uuid primary key references public.students(id) on delete cascade,
+  monthly_fee_usd numeric(10, 2) not null default 100.00 check (monthly_fee_usd >= 0),
+  cashea_mode_enabled boolean not null default false,
+  punctuality_level integer not null default 1 check (punctuality_level between 1 and 6),
+  on_time_payments_count integer not null default 0,
+  notes text,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.student_billing_profiles enable row level security;
+
+drop policy if exists "Estudiante lee su propio perfil financiero" on public.student_billing_profiles;
+create policy "Estudiante lee su propio perfil financiero"
+  on public.student_billing_profiles for select
+  to authenticated
+  using (
+    student_id = (select auth.uid())
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+drop policy if exists "Admin gestiona perfiles financieros" on public.student_billing_profiles;
+create policy "Admin gestiona perfiles financieros"
+  on public.student_billing_profiles for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+-- ============================================================================
+-- 4. Estado de cuenta mensual / cargos por estudiante (mensualidad, inscripción,
+--    herramientas, extras o cuotas quincenales estilo Cashea)
+-- ============================================================================
+create table if not exists public.student_charges (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  period_month text not null, -- Ej: '2026-12'
+  charge_type text not null default 'mensualidad'
+    check (charge_type in ('mensualidad', 'inscripcion', 'herramientas', 'cuota_cashea', 'otro')),
+  concept text not null,
+  amount_usd numeric(10, 2) not null check (amount_usd >= 0),
+  paid_usd numeric(10, 2) not null default 0 check (paid_usd >= 0),
+  due_date date,
+  installment_number integer,
+  total_installments integer,
+  status text not null default 'pendiente'
+    check (status in ('pendiente', 'abonado', 'pagado', 'anulado')),
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_student_charges_student_period
+  on public.student_charges (student_id, period_month);
+
+alter table public.student_charges enable row level security;
+
+drop policy if exists "Estudiante lee sus propios cargos" on public.student_charges;
+create policy "Estudiante lee sus propios cargos"
+  on public.student_charges for select
+  to authenticated
+  using (
+    student_id = (select auth.uid())
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+drop policy if exists "Admin gestiona cargos de estudiantes" on public.student_charges;
+create policy "Admin gestiona cargos de estudiantes"
+  on public.student_charges for all
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+-- ============================================================================
+-- 5. Reportes de pago y abonos (con capture, banco nacional, tasa BCV de la
+--    fecha exacta del pago y aprobación/descuento automático)
+-- ============================================================================
+create table if not exists public.payment_reports (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  charge_id uuid references public.student_charges(id) on delete set null,
+  period_month text not null, -- Ej: '2026-12'
+  payment_type text not null default 'mensualidad'
+    check (payment_type in ('mensualidad', 'inscripcion', 'herramientas', 'otro')),
+  concept text,
+  payment_channel text not null
+    check (payment_channel in ('pago_movil', 'transferencia', 'binance', 'zelle', 'efectivo', 'otro')),
+  destination_account_id uuid references public.payment_accounts(id) on delete set null,
+  destination_account_label text,
+  origin_bank text,
+  reference_number text,
+  payment_date date not null,
+  bcv_rate_applied numeric(12, 4) not null check (bcv_rate_applied > 0),
+  original_currency text not null default 'VES' check (original_currency in ('VES', 'USD')),
+  reported_amount_ves numeric(14, 2) not null default 0,
+  reported_amount_usd numeric(10, 2) not null default 0,
+  approved_amount_ves numeric(14, 2),
+  approved_amount_usd numeric(10, 2),
+  receipt_path text,
+  status text not null default 'pendiente'
+    check (status in ('pendiente', 'aprobado', 'rechazado')),
+  rejection_reason text,
+  admin_notes text,
+  created_by uuid references public.profiles(id) on delete set null,
+  reviewed_by uuid references public.profiles(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_payment_reports_status_created
+  on public.payment_reports (status, created_at desc);
+
+create index if not exists idx_payment_reports_student
+  on public.payment_reports (student_id, created_at desc);
+
+alter table public.payment_reports enable row level security;
+
+drop policy if exists "Estudiante lee sus reportes de pago" on public.payment_reports;
+create policy "Estudiante lee sus reportes de pago"
+  on public.payment_reports for select
+  to authenticated
+  using (
+    student_id = (select auth.uid())
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+drop policy if exists "Estudiante crea su propio reporte de pago" on public.payment_reports;
+create policy "Estudiante crea su propio reporte de pago"
+  on public.payment_reports for insert
+  to authenticated
+  with check (
+    (
+      student_id = (select auth.uid())
+      and status = 'pendiente'
+    )
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+drop policy if exists "Admin gestiona todos los reportes de pago" on public.payment_reports;
+create policy "Admin gestiona todos los reportes de pago"
+  on public.payment_reports for update
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+drop policy if exists "Admin elimina reportes de pago invalidos" on public.payment_reports;
+create policy "Admin elimina reportes de pago invalidos"
+  on public.payment_reports for delete
+  to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+-- ============================================================================
+-- 6. Bucket privado de Supabase Storage para captures de pago
+-- ============================================================================
+insert into storage.buckets (id, name, public)
+values ('comprobantes-pago', 'Comprobantes de pago', false)
+on conflict (id) do nothing;
+
+drop policy if exists "Estudiante sube su capture de pago" on storage.objects;
+create policy "Estudiante sube su capture de pago"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'comprobantes-pago'
+    and (
+      split_part(name, '/', 1) = (select auth.uid())::text
+      or exists (
+        select 1 from public.profiles p
+        where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+      )
+    )
+  );
+
+drop policy if exists "Estudiante o admin lee capture de pago" on storage.objects;
+create policy "Estudiante o admin lee capture de pago"
+  on storage.objects for select
+  to authenticated
+  using (
+    bucket_id = 'comprobantes-pago'
+    and (
+      split_part(name, '/', 1) = (select auth.uid())::text
+      or exists (
+        select 1 from public.profiles p
+        where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+      )
+    )
+  );
+
+drop policy if exists "Admin actualiza capture de pago" on storage.objects;
+create policy "Admin actualiza capture de pago"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'comprobantes-pago'
+    and exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  )
+  with check (
+    bucket_id = 'comprobantes-pago'
+    and exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('admin', 'super_admin')
+    )
+  );
+
+-- ============================================================================
+-- 7. RPC transaccional: aprobar pago, descontar deuda del estudiante y
+--    actualizar su solvencia + puntos de puntualidad estilo Cashea
+-- ============================================================================
+create or replace function public.aprobar_reporte_pago(
+  p_report_id uuid,
+  p_approved_usd numeric,
+  p_approved_ves numeric,
+  p_bcv_rate numeric,
+  p_admin_notes text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_role text;
+  v_rep public.payment_reports%rowtype;
+  v_restante numeric := round(coalesce(p_approved_usd, 0), 2);
+  v_cargo record;
+  v_aplicar numeric;
+  v_deuda_mes numeric;
+begin
+  if v_uid is null then
+    raise exception 'No autenticado';
+  end if;
+
+  select role into v_role from public.profiles where id = v_uid;
+  if v_role not in ('admin', 'super_admin') then
+    raise exception 'Solo Administración puede aprobar pagos.';
+  end if;
+
+  select * into v_rep from public.payment_reports where id = p_report_id for update;
+  if not found then
+    raise exception 'Reporte de pago no encontrado.';
+  end if;
+  if v_rep.status = 'aprobado' then
+    raise exception 'Este pago ya fue aprobado anteriormente.';
+  end if;
+
+  -- Si es pago de mensualidad y el estudiante aún no tiene el cargo del mes
+  -- creado, lo generamos automáticamente con su cuota mensual configurada.
+  if v_rep.payment_type = 'mensualidad' and v_rep.charge_id is null then
+    if not exists (
+      select 1 from public.student_charges
+      where student_id = v_rep.student_id
+        and period_month = v_rep.period_month
+        and charge_type in ('mensualidad', 'cuota_cashea')
+        and status <> 'anulado'
+    ) then
+      insert into public.student_charges (
+        student_id, period_month, charge_type, concept, amount_usd, due_date, created_by
+      )
+      select
+        v_rep.student_id,
+        v_rep.period_month,
+        'mensualidad',
+        'Mensualidad ' || v_rep.period_month,
+        coalesce(bp.monthly_fee_usd, 100.00),
+        (v_rep.period_month || '-15')::date,
+        v_uid
+      from public.students s
+      left join public.student_billing_profiles bp on bp.student_id = s.id
+      where s.id = v_rep.student_id;
+    end if;
+  end if;
+
+  -- 1) Si apunta a un cargo específico, descontar primero de ese cargo
+  if v_rep.charge_id is not null and v_restante > 0 then
+    for v_cargo in
+      select * from public.student_charges
+      where id = v_rep.charge_id and status not in ('pagado', 'anulado')
+      for update
+    loop
+      v_aplicar := least(v_restante, greatest(0, v_cargo.amount_usd - v_cargo.paid_usd));
+      update public.student_charges
+      set paid_usd = round(paid_usd + v_aplicar, 2),
+          status = case when round(paid_usd + v_aplicar, 2) >= amount_usd then 'pagado' else 'abonado' end,
+          updated_at = now()
+      where id = v_cargo.id;
+      v_restante := round(v_restante - v_aplicar, 2);
+    end loop;
+  end if;
+
+  -- 2) Si queda saldo a favor (o no tenía charge_id), descontar de los cargos abiertos más antiguos
+  if v_restante > 0 then
+    for v_cargo in
+      select * from public.student_charges
+      where student_id = v_rep.student_id
+        and status in ('pendiente', 'abonado')
+      order by period_month asc, due_date asc nulls last, created_at asc
+      for update
+    loop
+      exit when v_restante <= 0;
+      v_aplicar := least(v_restante, greatest(0, v_cargo.amount_usd - v_cargo.paid_usd));
+      if v_aplicar > 0 then
+        update public.student_charges
+        set paid_usd = round(paid_usd + v_aplicar, 2),
+            status = case when round(paid_usd + v_aplicar, 2) >= amount_usd then 'pagado' else 'abonado' end,
+            updated_at = now()
+        where id = v_cargo.id;
+        v_restante := round(v_restante - v_aplicar, 2);
+      end if;
+    end loop;
+  end if;
+
+  -- 3) Marcar el reporte como aprobado
+  update public.payment_reports
+  set status = 'aprobado',
+      approved_amount_usd = round(p_approved_usd, 2),
+      approved_amount_ves = round(p_approved_ves, 2),
+      bcv_rate_applied = p_bcv_rate,
+      admin_notes = coalesce(p_admin_notes, admin_notes),
+      reviewed_by = v_uid,
+      reviewed_at = now()
+  where id = p_report_id;
+
+  -- 4) Subir contador de puntualidad estilo Cashea (1 nivel cada 3 pagos puntuales, hasta Nivel 6)
+  insert into public.student_billing_profiles (student_id, monthly_fee_usd, punctuality_level, on_time_payments_count)
+  values (v_rep.student_id, 100.00, 1, 1)
+  on conflict (student_id) do update
+  set on_time_payments_count = public.student_billing_profiles.on_time_payments_count + 1,
+      punctuality_level = least(6, 1 + ((public.student_billing_profiles.on_time_payments_count + 1) / 3)),
+      updated_at = now();
+
+  -- 5) Revisar si ya quedó con deuda $0; si es así, pasarlo automáticamente a 'solvente'
+  select coalesce(sum(greatest(0, amount_usd - paid_usd)), 0)
+  into v_deuda_mes
+  from public.student_charges
+  where student_id = v_rep.student_id
+    and status in ('pendiente', 'abonado');
+
+  if v_deuda_mes <= 0.01 then
+    update public.students
+    set payment_status = 'solvente',
+        payment_pending_until = null
+    where id = v_rep.student_id;
+  end if;
+
+  -- 6) Notificar al estudiante
+  insert into public.notifications (profile_id, type, title, body, payload)
+  values (
+    v_rep.student_id,
+    'recordatorio_pago',
+    'Pago aprobado ($' || to_char(round(p_approved_usd, 2), 'FM999990.00') || ')',
+    case
+      when v_deuda_mes <= 0.01 then 'Tu pago fue validado por administración. Estás solvente y al día.'
+      else 'Tu abono fue validado. Saldo restante pendiente: $' || to_char(round(v_deuda_mes, 2), 'FM999990.00') || '.'
+    end,
+    jsonb_build_object('report_id', p_report_id, 'remaining_usd', round(v_deuda_mes, 2))
+  );
+
+  return jsonb_build_object(
+    'ok', true,
+    'remaining_usd', round(v_deuda_mes, 2),
+    'solvente', (v_deuda_mes <= 0.01)
+  );
+end;
+$$;
+
+-- ============================================================================
+-- 8. Configuración y motor automático de alertas del mes:
+--    - Día 15: Recordatorio de quincena
+--    - Días 20 y 25: Advertencia preventiva de posible bloqueo
+--    - Fin de mes (día 28-31) / Día 1: Advertencia final de mora
+--    - Día de bloqueo automático opcional (configurable en system_config)
+-- ============================================================================
+insert into public.system_config (key, value, description, is_public) values
+  ('finanzas.mensualidad_default_usd', '100'::jsonb, 'Monto mensual base en USD por defecto para nuevos estudiantes.', true),
+  ('finanzas.dia_bloqueo_automatico', '0'::jsonb, 'Día del mes siguiente para bloquear automáticamente a no_solvente (0 = bloqueo con 1 clic por Administración; ej. 5 = día 5 automático).', true)
+on conflict (key) do nothing;
+
+create or replace function public.fn_ciclo_recordatorios_mensualidad()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_hoy date := (now() at time zone 'America/Caracas')::date;
+  v_dia int := extract(day from v_hoy)::int;
+  v_ultimo_dia int := extract(day from (date_trunc('month', v_hoy) + interval '1 month - 1 day'))::int;
+  v_periodo text := to_char(v_hoy, 'YYYY-MM');
+  v_periodo_anterior text := to_char(v_hoy - interval '1 month', 'YYYY-MM');
+  v_dia_bloqueo int := 0;
+  v_titulo text;
+  v_cuerpo_prefijo text;
+begin
+  -- Leer si administración activó un día de bloqueo automático (0 = manual)
+  select coalesce((value #>> '{}')::int, 0)
+  into v_dia_bloqueo
+  from public.system_config
+  where key = 'finanzas.dia_bloqueo_automatico';
+
+  -- Bloqueo automático del mes vencido si está configurado (> 0)
+  if v_dia_bloqueo > 0 and v_dia = v_dia_bloqueo then
+    update public.students s
+    set payment_status = 'no_solvente'
+    where s.payment_status <> 'no_solvente'
+      and exists (
+        select 1 from public.student_charges c
+        where c.student_id = s.id
+          and c.period_month <= v_periodo_anterior
+          and c.status in ('pendiente', 'abonado')
+          and (c.amount_usd - c.paid_usd) > 0.01
+      );
+  end if;
+
+  -- Recordatorios escalonados del mes actual (días 15, 20, 25 y último día del mes)
+  if v_dia = 15 then
+    v_titulo := 'Recordatorio de quincena: mensualidad del mes';
+    v_cuerpo_prefijo := 'Hola, te recordamos que tienes un saldo pendiente de ';
+  elsif v_dia in (20, 25) then
+    v_titulo := 'Advertencia: evita el bloqueo de tu plataforma';
+    v_cuerpo_prefijo := 'Tu pago del mes sigue pendiente por ';
+  elsif v_dia = v_ultimo_dia then
+    v_titulo := 'Último aviso del mes: cuenta en riesgo de bloqueo';
+    v_cuerpo_prefijo := 'Hoy cierra el mes y aún presentas un saldo vencido de ';
+  else
+    return;
+  end if;
+
+  insert into public.notifications (profile_id, type, title, body, payload)
+  select
+    c.student_id,
+    'recordatorio_pago',
+    v_titulo,
+    v_cuerpo_prefijo || '$' || to_char(round(sum(c.amount_usd - c.paid_usd), 2), 'FM999990.00')
+      || '. Entra a Mis Pagos para ver el monto en Bs. BCV y reportar tu capture.',
+    jsonb_build_object('period_month', v_periodo, 'day', v_dia)
+  from public.student_charges c
+  where c.period_month <= v_periodo
+    and c.status in ('pendiente', 'abonado')
+    and (c.amount_usd - c.paid_usd) > 0.01
+  group by c.student_id;
+end;
+$$;
+
+revoke execute on function public.fn_ciclo_recordatorios_mensualidad() from public, anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule(
+      'ciclo-recordatorios-mensualidad-zr',
+      '30 13 * * *', -- 9:30 a.m. hora Caracas
+      $cron$ select public.fn_ciclo_recordatorios_mensualidad(); $cron$
+    );
+  end if;
+exception when others then
+  -- Si pg_cron no está activo en local/staging, continúa sin romper la migración
+  null;
+end $$;
+
+grant select, insert, update, delete on public.exchange_rates to authenticated;
+grant select, insert, update, delete on public.payment_accounts to authenticated;
+grant select, insert, update, delete on public.student_billing_profiles to authenticated;
+grant select, insert, update, delete on public.student_charges to authenticated;
+grant select, insert, update, delete on public.payment_reports to authenticated;

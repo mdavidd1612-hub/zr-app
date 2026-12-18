@@ -16,7 +16,7 @@ import { ComunicadosLibroModal } from '@/components/comunicados/ComunicadosLibro
 import { ACTUALIZACION_OBLIGATORIA } from '@/lib/version'
 import { esErrorDeRed } from '@/lib/offline-unidades'
 import {
-  IconoInicio, IconoPerfil, IconoBirrete, IconoDuda, IconoNotas, IconoComunicado,
+  IconoInicio, IconoPerfil, IconoBirrete, IconoDuda, IconoNotas, IconoComunicado, IconoFinanzas,
 } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
@@ -42,17 +42,18 @@ import type { UserRole } from '@/lib/types'
 const NAV: ItemBarra[] = [
   // Barra de 5 (19-nov-2026, propuesta E): "Mi módulo" (con Malla y Mi
   // progreso como pestañas) se abre desde una tarjeta de Inicio.
-  { href: '/',          label: 'Inicio',    Icono: IconoInicio, tambienEn: ['/clases', '/malla', '/progreso', '/comunicados'] },
+  { href: '/',          label: 'Inicio',    Icono: IconoInicio, tambienEn: ['/clases', '/malla', '/progreso', '/comunicados', '/pagos'] },
   { href: '/unidades',  label: 'Unidades',  Icono: IconoBirrete, tambienEn: ['/examenes', '/descargas', '/calendario'] },
   { href: '/notas',     label: 'Notas',     Icono: IconoNotas },
   { href: '/dudas',     label: 'Dudas',     Icono: IconoDuda },
   { href: '/perfil',    label: 'Perfil',    Icono: IconoPerfil },
 ]
 
-// En PC (barra lateral) y menú ☰ se ofrece también acceso directo a Avisos
+// En PC (barra lateral) y menú ☰ se ofrece también acceso directo a Avisos y Mis Pagos
 // sin romper el límite de 5 botones en la píldora móvil.
 const TODAS_ESTUDIANTE: ItemBarra[] = [
   { ...NAV[0], grupo: 'General' },
+  { href: '/pagos', label: 'Mis pagos', Icono: IconoFinanzas, grupo: 'General' },
   { href: '/comunicados', label: 'Avisos', Icono: IconoComunicado, grupo: 'General' },
   { ...NAV[1], grupo: 'Mi formación' },
   { ...NAV[2], grupo: 'Mi formación' },
@@ -279,7 +280,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   const rutaPermitidaSiBloqueado =
-    pathname === '/' || pathname.startsWith('/perfil') || pathname === '/completar-perfil' || pathname === '/aceptar-terminos'
+    pathname === '/' || pathname === '/pagos' || pathname.startsWith('/perfil') || pathname === '/completar-perfil' || pathname === '/aceptar-terminos'
 
   // Al entrar a Inicio bloqueado, el mensaje sale una vez por sesión; si toca
   // una sección en gris (o llega a una ruta bloqueada), sale siempre.
@@ -328,7 +329,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
 
   const todasVista = noSolvente
-    ? TODAS_ESTUDIANTE.map((i) => (i.href === '/' || i.href === '/perfil' ? i : { ...i, bloqueado: true }))
+    ? TODAS_ESTUDIANTE.map((i) => (i.href === '/' || i.href === '/pagos' || i.href === '/perfil' ? i : { ...i, bloqueado: true }))
     : TODAS_ESTUDIANTE
 
   return (

@@ -1,6 +1,7 @@
 'use client'
 
-import { IconoAviso } from '@/components/ui/Iconos'
+import Link from 'next/link'
+import { IconoAviso, IconoFinanzas } from '@/components/ui/Iconos'
 
 /**
  * Avisos para el estudiante bloqueado por solvencia (pedido del coordinador,
@@ -34,6 +35,14 @@ export function ModalNoSolvente({ whatsapp, onEntendido }: { whatsapp: string | 
           <p className="text-sm leading-relaxed text-zr-text-muted">{MENSAJE_NO_SOLVENTE}</p>
         </div>
         <div className="space-y-2.5">
+          <Link
+            href="/pagos"
+            onClick={onEntendido}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-zr-blue text-sm font-bold text-white"
+          >
+            <IconoFinanzas size={18} />
+            <span>Ir a Mis Pagos y reportar abono</span>
+          </Link>
           {whatsapp && (
             <a
               href={enlaceWhatsApp(whatsapp)}
@@ -66,13 +75,17 @@ export function BannerNoSolvente({ whatsapp }: { whatsapp: string | null }) {
     >
       <IconoAviso size={18} className="mt-0.5 shrink-0" />
       <p className="text-xs leading-snug">
-        <span className="font-bold">Pago pendiente.</span> Por favor comunícate con administración
+        <span className="font-bold">Pago pendiente.</span>{' '}
+        <Link href="/pagos" className="font-bold underline">
+          Entra a Mis Pagos para reportar tu capture
+        </Link>
         {whatsapp ? (
           <>
-            {' '}a este contacto:{' '}
+            {' '}o{' '}
             <a href={enlaceWhatsApp(whatsapp)} target="_blank" rel="noopener noreferrer" className="font-bold underline">
-              escribir por WhatsApp
+              escribe por WhatsApp
             </a>
+            .
           </>
         ) : '.'}
       </p>

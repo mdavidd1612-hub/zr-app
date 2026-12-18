@@ -10,7 +10,7 @@ import { TarjetaHero } from '@/components/ui/TarjetaHero'
 import { CASOS, diaSemanaISO, lunesDeLaSemana, fechaISO } from '@/lib/casos-fase0'
 import { leerSimulacionSabado } from '@/lib/demo-sabado'
 import { CASOS_HABILITADO } from '@/lib/flags'
-import { IconoCarnet, IconoCheck, IconoCalendario, IconoDocumento, IconoBirrete, IconoDescarga } from '@/components/ui/Iconos'
+import { IconoCarnet, IconoCheck, IconoCalendario, IconoDocumento, IconoBirrete, IconoDescarga, IconoFinanzas } from '@/components/ui/Iconos'
 import { saludoCercano } from '@/lib/saludo'
 import { esAdmin } from '@/lib/auth-helpers'
 import { leerCohorteVistaRecorridoCookie, leerModuloVistaRecorridoCookie } from '@/lib/vista-recorrido'
@@ -491,6 +491,18 @@ export default function Inicio() {
                 <span>
                   Sin conexión{descargasLocales.length > 0 ? ` (${descargasLocales.length})` : ''}
                 </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/pagos')}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                  noSolvente
+                    ? 'border-zr-error/60 bg-zr-error/20 text-white'
+                    : 'border-white/15 bg-zr-surface/80 text-zr-text hover:border-zr-blue/50'
+                }`}
+              >
+                <IconoFinanzas size={18} className={noSolvente ? 'text-white' : 'text-zr-blue-light'} />
+                <span>Mis Pagos</span>
               </button>
             </div>
             {virtual && (

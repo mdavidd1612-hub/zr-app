@@ -4825,6 +4825,240 @@ export type Database = {
           },
         ]
       }
+      exchange_rates: {
+        Row: {
+          rate_date: string
+          usd_to_ves: number
+          source: string
+          updated_at: string
+        }
+        Insert: {
+          rate_date: string
+          usd_to_ves: number
+          source?: string
+          updated_at?: string
+        }
+        Update: {
+          rate_date?: string
+          usd_to_ves?: number
+          source?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payment_accounts: {
+        Row: {
+          id: string
+          channel: string
+          label: string
+          bank_name: string | null
+          account_holder: string | null
+          rif_or_id: string | null
+          phone_or_account: string | null
+          instructions: string | null
+          currency: string
+          is_active: boolean
+          sort_order: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          channel: string
+          label: string
+          bank_name?: string | null
+          account_holder?: string | null
+          rif_or_id?: string | null
+          phone_or_account?: string | null
+          instructions?: string | null
+          currency?: string
+          is_active?: boolean
+          sort_order?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          channel?: string
+          label?: string
+          bank_name?: string | null
+          account_holder?: string | null
+          rif_or_id?: string | null
+          phone_or_account?: string | null
+          instructions?: string | null
+          currency?: string
+          is_active?: boolean
+          sort_order?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
+      student_billing_profiles: {
+        Row: {
+          student_id: string
+          monthly_fee_usd: number
+          cashea_mode_enabled: boolean
+          punctuality_level: number
+          on_time_payments_count: number
+          notes: string | null
+          updated_at: string
+        }
+        Insert: {
+          student_id: string
+          monthly_fee_usd?: number
+          cashea_mode_enabled?: boolean
+          punctuality_level?: number
+          on_time_payments_count?: number
+          notes?: string | null
+          updated_at?: string
+        }
+        Update: {
+          student_id?: string
+          monthly_fee_usd?: number
+          cashea_mode_enabled?: boolean
+          punctuality_level?: number
+          on_time_payments_count?: number
+          notes?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      student_charges: {
+        Row: {
+          id: string
+          student_id: string
+          period_month: string
+          charge_type: string
+          concept: string
+          amount_usd: number
+          paid_usd: number
+          due_date: string | null
+          installment_number: number | null
+          total_installments: number | null
+          status: string
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          student_id: string
+          period_month: string
+          charge_type?: string
+          concept: string
+          amount_usd: number
+          paid_usd?: number
+          due_date?: string | null
+          installment_number?: number | null
+          total_installments?: number | null
+          status?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          student_id?: string
+          period_month?: string
+          charge_type?: string
+          concept?: string
+          amount_usd?: number
+          paid_usd?: number
+          due_date?: string | null
+          installment_number?: number | null
+          total_installments?: number | null
+          status?: string
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payment_reports: {
+        Row: {
+          id: string
+          student_id: string
+          charge_id: string | null
+          period_month: string
+          payment_type: string
+          concept: string | null
+          payment_channel: string
+          destination_account_id: string | null
+          destination_account_label: string | null
+          origin_bank: string | null
+          reference_number: string | null
+          payment_date: string
+          bcv_rate_applied: number
+          original_currency: string
+          reported_amount_ves: number
+          reported_amount_usd: number
+          approved_amount_ves: number | null
+          approved_amount_usd: number | null
+          receipt_path: string | null
+          status: string
+          rejection_reason: string | null
+          admin_notes: string | null
+          created_by: string | null
+          reviewed_by: string | null
+          reviewed_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          student_id: string
+          charge_id?: string | null
+          period_month: string
+          payment_type?: string
+          concept?: string | null
+          payment_channel: string
+          destination_account_id?: string | null
+          destination_account_label?: string | null
+          origin_bank?: string | null
+          reference_number?: string | null
+          payment_date: string
+          bcv_rate_applied: number
+          original_currency?: string
+          reported_amount_ves?: number
+          reported_amount_usd?: number
+          approved_amount_ves?: number | null
+          approved_amount_usd?: number | null
+          receipt_path?: string | null
+          status?: string
+          rejection_reason?: string | null
+          admin_notes?: string | null
+          created_by?: string | null
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          student_id?: string
+          charge_id?: string | null
+          period_month?: string
+          payment_type?: string
+          concept?: string | null
+          payment_channel?: string
+          destination_account_id?: string | null
+          destination_account_label?: string | null
+          origin_bank?: string | null
+          reference_number?: string | null
+          payment_date?: string
+          bcv_rate_applied?: number
+          original_currency?: string
+          reported_amount_ves?: number
+          reported_amount_usd?: number
+          approved_amount_ves?: number | null
+          approved_amount_usd?: number | null
+          receipt_path?: string | null
+          status?: string
+          rejection_reason?: string | null
+          admin_notes?: string | null
+          created_by?: string | null
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       v_assignment_status: {
@@ -5286,6 +5520,16 @@ export type Database = {
       }
     }
     Functions: {
+      aprobar_reporte_pago: {
+        Args: {
+          p_report_id: string
+          p_approved_usd: number
+          p_approved_ves: number
+          p_bcv_rate: number
+          p_admin_notes?: string | null
+        }
+        Returns: Json
+      }
       a_romano: { Args: { n: number }; Returns: string }
       admin_ve_cohorte: { Args: { p_cohort_id: string }; Returns: boolean }
       admin_ve_estudiante: { Args: { p_student_id: string }; Returns: boolean }

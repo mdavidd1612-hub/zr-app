@@ -87,6 +87,8 @@ export function Select({
     return () => window.removeEventListener('keydown', alTeclear, true)
   }, [abierto])
 
+  const enZRCash = typeof document !== 'undefined' && Boolean(document.querySelector('.zrcash-scope'))
+
   return (
     <>
       <button
@@ -108,7 +110,9 @@ export function Select({
 
       {abierto && typeof document !== 'undefined' && createPortal(
         <div
-          className="zr-backdrop-in fixed inset-0 z-[120] flex items-center justify-center bg-black/60 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))]"
+          className={`zr-backdrop-in fixed inset-0 z-[120] flex items-center justify-center bg-black/60 px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))] ${
+            enZRCash ? 'zrcash-scope' : ''
+          }`}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()
@@ -117,7 +121,11 @@ export function Select({
         >
           <div
             role="listbox"
-            className="max-h-[70dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/15 bg-zr-surface/95 p-2 shadow-[0_16px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+            className={`max-h-[70dvh] w-full max-w-md overflow-y-auto rounded-2xl border p-2 shadow-[0_16px_48px_rgba(0,0,0,0.45)] backdrop-blur-xl ${
+              enZRCash
+                ? 'border-[#E4E4E7] bg-white text-[#111111]'
+                : 'border-white/15 bg-zr-surface/95'
+            }`}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
           >
@@ -137,12 +145,18 @@ export function Select({
                     onChange({ target: { value: o.value } })
                     setAbierto(false)
                   }}
-                  className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left text-sm transition-colors hover:bg-white/5 disabled:opacity-40 ${
-                    elegida ? 'bg-zr-blue/15 font-bold text-zr-text' : 'font-medium text-zr-text'
+                  className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-left text-sm transition-colors disabled:opacity-40 ${
+                    enZRCash
+                      ? elegida
+                        ? 'bg-[#FFE600] font-extrabold text-[#111111]'
+                        : 'font-medium text-[#111111] hover:bg-[#F5F5F0]'
+                      : elegida
+                        ? 'bg-zr-blue/15 font-bold text-zr-text hover:bg-white/5'
+                        : 'font-medium text-zr-text hover:bg-white/5'
                   } ${o.value === '' ? 'text-zr-text-muted' : ''}`}
                 >
                   <span className="min-w-0 break-words">{o.etiqueta}</span>
-                  {elegida && <span className="shrink-0 text-zr-blue-mid">✓</span>}
+                  {elegida && <span className={`shrink-0 font-black ${enZRCash ? 'text-[#111111]' : 'text-zr-blue-mid'}`}>✓</span>}
                 </button>
               )
             })}

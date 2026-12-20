@@ -34,6 +34,8 @@ export interface ItemBarra {
   /** Otras rutas en las que esta sección cuenta como activa (p. ej. "Mi módulo"
    *  del profesor también en Notas, Dudas y Feedback, que son sus pestañas). */
   tambienEn?: string[]
+  /** Distintivo visual amarillo-negro para ZR Cash (Finanzas / Mis Pagos). */
+  variante?: 'zrcash'
 }
 
 interface Props {
@@ -139,6 +141,7 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
               {todasLasSecciones.map((s, i) => {
                 const on = activo(s.href)
                 const grupoNuevo = s.grupo && s.grupo !== todasLasSecciones[i - 1]?.grupo
+                const esCash = s.variante === 'zrcash'
                 return (
                   <div key={s.href}>
                     {grupoNuevo && (
@@ -149,12 +152,27 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
                     <button
                       onClick={() => router.push(s.href)}
                       className={`flex w-full items-center gap-3 rounded-lg px-3 py-3.5 text-left transition-colors ${
-                        on ? 'bg-zr-blue/15 text-zr-blue' : 'text-zr-text active:bg-zr-border/40'
+                        esCash
+                          ? on
+                            ? 'bg-[#FFE600] font-extrabold text-[#111111] shadow-sm'
+                            : 'border border-[#FFE600]/45 bg-[#FFE600]/14 font-bold text-[#FFE600]'
+                          : on
+                            ? 'bg-zr-blue/15 text-zr-blue'
+                            : 'text-zr-text active:bg-zr-border/40'
                       }`}
                     >
                       <s.Icono size={20} />
-                      <span className="text-base font-medium">{s.label}</span>
-                      {on && <span className="ml-auto text-xs font-bold uppercase tracking-wider">Aquí</span>}
+                      <span className="text-base font-semibold">{s.label}</span>
+                      {esCash && !on && (
+                        <span className="ml-auto rounded-md bg-[#FFE600] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#111111]">
+                          CASH
+                        </span>
+                      )}
+                      {on && (
+                        <span className={`ml-auto text-xs font-bold uppercase tracking-wider ${esCash ? 'text-[#111111]' : ''}`}>
+                          Aquí
+                        </span>
+                      )}
                     </button>
                   </div>
                 )
@@ -194,10 +212,18 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
             iguales (`flex-1 min-w-0`) en vez de un ancho fijo, así nunca se
             desborda sin importar cuántas secciones tenga cada rol ni qué tan
             angosto sea el teléfono. */}
-        <div className="mx-auto w-full max-w-full rounded-[28px] border border-white/15 bg-white/10 px-1.5 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-md">
+        <div
+          className={`mx-auto w-full max-w-full rounded-[28px] border px-1.5 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-md transition-colors ${
+            pathname === '/finanzas' || pathname.startsWith('/finanzas/') || pathname === '/pagos' || pathname.startsWith('/pagos/')
+              ? 'border-[#FFE600]/35 bg-[#111111]/92 text-white'
+              : 'border-white/15 bg-white/10'
+          }`}
+        >
           <div className="flex w-full items-center gap-0.5">
             {items.map((item) => {
               const on = activo(item.href)
+              const esCash = item.variante === 'zrcash'
+              const enModoCash = pathname === '/finanzas' || pathname.startsWith('/finanzas/') || pathname === '/pagos' || pathname.startsWith('/pagos/')
               return (
                 <button
                   key={item.href}
@@ -207,9 +233,17 @@ export function BarraFlotante({ items, todasLasSecciones, deslizable = false, al
                   className={`flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1.5 transition-all duration-300 ${
                     item.bloqueado
                       ? 'text-zr-text-muted/40 grayscale'
-                      : on
-                        ? 'bg-zr-blue/20 text-zr-blue'
-                        : 'text-zr-text-muted active:bg-white/10'
+                      : esCash
+                        ? on
+                          ? 'bg-[#FFE600] text-[#111111] font-extrabold'
+                          : 'bg-[#FFE600]/18 text-[#FFE600]'
+                        : on
+                          ? enModoCash
+                            ? 'bg-[#FFE600] text-[#111111]'
+                            : 'bg-zr-blue/20 text-zr-blue'
+                          : enModoCash
+                            ? 'text-white/70 active:bg-white/10'
+                            : 'text-zr-text-muted active:bg-white/10'
                   }`}
                 >
                   <item.Icono size={20} />

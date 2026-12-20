@@ -73,7 +73,7 @@ const ACCESOS_DIRECCION = [
 const ACCESO_PERSONAL = { href: '/personal', titulo: 'Personal', sub: 'Crear y gestionar cuentas del personal', Icono: IconoPersonal }
 
 const ACCESOS_FINANZAS = [
-  { href: '/finanzas',              titulo: 'Finanzas',                   sub: 'Inscripción y mensualidad por estudiante', Icono: IconoFinanzas },
+  { href: '/finanzas',              titulo: 'ZR Cash · Finanzas',         sub: 'Pagos BCV, captures, solvencia y cuotas 0%', Icono: IconoFinanzas },
   { href: '/zr-coffee/refrigerios', titulo: 'Estadísticas de refrigerios', sub: 'Entregas, consumo y reportes de ZR Coffee', Icono: IconoTaza },
 ]
 
@@ -602,28 +602,46 @@ function GrupoAccesos({
     <ContenedorSeccion numero={numero} titulo={titulo} delay={delay}>
       {descripcion && <p className="text-sm text-zr-text-muted">{descripcion}</p>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {accesos.map((a) => (
-          <button
-            key={a.href}
-            onClick={() => {
-              if (a.vista && a.vista !== 'vendedor' && alElegirVista) {
-                alElegirVista(a.vista, a.href)
-                return
+        {accesos.map((a) => {
+          const esFinanzas = a.href === '/finanzas' && !a.vista
+          return (
+            <button
+              key={`${a.href}-${a.vista ?? ''}`}
+              onClick={() => {
+                if (a.vista && a.vista !== 'vendedor' && alElegirVista) {
+                  alElegirVista(a.vista, a.href)
+                  return
+                }
+                if (a.vista) activarVistaRecorrido(a.vista)
+                router.push(a.href)
+              }}
+              className={
+                esFinanzas
+                  ? 'group flex w-full items-center gap-4 rounded-[20px] border border-[#FFE600] bg-[#FFE600] p-5 text-left text-[#111111] shadow-[0_10px_28px_-10px_rgba(255,230,0,0.45)] transition-all hover:-translate-y-0.5 hover:bg-[#FFD900]'
+                  : 'zr-card zr-card-interactive flex w-full items-center gap-4 p-5 text-left'
               }
-              if (a.vista) activarVistaRecorrido(a.vista)
-              router.push(a.href)
-            }}
-            className="zr-card zr-card-interactive flex w-full items-center gap-4 p-5 text-left"
-          >
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-zr-border text-zr-blue">
-              <a.Icono size={20} />
-            </div>
-            <div className="min-w-0">
-              <p className="text-base font-semibold text-zr-text">{a.titulo}</p>
-              <p className="mt-0.5 text-sm text-zr-text-muted">{a.sub}</p>
-            </div>
-          </button>
-        ))}
+            >
+              {esFinanzas ? (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#111111]/15 bg-[#111111]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icon-zr-cash-192.png" alt="" width={44} height={44} className="h-full w-full object-cover" />
+                </div>
+              ) : (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-zr-border text-zr-blue">
+                  <a.Icono size={20} />
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className={`text-base font-extrabold ${esFinanzas ? 'text-[#111111]' : 'font-semibold text-zr-text'}`}>
+                  {a.titulo}
+                </p>
+                <p className={`mt-0.5 text-sm ${esFinanzas ? 'font-medium text-[#111111]/75' : 'text-zr-text-muted'}`}>
+                  {a.sub}
+                </p>
+              </div>
+            </button>
+          )
+        })}
       </div>
     </ContenedorSeccion>
   )

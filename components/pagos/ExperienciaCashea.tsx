@@ -297,34 +297,32 @@ export function ExperienciaCashea({
 
   return (
     <section
-      aria-label="Experiencia de cuotas Cashea ZR Mecademy"
-      className="w-full min-w-0 overflow-hidden rounded-[28px] border-2 border-[#FFE600]/60 bg-[#F6F6F2] text-[#111111] shadow-[0_20px_50px_rgba(0,0,0,0.45)] transition-all font-['Plus_Jakarta_Sans','Poppins','Montserrat',var(--font-raleway),sans-serif]"
+      aria-label="Experiencia de cuotas ZR Cash"
+      className="w-full min-w-0 overflow-hidden rounded-[28px] border border-[#111111]/12 bg-white text-[#111111] shadow-[0_14px_38px_-14px_rgba(17,17,17,0.12)] transition-all font-['Plus_Jakarta_Sans','Poppins','Montserrat',var(--font-raleway),sans-serif]"
     >
       {/* =====================================================================
-          A) HERO / HEADER AMARILLO CASHEA (#FFE600) + CLUB CASHEA ZR
+          A) HERO / HEADER AMARILLO (#FFE600) + CLUB ZR CASH
          ===================================================================== */}
       <div className="bg-[#FFE600] px-4 pt-5 pb-6 text-[#111111] sm:px-6 sm:pt-6">
-        {/* Marca superior: wordmark cashea + × ZR Mecademy + pill 0% INTERÉS */}
+        {/* Marca superior: logo clonado ZR Cash + pill 0% INTERÉS */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <div className="inline-flex items-center gap-1.5 select-none">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#111111] text-[#FFE600] shadow-xs">
-                <svg
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                  aria-hidden="true"
-                  className="h-4.5 w-4.5"
-                >
-                  <path d="M11.6 1.8a.75.75 0 0 1 .69.96L10.8 7.5h4.2a.75.75 0 0 1 .59 1.21l-7.4 9.1a.75.75 0 0 1-1.28-.71l1.65-5.1H4.7a.75.75 0 0 1-.6-1.2l6.9-8.72a.75.75 0 0 1 .6-.28Z" />
-                </svg>
-              </span>
-              <span className="text-2xl sm:text-[28px] font-black tracking-[-0.05em] lowercase leading-none text-[#111111]">
-                cashea
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-2 select-none">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icon-zr-cash-192.png"
+                alt=""
+                width={34}
+                height={34}
+                className="h-8.5 w-8.5 rounded-xl ring-1 ring-[#111111]/20 shadow-xs"
+              />
+              <span className="text-2xl font-black leading-none tracking-[-0.04em] text-[#111111] sm:text-[26px]">
+                ZR <span className="rounded-lg bg-[#111111] px-2 py-0.5 text-lg text-[#FFE600]">Cash</span>
               </span>
             </div>
 
-            <span className="inline-flex items-center rounded-full bg-[#111111] px-2.5 py-1 text-[11px] font-extrabold tracking-tight text-[#FFE600]">
-              × ZR Mecademy
+            <span className="inline-flex items-center rounded-full bg-[#111111]/12 px-2.5 py-1 text-[11px] font-extrabold tracking-tight text-[#111111]">
+              Plan Cuotas
             </span>
           </div>
 

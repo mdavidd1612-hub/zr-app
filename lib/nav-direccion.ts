@@ -61,7 +61,7 @@ export const NAV_SUPER: ItemBarra[] = [
   NAV[3],
 ]
 
-const FINANZAS: ItemBarra = { href: '/finanzas', label: 'Finanzas', Icono: IconoFinanzas, grupo: 'Administración' }
+const FINANZAS: ItemBarra = { href: '/finanzas', label: 'Finanzas', Icono: IconoFinanzas, grupo: 'Administración', variante: 'zrcash' }
 const REFRIGERIOS_STATS: ItemBarra = { href: '/zr-coffee/refrigerios', label: 'Refrigerios (stats)', Icono: IconoTaza, grupo: 'Administración' }
 const COMUNICADOS: ItemBarra = { href: '/comunicados', label: 'Comunicados', Icono: IconoComunicado, grupo: 'Dirección académica' }
 const MI_REFRIGERIO: ItemBarra = { href: '/refrigerio', label: 'Mi refrigerio', Icono: IconoTaza, grupo: 'General' }

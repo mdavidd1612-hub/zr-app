@@ -56,35 +56,41 @@ export function BarraLateral({ items, alTocarBloqueado }: { items: ItemBarra[]; 
     const extra = items.find((i) => i.href === href)?.tambienEn ?? []
     return [href, ...extra].some(coincide)
   }
+  const enZRCash = pathname === '/finanzas' || pathname.startsWith('/finanzas/') || pathname === '/pagos' || pathname.startsWith('/pagos/')
 
   return (
-    // `data-tour-target="tour-nav"` (bug real de producción, reportado por
-    // el coordinador): el tour apunta a esta misma clave para resaltar
-    // "cómo moverte por la app" -- antes solo la tenía el `<nav>` de
-    // BarraFlotante (la píldora del teléfono), que en escritorio sigue
-    // existiendo en el DOM con `lg:hidden` (oculto, no desmontado). Tour.tsx
-    // encontraba ESE elemento oculto, medía un rectángulo de 0x0 en la
-    // esquina superior izquierda y lo mostraba como si fuera el resaltado
-    // real -- "aparece en una esquina y no selecciona nada". No se repite el
-    // mismo `id` en los dos (un id duplicado en el HTML es inválido y
-    // `getElementById` devolvería siempre el primero en el DOM sin
-    // importar cuál es el visible -- habría roto el teléfono en vez de
-    // arreglar la computadora). Con el mismo `data-tour-target` en ambos,
-    // Tour.tsx elige el que de verdad se ve en cada tamaño de pantalla.
     <aside
       data-tour-target="tour-nav"
-      className={`sticky top-0 hidden h-dvh shrink-0 flex-col gap-1 overflow-y-auto border-r border-zr-border bg-zr-surface/40 py-6 transition-[width] duration-200 lg:flex print:hidden ${
+      className={`sticky top-0 hidden h-dvh shrink-0 flex-col gap-1 overflow-y-auto border-r py-6 transition-[width,background-color,border-color] duration-250 lg:flex print:hidden ${
+        enZRCash
+          ? 'border-[#27272A] bg-[#111111] text-white'
+          : 'border-zr-border bg-zr-surface/40'
+      } ${
         colapsada ? 'w-[72px] px-2' : 'w-60 px-3 xl:w-64'
       }`}
     >
       <div className={`flex items-center pb-4 ${colapsada ? 'justify-center' : 'justify-between px-3'}`}>
-        {!colapsada && <p className="zr-display text-xl text-zr-text">ZR App V {APP_VERSION}</p>}
+        {!colapsada && (
+          enZRCash ? (
+            <div className="flex items-center gap-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icon-zr-cash-192.png" alt="" width={26} height={26} className="h-6.5 w-6.5 rounded-lg" />
+              <p className="zr-display text-xl text-white">
+                ZR <span className="rounded-md bg-[#FFE600] px-1.5 py-0.5 text-base font-black text-[#111111]">Cash</span>
+              </p>
+            </div>
+          ) : (
+            <p className="zr-display text-xl text-zr-text">ZR App V {APP_VERSION}</p>
+          )
+        )}
         <button
           onClick={alternar}
           title={colapsada ? 'Expandir menú' : 'Recoger menú'}
           aria-label={colapsada ? 'Expandir menú' : 'Recoger menú'}
           aria-expanded={!colapsada}
-          className="flex size-9 shrink-0 items-center justify-center rounded-lg text-zr-text-muted transition-colors hover:bg-white/5 hover:text-zr-text"
+          className={`flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/10 ${
+            enZRCash ? 'text-zinc-400 hover:text-white' : 'text-zr-text-muted hover:text-zr-text'
+          }`}
         >
           <IconoChevron size={18} className={colapsada ? '-rotate-90' : 'rotate-90'} />
         </button>
@@ -93,16 +99,17 @@ export function BarraLateral({ items, alTocarBloqueado }: { items: ItemBarra[]; 
       <nav className="flex flex-col gap-1">
         {items.map((item, i) => {
           const on = activo(item.href)
+          const esCash = item.variante === 'zrcash'
           const grupoNuevo = item.grupo && item.grupo !== items[i - 1]?.grupo
           return (
             <div key={item.href}>
               {grupoNuevo && (
                 colapsada ? (
-                  // Recogida: no cabe el texto del grupo, se marca con una
-                  // rayita (salvo el primero) para no perder la separación.
-                  i > 0 && <div className="mx-2 my-2 border-t border-zr-border/60" />
+                  i > 0 && <div className={`mx-2 my-2 border-t ${enZRCash ? 'border-zinc-800' : 'border-zr-border/60'}`} />
                 ) : (
-                  <p className={`truncate px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-zr-text-muted/70 ${i === 0 ? '' : 'pt-3'}`}>
+                  <p className={`truncate px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider ${
+                    enZRCash ? 'text-zinc-500' : 'text-zr-text-muted/70'
+                  } ${i === 0 ? '' : 'pt-3'}`}>
                     {item.grupo}
                   </p>
                 )
@@ -112,30 +119,49 @@ export function BarraLateral({ items, alTocarBloqueado }: { items: ItemBarra[]; 
                 aria-current={on ? 'page' : undefined}
                 aria-disabled={item.bloqueado || undefined}
                 title={colapsada ? item.label : undefined}
-                className={`flex w-full items-center gap-3 rounded-xl py-3 text-left transition-colors ${
+                className={`flex w-full items-center gap-3 rounded-xl py-3 text-left transition-all ${
                   colapsada ? 'justify-center px-0' : 'px-3'
                 } ${
                   item.bloqueado
                     ? 'text-zr-text-muted/40 grayscale'
-                    : on
-                      ? 'bg-zr-blue/15 text-zr-blue'
-                      : 'text-zr-text-muted hover:bg-white/5 hover:text-zr-text'
+                    : esCash
+                      ? on
+                        ? 'bg-[#FFE600] font-extrabold text-[#111111] shadow-md shadow-[#FFE600]/15'
+                        : 'border border-[#FFE600]/45 bg-[#FFE600]/14 font-bold text-[#FFE600] hover:bg-[#FFE600] hover:text-[#111111]'
+                      : on
+                        ? enZRCash
+                          ? 'bg-white/10 text-[#FFE600]'
+                          : 'bg-zr-blue/15 text-zr-blue'
+                        : enZRCash
+                          ? 'text-zinc-300 hover:bg-white/8 hover:text-white'
+                          : 'text-zr-text-muted hover:bg-white/5 hover:text-zr-text'
                 }`}
               >
                 <item.Icono size={20} />
-                {!colapsada && <span className="truncate text-sm font-semibold">{item.label}</span>}
+                {!colapsada && (
+                  <>
+                    <span className="truncate text-sm font-semibold">{item.label}</span>
+                    {esCash && !on && (
+                      <span className="ml-auto shrink-0 rounded bg-[#FFE600] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#111111]">
+                        CASH
+                      </span>
+                    )}
+                  </>
+                )}
               </button>
             </div>
           )
         })}
       </nav>
 
-      <div className="mt-auto border-t border-zr-border/60 pt-3">
+      <div className={`mt-auto border-t pt-3 ${enZRCash ? 'border-zinc-800' : 'border-zr-border/60'}`}>
         <button
           type="button"
           onClick={() => setBugAbierto(true)}
           title={colapsada ? 'Reportar un problema' : undefined}
-          className={`flex w-full items-center gap-3 rounded-xl py-3 text-left text-zr-text-muted transition-colors hover:bg-white/5 hover:text-zr-text ${
+          className={`flex w-full items-center gap-3 rounded-xl py-3 text-left transition-colors hover:bg-white/5 ${
+            enZRCash ? 'text-zinc-400 hover:text-white' : 'text-zr-text-muted hover:text-zr-text'
+          } ${
             colapsada ? 'justify-center px-0' : 'px-3'
           }`}
         >

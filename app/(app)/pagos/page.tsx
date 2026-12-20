@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Encabezado, Regla } from '@/components/ui/Editorial'
 import { BotonVolver } from '@/components/ui/BotonVolver'
 import { Select } from '@/components/ui/Select'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
+import { SplashZRCash } from '@/components/ui/SplashZRCash'
 import {
   IconoAviso,
   IconoCamara,
@@ -512,7 +512,14 @@ export default function MisPagosPage() {
     await cargarDatos()
   }
 
-  if (cargando) return <PantallaEsqueleto />
+  if (cargando) {
+    return (
+      <div className="zrcash-scope min-h-dvh bg-[#F5F5F0]">
+        <SplashZRCash />
+        <PantallaEsqueleto />
+      </div>
+    )
+  }
 
   const cuotasCasheaMes: CuotaCasheaReal[] = cargosMesActual
     .filter((c) => c.charge_type === 'cuota_cashea')
@@ -529,49 +536,48 @@ export default function MisPagosPage() {
     }))
 
   return (
-    <div
-      className={`min-h-dvh space-y-6 px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))] transition-colors duration-300 ${
-        pestana === 'cashea' ? 'bg-[#111111]' : 'bg-zr-bg'
-      }`}
-    >
+    <div className="zrcash-scope min-h-dvh space-y-6 bg-[#F5F5F0] px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))] text-[#111111]">
+      <SplashZRCash />
       <BotonVolver href="/" />
 
-      {pestana !== 'cashea' ? (
-        <>
-          <Encabezado
-            sobretitulo={programaNombre ? `Finanzas · ${programaNombre}` : 'Mi estado de cuenta'}
-            titulo="Mis pagos"
-            descripcion="Consulta tu mensualidad en dólares y bolívares a tasa oficial BCV, revisa tus abonos y envía tu capture."
-          />
-          <Regla delay={50} />
-        </>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#FFE600] text-lg font-black text-[#111111]">
-              c
-            </span>
-            <div>
-              <p className="font-['Plus_Jakarta_Sans','Montserrat',var(--font-raleway),sans-serif] text-xl font-black tracking-[-0.04em] text-white">
-                cashea <span className="text-xs font-bold tracking-normal text-[#FFE600]">× ZR Mecademy</span>
+      {/* Header oficial ZR Cash (Amarillo #FFE600, Negro #111111 y Blanco) */}
+      <header className="overflow-hidden rounded-[26px] border border-[#111111]/12 bg-[#FFE600] p-5 text-[#111111] shadow-[0_12px_32px_-12px_rgba(17,17,17,0.18)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon-zr-cash-192.png"
+              alt="ZR Cash"
+              width={48}
+              height={48}
+              className="h-12 w-12 shrink-0 rounded-2xl ring-2 ring-[#111111]/15 shadow-xs"
+            />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="zr-display text-2xl font-black tracking-[-0.03em] text-[#111111] sm:text-3xl">
+                  ZR <span className="rounded-xl bg-[#111111] px-2.5 py-0.5 text-xl text-[#FFE600] sm:text-2xl">Cash</span>
+                </h1>
+              </div>
+              <p className="mt-1 truncate text-xs font-bold text-[#111111]/75">
+                {programaNombre ? programaNombre : 'Pagos, Tasa BCV y Cuotas 0%'}
               </p>
-              <p className="text-[11px] font-medium text-zinc-400">Estudia hoy, paga en cuotas sin interés</p>
             </div>
           </div>
           <BadgeNivelCashea nivel={nivelPuntualidad} size="md" />
         </div>
-      )}
+      </header>
 
       {esVistaAdmin && (
-        <div className="rounded-xl border border-zr-blue/40 bg-zr-blue/10 px-4 py-3 text-xs text-zr-text">
-          <span className="font-bold text-zr-blue-light">Vista de prueba:</span> Estás previsualizando la experiencia financiera del estudiante{' '}
-          <span className="font-semibold">{nombreEstudiante}</span> ({cedulaEstudiante}).
+        <div className="rounded-2xl border border-[#111111]/15 bg-white px-4 py-3 text-xs text-[#111111] shadow-2xs">
+          <span className="rounded bg-[#FFE600] px-1.5 py-0.5 font-black text-[#111111]">Vista de prueba</span>{' '}
+          Estás previsualizando <strong>ZR Cash</strong> del estudiante{' '}
+          <span className="font-bold">{nombreEstudiante}</span> ({cedulaEstudiante}).
         </div>
       )}
 
       {mensajeExito && (
-        <div className="flex items-start gap-3 rounded-xl border border-zr-success/40 bg-zr-success/12 p-4 text-sm text-zr-text">
-          <IconoCheck size={20} className="mt-0.5 shrink-0 text-zr-success" />
+        <div className="flex items-start gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-semibold text-emerald-950">
+          <IconoCheck size={20} className="mt-0.5 shrink-0 text-emerald-600" />
           <p>{mensajeExito}</p>
         </div>
       )}
@@ -604,79 +610,36 @@ export default function MisPagosPage() {
         </div>
       )}
 
-      {/* Selector de pestañas con acento propio cuando se activa Cashea */}
-      <div
-        role="tablist"
-        aria-label="Secciones de Mis Pagos"
-        className={`grid grid-cols-3 gap-1.5 rounded-2xl border p-1.5 transition-colors ${
-          pestana === 'cashea'
-            ? 'border-zinc-800 bg-[#1A1A1A]'
-            : 'border-zr-border bg-zr-surface/80'
-        }`}
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={pestana === 'estado'}
-          onClick={() => setPestana('estado')}
-          className={`flex min-h-12 min-w-0 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition-all sm:px-3 sm:text-sm ${
-            pestana === 'estado'
-              ? 'bg-zr-blue text-white shadow-md shadow-zr-blue/25'
-              : pestana === 'cashea'
-              ? 'text-zinc-400 hover:bg-white/5 hover:text-white'
-              : 'text-zr-text-muted hover:bg-white/5 hover:text-zr-text'
-          }`}
-        >
-          <span className="truncate">Mi saldo</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={pestana === 'reportar'}
-          onClick={() => setPestana('reportar')}
-          className={`flex min-h-12 min-w-0 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition-all sm:px-3 sm:text-sm ${
-            pestana === 'reportar'
-              ? 'bg-zr-blue text-white shadow-md shadow-zr-blue/25'
-              : pestana === 'cashea'
-              ? 'text-zinc-400 hover:bg-white/5 hover:text-white'
-              : 'text-zr-text-muted hover:bg-white/5 hover:text-zr-text'
-          }`}
-        >
-          <span className="truncate">Reportar pago</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={pestana === 'cashea'}
-          onClick={() => setPestana('cashea')}
-          className={`flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 font-['Plus_Jakarta_Sans','Montserrat',var(--font-raleway),sans-serif] text-xs font-black tracking-tight transition-all sm:px-3 sm:text-sm ${
-            pestana === 'cashea'
-              ? 'bg-[#FFE600] text-[#111111] shadow-md shadow-[#FFE600]/25'
-              : 'bg-[#FFE600]/15 text-[#FFE600] hover:bg-[#FFE600]/25'
-          }`}
-        >
-          <span className="truncate">cashea</span>
-        </button>
-      </div>
+      {/* Selector de pestañas unificado estilo ZR Cash (Negro + Amarillo #FFE600) */}
+      <ToggleSwitch
+        variante="zrcash"
+        valor={pestana}
+        onChange={setPestana}
+        opciones={[
+          { id: 'estado', label: 'Mi saldo' },
+          { id: 'reportar', label: 'Reportar pago' },
+          { id: 'cashea', label: 'Cuotas 0%' },
+        ]}
+      />
 
       {/* =====================================================================
           PESTAÑA 1: ESTADO DE CUENTA, MONTO USD + BS. BCV Y CUENTAS RECEPTORAS
          ===================================================================== */}
       {pestana === 'estado' && (
         <div className="space-y-6">
-          {/* Tarjeta principal inspirada en Cashea */}
-          <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-zr-surface via-zr-surface to-zr-blue/20 p-5 shadow-lg">
+          {/* Tarjeta principal oscura estilo Cashea con montos en Blanco y Amarillo #FFE600 */}
+          <div className="relative overflow-hidden rounded-[26px] border border-[#111111] bg-[#111111] p-5 text-white shadow-[0_18px_40px_-16px_rgba(17,17,17,0.45)] sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-zr-blue-light">
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#FFE600]">
                 Saldo por pagar este mes
               </span>
               <span
-                className={`rounded-full px-3 py-1 text-xs font-bold ${
+                className={`rounded-full px-3 py-1 text-xs font-extrabold ${
                   estadoSolvencia === 'no_solvente'
-                    ? 'bg-zr-error/20 text-zr-error'
+                    ? 'bg-red-500/20 text-red-300'
                     : saldoTotalPendienteUsd <= 0.01
-                    ? 'bg-zr-success/20 text-zr-success'
-                    : 'bg-zr-warning/20 text-zr-warning'
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-[#FFE600] text-[#111111]'
                 }`}
               >
                 {estadoSolvencia === 'no_solvente'
@@ -690,20 +653,20 @@ export default function MisPagosPage() {
             </div>
 
             <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <p className="zr-display text-4xl font-extrabold tabular-nums text-zr-text sm:text-5xl">
+              <p className="zr-display text-4xl font-black tabular-nums text-white sm:text-5xl">
                 {fmtUSD(saldoTotalPendienteUsd)}
               </p>
               {tasaHoy > 0 && (
-                <p className="text-lg font-bold tabular-nums text-zr-blue-light sm:text-xl">
+                <p className="text-lg font-extrabold tabular-nums text-[#FFE600] sm:text-xl">
                   ≈ {fmtVES(saldoTotalPendienteVes)}
                 </p>
               )}
             </div>
 
-            {/* Píldora transparente de Tasa Oficial BCV (con regla viernes -> lunes) */}
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zr-text-muted">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-zr-bg/70 px-3 py-1 font-medium text-zr-text">
-                <IconoReloj size={14} className="text-zr-blue-light" />
+            {/* Píldora de Tasa Oficial BCV */}
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 py-1 font-semibold text-zinc-200">
+                <IconoReloj size={14} className="text-[#FFE600]" />
                 {tasaHoy > 0 ? (
                   <>
                     {esTasaLunes
@@ -716,21 +679,21 @@ export default function MisPagosPage() {
               </span>
             </div>
 
-            {/* Barra de progreso del mes: Cuánto es la mensualidad, cuánto abonó y cuánto resta */}
-            <div className="mt-5 space-y-2 rounded-xl border border-white/10 bg-zr-bg/55 p-3.5">
+            {/* Barra de progreso del mes */}
+            <div className="mt-5 space-y-2 rounded-2xl border border-white/12 bg-white/[0.06] p-3.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-zr-text-muted">
-                  Mensualidad del mes: <strong className="text-zr-text">{fmtUSD(totalMesUsd)}</strong>
+                <span className="text-zinc-300">
+                  Mensualidad del mes: <strong className="text-white">{fmtUSD(totalMesUsd)}</strong>
                 </span>
-                <span className="font-bold text-zr-success">Abonado: {fmtUSD(abonadoMesUsd)}</span>
+                <span className="font-extrabold text-[#FFE600]">Abonado: {fmtUSD(abonadoMesUsd)}</span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-zr-surface">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/12">
                 <div
-                  className="h-full rounded-full bg-zr-success transition-all duration-500"
+                  className="h-full rounded-full bg-[#FFE600] transition-all duration-500"
                   style={{ width: `${porcentajeAbonado}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] text-zr-text-muted">
+              <div className="flex items-center justify-between text-[11px] text-zinc-400">
                 <span>{porcentajeAbonado}% completado</span>
                 <span>Resta: {fmtUSD(pendienteMesUsd)}</span>
               </div>
@@ -740,7 +703,7 @@ export default function MisPagosPage() {
               <button
                 type="button"
                 onClick={() => iniciarReporteConMonto(saldoTotalPendienteUsd > 0 ? saldoTotalPendienteUsd : undefined)}
-                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-zr-blue px-4 text-sm font-bold text-white shadow-md transition-opacity hover:opacity-95"
+                className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#FFE600] px-5 text-sm font-black text-[#111111] shadow-md transition-transform hover:bg-[#FFD600] active:scale-[0.99]"
               >
                 <IconoFinanzas size={18} />
                 <span>{saldoTotalPendienteUsd > 0 ? 'Ya pagué · Subir capture' : 'Reportar otro pago'}</span>
@@ -748,9 +711,9 @@ export default function MisPagosPage() {
               <button
                 type="button"
                 onClick={() => setPestana('cashea')}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#FFE600] px-4 font-['Plus_Jakarta_Sans','Montserrat',var(--font-raleway),sans-serif] text-sm font-black tracking-tight text-[#111111] shadow-md transition-transform hover:bg-[#FFD600] active:scale-[0.99]"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#FFE600]/45 bg-white/10 px-5 text-sm font-extrabold text-[#FFE600] transition-colors hover:bg-white/15"
               >
-                <span>Pagar con cashea</span>
+                <span>Plan Cuotas 0%</span>
               </button>
             </div>
           </div>
@@ -789,7 +752,7 @@ export default function MisPagosPage() {
                             <button
                               type="button"
                               onClick={() => iniciarReporteConMonto(resta, c.id)}
-                              className="rounded-lg bg-zr-blue/20 px-3 py-2 text-xs font-bold text-zr-blue-light hover:bg-zr-blue/30"
+                              className="rounded-full bg-[#FFE600] px-3.5 py-2 text-xs font-black text-[#111111] hover:bg-[#FFD600]"
                             >
                               Abonar
                             </button>
@@ -814,7 +777,7 @@ export default function MisPagosPage() {
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-bold text-zr-text">{c.label}</p>
-                      <span className="rounded-full border border-white/10 bg-zr-bg px-2.5 py-0.5 text-[10px] font-bold uppercase text-zr-blue-light">
+                      <span className="rounded-full border border-[#111111]/15 bg-[#FFE600]/35 px-2.5 py-0.5 text-[10px] font-black uppercase text-[#111111]">
                         {c.currency === 'VES' ? 'Bs. BCV' : 'USD / USDT'}
                       </span>
                     </div>
@@ -828,7 +791,11 @@ export default function MisPagosPage() {
                   <button
                     type="button"
                     onClick={() => copiarDatosCuenta(c)}
-                    className="min-h-10 w-full rounded-lg border border-zr-border bg-zr-bg text-xs font-bold text-zr-text transition-colors hover:border-zr-blue"
+                    className={`min-h-10 w-full rounded-full text-xs font-black transition-colors ${
+                      copiadoId === c.id
+                        ? 'bg-[#111111] text-[#FFE600]'
+                        : 'bg-[#FFE600] text-[#111111] hover:bg-[#FFD600]'
+                    }`}
                   >
                     {copiadoId === c.id ? '¡Datos copiados!' : 'Copiar datos de pago'}
                   </button>
@@ -926,10 +893,10 @@ export default function MisPagosPage() {
                 onClick={() => setPasoForm(s.n)}
                 className={`rounded-xl border px-2 py-2.5 text-center text-xs font-bold transition-colors ${
                   pasoForm === s.n
-                    ? 'border-zr-blue bg-zr-blue/20 text-white'
+                    ? 'border-[#111111] bg-[#FFE600] font-black text-[#111111] shadow-xs'
                     : pasoForm > s.n
-                    ? 'border-zr-success/40 bg-zr-success/10 text-zr-success'
-                    : 'border-zr-border bg-zr-surface text-zr-text-muted'
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                    : 'border-zr-border bg-white text-zr-text-muted'
                 }`}
               >
                 {s.t}
@@ -962,8 +929,8 @@ export default function MisPagosPage() {
                     onClick={() => setTipoPago(tp.id)}
                     className={`min-h-12 rounded-xl border px-4 py-3 text-left text-sm font-bold transition-colors ${
                       tipoPago === tp.id
-                        ? 'border-zr-blue bg-zr-blue text-white'
-                        : 'border-zr-border bg-zr-bg text-zr-text hover:border-zr-blue/50'
+                        ? 'border-[#111111] bg-[#FFE600] font-black text-[#111111]'
+                        : 'border-zr-border bg-zr-bg text-zr-text hover:border-[#111111]/40'
                     }`}
                   >
                     {tp.label}
@@ -1014,7 +981,7 @@ export default function MisPagosPage() {
               <button
                 type="button"
                 onClick={() => setPasoForm(2)}
-                className="min-h-12 w-full rounded-xl bg-zr-blue text-sm font-bold text-white"
+                className="min-h-12 w-full rounded-full bg-[#111111] text-sm font-black text-[#FFE600]"
               >
                 Siguiente: Banco y fecha ›
               </button>
@@ -1041,7 +1008,7 @@ export default function MisPagosPage() {
                       }}
                       className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
                         canal === cp.id
-                          ? 'border-zr-blue bg-zr-blue text-white'
+                          ? 'border-[#111111] bg-[#FFE600] font-black text-[#111111]'
                           : 'border-zr-border bg-zr-bg text-zr-text'
                       }`}
                     >
@@ -1153,7 +1120,7 @@ export default function MisPagosPage() {
                 <button
                   type="button"
                   onClick={() => setPasoForm(3)}
-                  className="min-h-12 flex-1 rounded-xl bg-zr-blue text-sm font-bold text-white"
+                  className="min-h-12 flex-1 rounded-full bg-[#111111] text-sm font-black text-[#FFE600]"
                 >
                   Siguiente: Capture ›
                 </button>
@@ -1172,6 +1139,7 @@ export default function MisPagosPage() {
               </div>
 
               <ToggleSwitch
+                variante="zrcash"
                 valor={monedaCaptura}
                 onChange={setMonedaCaptura}
                 opciones={[
@@ -1236,7 +1204,7 @@ export default function MisPagosPage() {
                 <button
                   type="submit"
                   disabled={enviando}
-                  className="min-h-12 flex-[1.5] rounded-xl bg-zr-success text-sm font-bold text-white disabled:opacity-50"
+                  className="min-h-12 flex-[1.5] rounded-full bg-[#FFE600] text-sm font-black text-[#111111] shadow-sm hover:bg-[#FFD600] disabled:opacity-50"
                 >
                   {enviando ? 'Enviando capture…' : 'Enviar pago a validar'}
                 </button>
@@ -1252,7 +1220,7 @@ export default function MisPagosPage() {
       {pestana === 'cashea' && (
         <div className="space-y-4">
           {errorForm && (
-            <div className="rounded-2xl border border-red-500/40 bg-red-950/60 px-4 py-3 text-xs font-semibold text-red-200">
+            <div className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
               {errorForm}
             </div>
           )}

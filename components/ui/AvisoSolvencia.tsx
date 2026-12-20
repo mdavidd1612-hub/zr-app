@@ -38,10 +38,10 @@ export function ModalNoSolvente({ whatsapp, onEntendido }: { whatsapp: string | 
           <Link
             href="/pagos"
             onClick={onEntendido}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-zr-blue text-sm font-bold text-white"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#FFE600] text-sm font-black text-[#111111] shadow-md hover:bg-[#FFD600]"
           >
             <IconoFinanzas size={18} />
-            <span>Ir a Mis Pagos y reportar abono</span>
+            <span>Ir a ZR Cash y reportar abono</span>
           </Link>
           {whatsapp && (
             <a

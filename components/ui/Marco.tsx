@@ -1,10 +1,13 @@
 'use client'
 
+import { useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { AvisoSinConexion } from '@/components/ui/AvisoSinConexion'
 import { BarraFlotante, type ItemBarra } from '@/components/ui/BarraFlotante'
 import { BarraLateral } from '@/components/ui/BarraLateral'
 import { Campanita } from '@/components/ui/Campanita'
 import { CalendarioFlotante } from '@/components/ui/CalendarioFlotante'
+import { marcarSalidaZRCash } from '@/components/ui/SplashZRCash'
 
 interface Props {
   /** Las secciones visibles en la píldora del teléfono (máximo 5). */
@@ -44,6 +47,13 @@ export function Marco({
   alTocarBloqueado,
   children,
 }: Props) {
+  const pathname = usePathname()
+  const enZRCash = pathname === '/finanzas' || pathname.startsWith('/finanzas/') || pathname === '/pagos' || pathname.startsWith('/pagos/')
+
+  useEffect(() => {
+    if (!enZRCash) marcarSalidaZRCash()
+  }, [enZRCash])
+
   return (
     <div className={`zr-app-shell${imprimible ? ' print:bg-white' : ''}`}>
       <AvisoSinConexion conDescargas={items.some((i) => i.href === '/unidades')} />
@@ -51,7 +61,11 @@ export function Marco({
 
       {!sinNavegacion && campanita && (
         <div
-          className={`fixed right-3 z-40 flex items-center rounded-full border border-white/15 bg-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-md lg:absolute lg:right-8 lg:top-8${
+          className={`fixed right-3 z-40 flex items-center rounded-full border shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-md lg:absolute lg:right-8 lg:top-8 ${
+            enZRCash
+              ? 'border-[#111111]/20 bg-[#111111] text-white'
+              : 'border-white/15 bg-white/10'
+          }${
             imprimible ? ' print:hidden' : ''
           }`}
           style={{ top: 'calc(0.75rem + env(safe-area-inset-top))' }}

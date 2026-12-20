@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { Encabezado, Regla } from '@/components/ui/Editorial'
 import { BotonVolver } from '@/components/ui/BotonVolver'
 import { EstadoVacio } from '@/components/ui/EstadoVacio'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { Select } from '@/components/ui/Select'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { SplashZRCash } from '@/components/ui/SplashZRCash'
 import {
   IconoCamara,
   IconoCheck,
@@ -810,14 +810,19 @@ export default function FinanzasAdminPage() {
 
   if (autorizado === false) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-zr-bg px-5 text-center">
-        <p className="text-sm text-zr-text-muted">Esta pantalla es solo para Administración.</p>
+      <div className="zrcash-scope flex min-h-dvh items-center justify-center bg-[#F5F5F0] px-5 text-center">
+        <p className="text-sm font-medium text-[#52525B]">Esta pantalla es solo para Administración.</p>
       </div>
     )
   }
 
   if (cargando || autorizado === null) {
-    return <PantallaEsqueleto />
+    return (
+      <div className="zrcash-scope min-h-dvh bg-[#F5F5F0]">
+        <SplashZRCash />
+        <PantallaEsqueleto />
+      </div>
+    )
   }
 
   const pendientesCount = reportes.filter((r) => r.status === 'pendiente').length
@@ -846,68 +851,98 @@ export default function FinanzasAdminPage() {
   )
 
   return (
-    <div className="space-y-7 px-5 pb-14 pt-[calc(3.5rem+env(safe-area-inset-top))]">
+    <div className="zrcash-scope min-h-dvh space-y-6 bg-[#F5F5F0] px-5 pb-14 pt-[calc(3.5rem+env(safe-area-inset-top))] text-[#111111]">
+      <SplashZRCash />
       <BotonVolver href="/panel" />
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <Encabezado
-          sobretitulo="Administración"
-          titulo="Finanzas y Pagos"
-          descripcion="Valida captures con conversión automática a tasa BCV de la fecha del pago, asigna mensualidades, abonos y controla solvencia."
-        />
-        <div className="inline-flex items-center gap-2 rounded-xl border border-zr-blue/35 bg-zr-blue/12 px-3.5 py-2 text-xs text-zr-text">
-          <IconoReloj size={16} className="text-zr-blue-light" />
-          <span>
-            {tasaHoy > 0 ? (
-              <>
-                <strong>{esTasaLunes ? 'Tasa BCV lunes' : etiquetaVigenciaTasa(fechaTasaHoy, true)}:</strong>{' '}
-                {fmtTasa(tasaHoy)} / $
-              </>
-            ) : (
-              'Tasa BCV no disponible'
-            )}
-          </span>
+      {/* Header Hero oficial ZR Cash (Amarillo #FFE600, Negro #111111 y Blanco) */}
+      <header className="overflow-hidden rounded-[26px] border border-[#111111]/12 bg-[#FFE600] p-5 text-[#111111] shadow-[0_12px_32px_-12px_rgba(17,17,17,0.18)] sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon-zr-cash-192.png"
+              alt="ZR Cash"
+              width={52}
+              height={52}
+              className="h-13 w-13 shrink-0 rounded-2xl ring-2 ring-[#111111]/15 shadow-sm"
+            />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="zr-display text-2xl font-black tracking-[-0.03em] text-[#111111] sm:text-3xl">
+                  ZR <span className="rounded-xl bg-[#111111] px-2.5 py-0.5 text-xl text-[#FFE600] sm:text-2xl">Cash</span>
+                </h1>
+                <span className="rounded-full bg-[#111111]/12 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#111111]">
+                  Administración
+                </span>
+              </div>
+              <p className="mt-1.5 max-w-xl text-xs font-semibold leading-relaxed text-[#111111]/80 sm:text-sm">
+                Valida captures con conversión automática a tasa BCV de la fecha exacta del pago, asigna mensualidades, abonos y controla solvencia.
+              </p>
+            </div>
+          </div>
+
+          <div className="inline-flex items-center gap-2 rounded-full bg-[#111111] px-4 py-2 text-xs font-bold text-[#FFE600] shadow-sm">
+            <IconoReloj size={15} className="text-[#FFE600]" />
+            <span className="tabular-nums">
+              {tasaHoy > 0 ? (
+                <>
+                  <strong>{esTasaLunes ? 'Tasa BCV lunes' : etiquetaVigenciaTasa(fechaTasaHoy, true)}:</strong>{' '}
+                  <span className="text-white">{fmtTasa(tasaHoy)} / $</span>
+                </>
+              ) : (
+                'Tasa BCV no disponible'
+              )}
+            </span>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <Regla delay={50} />
-
-      {/* Resumen ejecutivo en 4 tarjetas rápidas */}
+      {/* Resumen ejecutivo en 4 tarjetas estilo Cashea (Negro / Blanco / Amarillo) */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <div className="zr-card p-3.5">
-          <p className="text-[11px] font-bold uppercase text-zr-text-muted">Captures por validar</p>
-          <p className={`mt-1 text-2xl font-extrabold tabular-nums ${pendientesCount > 0 ? 'text-zr-warning' : 'text-zr-text'}`}>
+        <div
+          className={`rounded-[20px] border p-4 shadow-xs ${
+            pendientesCount > 0
+              ? 'border-[#111111] bg-[#111111] text-white'
+              : 'border-[#E4E4E7] bg-white text-[#111111]'
+          }`}
+        >
+          <p className={`text-[11px] font-extrabold uppercase tracking-wide ${pendientesCount > 0 ? 'text-zinc-400' : 'text-[#52525B]'}`}>
+            Captures por validar
+          </p>
+          <p className={`mt-1 text-2xl font-black tabular-nums ${pendientesCount > 0 ? 'text-[#FFE600]' : 'text-[#111111]'}`}>
             {pendientesCount}
           </p>
         </div>
-        <div className="zr-card p-3.5">
-          <p className="text-[11px] font-bold uppercase text-zr-text-muted">Solventes</p>
-          <p className="mt-1 text-2xl font-extrabold tabular-nums text-zr-success">{solventesCount}</p>
+        <div className="rounded-[20px] border border-[#E4E4E7] bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#52525B]">Solventes</p>
+          <p className="mt-1 text-2xl font-black tabular-nums text-[#16A34A]">{solventesCount}</p>
         </div>
-        <div className="zr-card p-3.5">
-          <p className="text-[11px] font-bold uppercase text-zr-text-muted">No solventes</p>
-          <p className="mt-1 text-2xl font-extrabold tabular-nums text-zr-error">{noSolventesCount}</p>
+        <div className="rounded-[20px] border border-[#E4E4E7] bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#52525B]">No solventes</p>
+          <p className="mt-1 text-2xl font-black tabular-nums text-[#DC2626]">{noSolventesCount}</p>
         </div>
-        <div className="zr-card p-3.5">
-          <p className="text-[11px] font-bold uppercase text-zr-text-muted">Por cobrar ({periodoActual})</p>
-          <p className="mt-1 text-2xl font-extrabold tabular-nums text-zr-blue-light">{fmtUSD(porCobrarMesUsd)}</p>
+        <div className="rounded-[20px] border border-[#E4E4E7] bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#52525B]">Por cobrar ({periodoActual})</p>
+          <p className="mt-1 text-2xl font-black tabular-nums text-[#111111]">{fmtUSD(porCobrarMesUsd)}</p>
         </div>
       </div>
 
       {error && (
-        <p className="rounded-xl border border-zr-error/30 bg-zr-error/12 px-4 py-3 text-sm font-medium text-zr-error">
+        <p className="rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
           {error}
         </p>
       )}
 
       {avisoOk && (
-        <div className="flex items-center gap-2 rounded-xl border border-zr-success/35 bg-zr-success/12 px-4 py-3 text-sm font-medium text-zr-text">
-          <IconoCheck size={18} className="shrink-0 text-zr-success" />
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+          <IconoCheck size={18} className="shrink-0 text-emerald-600" />
           <p>{avisoOk}</p>
         </div>
       )}
 
       <ToggleSwitch
+        variante="zrcash"
         valor={vista}
         onChange={setVista}
         opciones={[
@@ -955,7 +990,7 @@ export default function FinanzasAdminPage() {
                       <p className="text-base font-bold text-zr-text">{r.nombreEstudiante}</p>
                       <span className="text-xs font-semibold tabular-nums text-zr-text-muted">{r.cedulaEstudiante}</span>
                       {r.programaEstudiante && (
-                        <span className="rounded-full border border-white/10 bg-zr-bg px-2.5 py-0.5 text-[11px] text-zr-blue-light">
+                        <span className="rounded-full border border-[#E4E4E7] bg-[#F5F5F0] px-2.5 py-0.5 text-[11px] font-bold text-[#111111]">
                           {r.programaEstudiante}
                         </span>
                       )}
@@ -1002,10 +1037,10 @@ export default function FinanzasAdminPage() {
                     <button
                       type="button"
                       onClick={() => void abrirModalValidacion(r)}
-                      className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-xs font-bold ${
+                      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-black transition-colors ${
                         r.status === 'pendiente'
-                          ? 'bg-zr-blue text-white'
-                          : 'border border-zr-border bg-zr-bg text-zr-text'
+                          ? 'bg-[#FFE600] text-[#111111] shadow-xs hover:bg-[#FFD600]'
+                          : 'border border-[#E4E4E7] bg-[#F5F5F0] text-[#111111] hover:border-[#111111]'
                       }`}
                     >
                       <IconoOjo size={16} />
@@ -1132,7 +1167,7 @@ export default function FinanzasAdminPage() {
                             <button
                               type="button"
                               onClick={() => abrirModalEstudiante(f, 'abono_directo')}
-                              className="rounded-lg bg-zr-blue/20 px-2.5 py-1.5 text-xs font-bold text-zr-blue-light hover:bg-zr-blue/30"
+                              className="rounded-lg bg-[#FFE600] px-2.5 py-1.5 text-xs font-extrabold text-[#111111] hover:bg-[#FFD600]"
                             >
                               + Abonar / Capture
                             </button>
@@ -1206,7 +1241,7 @@ export default function FinanzasAdminPage() {
                       <button
                         type="button"
                         onClick={() => abrirModalEstudiante(f, 'abono_directo')}
-                        className="min-h-11 flex-1 rounded-lg bg-zr-blue text-xs font-bold text-white"
+                        className="min-h-11 flex-1 rounded-lg bg-[#FFE600] text-xs font-black text-[#111111]"
                       >
                         + Abonar / Capture
                       </button>
@@ -1432,7 +1467,7 @@ export default function FinanzasAdminPage() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="max-h-[92dvh] w-full max-w-2xl space-y-4 overflow-auto rounded-t-2xl border border-white/15 bg-zr-surface p-5 pb-8 shadow-2xl sm:rounded-2xl sm:pb-6"
+              className="max-h-[92dvh] w-full max-w-2xl space-y-4 overflow-auto rounded-t-3xl border border-[#E4E4E7] bg-white p-5 pb-8 text-[#111111] shadow-2xl sm:rounded-3xl sm:pb-6"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1515,6 +1550,7 @@ export default function FinanzasAdminPage() {
                   </div>
 
                   <ToggleSwitch
+                    variante="zrcash"
                     valor={modalValidar.monedaEntrada}
                     onChange={(v) => setModalValidar({ ...modalValidar, monedaEntrada: v })}
                     opciones={[
@@ -1595,7 +1631,7 @@ export default function FinanzasAdminPage() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="max-h-[92dvh] w-full max-w-lg space-y-4 overflow-auto rounded-t-2xl border border-white/15 bg-zr-surface p-5 pb-8 shadow-2xl sm:rounded-2xl sm:pb-6"
+              className="max-h-[92dvh] w-full max-w-lg space-y-4 overflow-auto rounded-t-3xl border border-[#E4E4E7] bg-white p-5 pb-8 text-[#111111] shadow-2xl sm:rounded-3xl sm:pb-6"
             >
               <div className="flex items-start justify-between">
                 <div>
@@ -1779,6 +1815,7 @@ export default function FinanzasAdminPage() {
                   </div>
 
                   <ToggleSwitch
+                    variante="zrcash"
                     valor={modalCargoEst.monedaAbono}
                     onChange={(v) => setModalCargoEst({ ...modalCargoEst, monedaAbono: v })}
                     opciones={[
@@ -1837,7 +1874,7 @@ export default function FinanzasAdminPage() {
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm space-y-4 rounded-t-2xl border border-white/15 bg-zr-surface/90 p-6 pb-8 shadow-2xl backdrop-blur-xl sm:rounded-2xl sm:pb-6"
+            className="w-full max-w-sm space-y-4 rounded-t-3xl border border-[#E4E4E7] bg-white p-6 pb-8 text-[#111111] shadow-2xl sm:rounded-3xl sm:pb-6"
           >
             <div>
               <p className="zr-display text-xl text-zr-text">Solvente (PENDIENTE)</p>

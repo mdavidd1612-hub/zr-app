@@ -53,7 +53,7 @@ const NAV: ItemBarra[] = [
 // sin romper el límite de 5 botones en la píldora móvil.
 const TODAS_ESTUDIANTE: ItemBarra[] = [
   { ...NAV[0], grupo: 'General' },
-  { href: '/pagos', label: 'Mis pagos', Icono: IconoFinanzas, grupo: 'General' },
+  { href: '/pagos', label: 'Mis pagos', Icono: IconoFinanzas, grupo: 'General', variante: 'zrcash' },
   { href: '/comunicados', label: 'Avisos', Icono: IconoComunicado, grupo: 'General' },
   { ...NAV[1], grupo: 'Mi formación' },
   { ...NAV[2], grupo: 'Mi formación' },

@@ -333,7 +333,81 @@ body {
   will-change: transform;
 }
 .zr-splash-word { animation: zrSplashWord 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.8s both; }
-.zr-splash-out  { animation: zrSplashOut 0.42s ease-out forwards; }
+.zr-splash-out  { animation: zrSplashOut 0.36s ease-out forwards; }
+
+/* ---------------------------------------------------------------------------
+   ZR CASH · Transición fluida "ZR App" -> "ZR Cash" y tema estilo Cashea
+   (Amarillo #FFE600, Negro #111111 y Blanco #FFFFFF — exclusivo de Finanzas)
+   --------------------------------------------------------------------------- */
+@keyframes zrCashTitleIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes zrCashOutApp {
+  0%, 35% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0px); }
+  100%    { opacity: 0; transform: translateY(-115%) scale(0.96); filter: blur(2px); }
+}
+@keyframes zrCashInCash {
+  0%, 32% { opacity: 0; transform: translateY(115%) scale(0.94); }
+  80%     { opacity: 1; transform: translateY(-4%) scale(1.02); }
+  100%    { opacity: 1; transform: translateY(0) scale(1); }
+}
+.zrcash-title-in {
+  animation: zrCashTitleIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) 0.28s both;
+}
+.zrcash-word-app {
+  animation: zrCashOutApp 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.72s forwards;
+  will-change: transform, opacity;
+}
+.zrcash-word-cash {
+  opacity: 0;
+  animation: zrCashInCash 0.76s cubic-bezier(0.22, 1, 0.36, 1) 0.75s forwards;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zrcash-title-in  { animation: none; opacity: 1; }
+  .zrcash-word-app  { display: none; }
+  .zrcash-word-cash { opacity: 1; animation: none; transform: none; }
+}
+
+/* Cuando la vista activa contiene .zrcash-scope (/finanzas o /pagos), el lienzo
+   general pasa fluidamente a blanco/perla con resplandor amarillo Cashea, sin
+   afectar ninguna otra pantalla de ZR App. */
+html:has(.zrcash-scope) {
+  background-color: #F5F5F0 !important;
+  scrollbar-color: #D4D4D8 transparent;
+}
+html:has(.zrcash-scope)::before {
+  background-image:
+    radial-gradient(85% 38% at 88% -6%, rgba(255, 230, 0, 0.32) 0%, rgba(255, 230, 0, 0) 70%),
+    radial-gradient(70% 30% at 0% 100%, rgba(255, 230, 0, 0.16) 0%, rgba(255, 230, 0, 0) 70%);
+}
+.zrcash-scope {
+  --zr-bg:         #F5F5F0;
+  --zr-surface:    #FFFFFF;
+  --zr-border:     #E4E4E7;
+  --zr-text:       #111111;
+  --zr-text-muted: #52525B;
+  --zr-blue:       #111111;
+  --zr-blue-deep:  #09090B;
+  --zr-blue-mid:   #3F3F46;
+  --zr-blue-light: #111111;
+  --zr-warning:    #B45309;
+  color: #111111;
+}
+.zrcash-scope .zr-card {
+  background: #FFFFFF;
+  border: 1px solid #E4E4E7;
+  box-shadow: 0 8px 24px -12px rgba(17, 17, 17, 0.08);
+  color: #111111;
+}
+@media (hover: hover) {
+  .zrcash-scope a.zr-card:hover,
+  .zrcash-scope button.zr-card:hover {
+    border-color: #111111;
+    box-shadow: 0 12px 26px -12px rgba(17, 17, 17, 0.16);
+  }
+}
 
 /* ---------------------------------------------------------------------------
    ACTUALIZACIÓN OBLIGATORIA (21-nov-2026) · logo que sube con partículas y la

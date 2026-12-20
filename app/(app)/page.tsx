@@ -495,14 +495,15 @@ export default function Inicio() {
               <button
                 type="button"
                 onClick={() => router.push('/pagos')}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-extrabold transition-all ${
                   noSolvente
-                    ? 'border-zr-error/60 bg-zr-error/20 text-white'
-                    : 'border-white/15 bg-zr-surface/80 text-zr-text hover:border-zr-blue/50'
+                    ? 'border-zr-error/60 bg-zr-error text-white shadow-md'
+                    : 'border-[#FFE600] bg-[#FFE600] text-[#111111] shadow-[0_6px_20px_-6px_rgba(255,230,0,0.45)] hover:bg-[#FFD900]'
                 }`}
               >
-                <IconoFinanzas size={18} className={noSolvente ? 'text-white' : 'text-zr-blue-light'} />
-                <span>Mis Pagos</span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/icon-zr-cash-192.png" alt="" width={20} height={20} className="h-5 w-5 rounded-md ring-1 ring-[#111111]/15" />
+                <span>ZR Cash · Pagos</span>
               </button>
             </div>
             {virtual && (

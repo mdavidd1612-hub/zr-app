@@ -5520,6 +5520,14 @@ export type Database = {
       }
     }
     Functions: {
+      activar_plan_cashea_mes: {
+        Args: {
+          p_student_id: string
+          p_period_month: string
+          p_mas_cuotas?: boolean
+        }
+        Returns: Json
+      }
       aprobar_reporte_pago: {
         Args: {
           p_report_id: string
@@ -5527,6 +5535,21 @@ export type Database = {
           p_approved_ves: number
           p_bcv_rate: number
           p_admin_notes?: string | null
+        }
+        Returns: Json
+      }
+      cachear_tasa_bcv: {
+        Args: {
+          p_rate_date: string
+          p_usd_to_ves: number
+          p_source?: string
+        }
+        Returns: undefined
+      }
+      rechazar_reporte_pago: {
+        Args: {
+          p_report_id: string
+          p_reason: string
         }
         Returns: Json
       }

@@ -13,7 +13,7 @@ import { PASOS_POR_ROL, PASOS_DIRECCION_UNIDADES, SIN_PASOS_DE_TOUR } from '@/li
 import { leerVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import { NAV_DIRECCION, NAV_SUPER, TODAS_DIRECCION, TODAS_SUPER } from '@/lib/nav-direccion'
 import {
-  IconoPanel, IconoCalendario, IconoProgreso, IconoBirrete, IconoPerfil, IconoExamen, IconoDuda, IconoCalificar, IconoTaza, IconoComunicado,
+  IconoPanel, IconoCalendario, IconoProgreso, IconoBirrete, IconoPerfil, IconoExamen, IconoDuda, IconoCalificar, IconoTaza, IconoComunicado, IconoNotas, IconoLapiz,
 } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
@@ -27,19 +27,12 @@ import type { UserRole } from '@/lib/types'
  */
 
 const NAV_BASE: { href: string; label: string; Icono: typeof IconoPanel; tambienEn?: string[] }[] = [
-  { href: '/hoy',                label: 'Hoy',      Icono: IconoPanel, tambienEn: ['/comunicados'] },
-  // "Mi módulo" (19-nov-2026, propuesta A del estudio de unificar pantallas):
-  // Unidades, Notas, Dudas y Feedback son pestañas de un mismo lugar
-  // (components/ui/ContextoDocente.tsx), así el profesor elige el módulo una
-  // sola vez. Antes eran 4 entradas del menú y en cada una volvía a elegir.
-  { href: '/unidades-docente',   label: 'Módulo', Icono: IconoBirrete,
-    tambienEn: ['/notas-docente', '/dudas-docente', '/feedback-modulo-docente', '/temario-docente', '/notas', ...(PROTOTIPO_PRACTICAS_HABILITADO ? ['/practicas'] : [])] },
-  { href: '/calendario-docente', label: 'Agenda', Icono: IconoCalendario },
-  // Lista de exámenes para publicar/editar/corregir (crear sigue siendo dentro
-  // de una unidad). Ver la historia en git: antes no había acceso desde el menú.
-  { href: '/crear-examen',       label: 'Exámenes', Icono: IconoExamen },
-  { href: '/perfil-docente',     label: 'Perfil',    Icono: IconoPerfil },
-  { href: '/casos-docente',      label: 'Casos',    Icono: IconoProgreso },
+  { href: '/hoy',              label: 'Hoy',      Icono: IconoPanel,   tambienEn: ['/comunicados', '/refrigerio'] },
+  { href: '/unidades-docente', label: 'Unidades', Icono: IconoBirrete, tambienEn: ['/dudas-docente', '/feedback-modulo-docente', '/temario-docente', ...(PROTOTIPO_PRACTICAS_HABILITADO ? ['/practicas'] : [])] },
+  { href: '/notas-docente',    label: 'Notas',    Icono: IconoNotas,   tambienEn: ['/notas', '/evaluaciones'] },
+  { href: '/crear-examen',     label: 'Exámenes', Icono: IconoExamen,  tambienEn: ['/calificar', '/rehabilitaciones'] },
+  { href: '/perfil-docente',   label: 'Perfil',   Icono: IconoPerfil },
+  { href: '/casos-docente',    label: 'Casos',    Icono: IconoProgreso },
 ]
 
 // "Casos" apagado a pedido del coordinador (lib/flags.ts): la IA todavía no
@@ -48,14 +41,18 @@ const NAV_BASE: { href: string; label: string; Icono: typeof IconoPanel; tambien
 const NAV = CASOS_HABILITADO ? NAV_BASE : NAV_BASE.filter((i) => i.href !== '/casos-docente')
 
 const TODAS_PROFESOR = [
-  { ...NAV[0], grupo: 'General' },
-  { href: '/comunicados', label: 'Comunicados', Icono: IconoComunicado, grupo: 'General' },
-  { href: '/refrigerio',  label: 'Mi refrigerio', Icono: IconoTaza, grupo: 'General' },
-  { ...NAV[1], grupo: 'Docencia' },
+  { href: '/hoy',                     label: 'Hoy (Panel)',          Icono: IconoPanel,      grupo: 'General' },
+  { href: '/calendario-docente',      label: 'Agenda de clases',     Icono: IconoCalendario, grupo: 'General' },
+  { href: '/comunicados',             label: 'Comunicados',          Icono: IconoComunicado, grupo: 'General' },
+  { href: '/refrigerio',              label: 'Mi refrigerio',        Icono: IconoTaza,       grupo: 'General' },
+  { href: '/unidades-docente',        label: 'Unidades (Aula)',      Icono: IconoBirrete,    grupo: 'Docencia', tambienEn: ['/unidades-docente'] },
+  { href: '/notas-docente',           label: 'Cargar notas',         Icono: IconoNotas,      grupo: 'Docencia', tambienEn: ['/notas'] },
+  { href: '/evaluaciones',            label: 'Evaluaciones (%)',     Icono: IconoLapiz,      grupo: 'Docencia' },
+  { href: '/crear-examen',            label: 'Exámenes virtuales',   Icono: IconoExamen,     grupo: 'Docencia', tambienEn: ['/calificar', '/rehabilitaciones'] },
+  { href: '/dudas-docente',           label: 'Dudas del grupo',      Icono: IconoDuda,       grupo: 'Docencia' },
+  { href: '/feedback-modulo-docente', label: 'Feedback del módulo',  Icono: IconoDuda,       grupo: 'Docencia' },
   ...(PROTOTIPO_PRACTICAS_HABILITADO ? [{ href: '/practicas', label: 'Prácticas (prototipo)', Icono: IconoCalificar, grupo: 'Docencia' }] : []),
-  { ...NAV[2], grupo: 'Docencia' },
-  { ...NAV[3], grupo: 'Docencia' },
-  { ...NAV[4], grupo: 'Cuenta' },
+  { href: '/perfil-docente',          label: 'Mi perfil',            Icono: IconoPerfil,     grupo: 'Cuenta' },
 ]
 
 export default function ProfesorLayout({ children }: { children: React.ReactNode }) {

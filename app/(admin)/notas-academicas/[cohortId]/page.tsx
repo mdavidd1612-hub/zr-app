@@ -50,7 +50,7 @@ const ABREV: Record<string, string> = { examen: 'Examen', practica: 'Práctica',
 const CAMPO =
   'w-full rounded-lg border border-zr-border bg-zr-bg px-3 py-2.5 text-sm text-zr-text focus:border-zr-blue focus:outline-none'
 const CELDA =
-  'w-16 rounded border border-zr-border bg-zr-bg px-1 py-1.5 text-center text-sm focus:border-zr-blue focus:outline-none disabled:opacity-60'
+  'cifra min-h-10 w-16 rounded-lg border border-zr-border bg-zr-bg px-1.5 py-1.5 text-center text-sm font-semibold focus:border-zr-blue focus:outline-none disabled:opacity-60'
 
 export default function VerCalificacionesCohorte() {
   const router = useRouter()
@@ -81,6 +81,8 @@ export default function VerCalificacionesCohorte() {
   const [arrastrando, setArrastrando] = useState<string | null>(null)
   const [reordenando, setReordenando] = useState(false)
   const [creandoEval, setCreandoEval] = useState(false)
+  const [busquedaEst, setBusquedaEst] = useState('')
+  const [modoVista, setModoVista] = useState<'tabla' | 'tarjetas'>('tabla')
 
   // 1) Autorización + datos de la cohorte y la malla de su programa
   useEffect(() => {
@@ -348,6 +350,10 @@ export default function VerCalificacionesCohorte() {
   // Menos del mínimo en rojo, el mínimo o más en verde (reunión oct. 2026).
   const tonoNota = (v: number | undefined, min: number) =>
     v === undefined ? 'text-zr-text' : v < min ? 'text-zr-error' : 'text-zr-success'
+  const qEst = busquedaEst.trim().toLowerCase()
+  const filasVisibles = qEst
+    ? filas.filter((f) => `${f.nombre} ${f.cedula}`.toLowerCase().includes(qEst))
+    : filas
 
   return (
     <div className="space-y-6 px-5 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-10">
@@ -411,7 +417,7 @@ export default function VerCalificacionesCohorte() {
             </button>
             <button
               type="button"
-              onClick={() => router.push('/notas-academicas')}
+              onClick={() => router.push('/notas-academicas/registrar-evaluacion')}
               className="min-h-10 rounded-xl border border-zr-border bg-zr-bg/70 px-4 text-xs font-semibold text-zr-text hover:border-zr-blue/60"
             >
               Editar columnas
@@ -565,132 +571,226 @@ export default function VerCalificacionesCohorte() {
         <EstadoVacio titulo="Sin estudiantes" explicacion="Esta cohorte todavía no tiene estudiantes." />
       ) : (
         <>
-        {reordenable && (
-          <p className="mb-3 text-xs text-zr-text-muted">
-            Arrastra el encabezado de una columna para cambiar su orden. La columna se mueve completa, con sus notas.
-          </p>
-        )}
-        <div className="zr-scroll max-h-[65dvh] overflow-auto rounded-lg border border-zr-border">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="bg-zr-surface">
-                <th className="sticky left-0 top-0 z-20 min-w-[170px] border-b border-r border-zr-border bg-zr-surface px-3 py-2.5 text-left font-bold text-zr-text">
-                  Estudiante
-                </th>
-                {visibles.map((ev) => (
-                  <th
-                    key={ev.id}
-                    draggable={reordenable && !reordenando}
-                    onDragStart={reordenable ? () => setArrastrando(ev.id) : undefined}
-                    onDragOver={reordenable ? (e) => e.preventDefault() : undefined}
-                    onDrop={reordenable ? (e) => {
-                      e.preventDefault()
-                      if (arrastrando) void reordenarColumnas(arrastrando, ev.id)
-                      setArrastrando(null)
-                    } : undefined}
-                    onDragEnd={reordenable ? () => setArrastrando(null) : undefined}
-                    className={`group sticky top-0 z-10 min-w-[88px] border-b border-zr-border bg-zr-surface px-2 pb-2 text-center align-bottom ${
-                      reordenable ? 'cursor-grab pt-5 active:cursor-grabbing' : 'pt-2'
-                    } ${arrastrando === ev.id ? 'opacity-40' : ''}`}
-                    title={reordenable ? 'Arrastra para reordenar la columna' : undefined}
-                  >
-                    {reordenable && (
-                      // Manito FIJA arriba, pegada al borde superior (posición
-                      // absoluta): así queda en el mismo lugar aunque el título
-                      // ocupe una o dos líneas. Aparece al pasar el mouse.
-                      <span className="pointer-events-none absolute inset-x-0 top-1 flex justify-center text-zr-text-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                          <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" />
-                          <circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" />
-                          <circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" />
-                        </svg>
-                      </span>
-                    )}
-                    <span className="block text-xs font-bold text-zr-text">{ev.titulo}</span>
-                    <span className="block text-[10px] font-normal text-zr-text-muted">
-                      {ev.kind === 'otro' && ev.detalle ? ev.detalle : ABREV[ev.kind]} · /{ev.scaleMax} · {ev.pesoPct} %
-                    </span>
-                  </th>
-                ))}
-                {mostrarResto && (
-                  <>
-                    <th className="sticky top-0 z-10 min-w-[84px] border-b border-l border-zr-border bg-zr-surface px-2 py-2.5 text-center align-bottom text-xs font-bold text-zr-text-muted">Nota</th>
-                    <th className="sticky top-0 z-10 min-w-[84px] border-b border-zr-border bg-zr-surface px-2 py-2.5 text-center text-xs font-bold text-zr-text-muted">Estado</th>
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {filas.map((f) => (
-                <tr key={f.studentId} className="border-b border-zr-border last:border-b-0">
-                  <td className="sticky left-0 z-10 border-r border-zr-border bg-zr-surface px-3 py-2">
-                    <p className="break-words text-sm font-semibold text-zr-text">{f.nombre}</p>
-                    <p className="text-xs tabular-nums text-zr-text-muted">{f.cedula}</p>
-                  </td>
-                  {visibles.map((ev) => (
-                    <td key={ev.id} className="px-2 py-2 text-center">
-                      <input
-                        key={`${f.studentId}-${ev.id}-${notas[f.studentId]?.[ev.id] ?? ''}`}
-                        type="text" inputMode="decimal"
-                        // Pedido explícito del coordinador (oct. 2026): una celda sin
-                        // calificar se veía en blanco, "como que no tiene nada" -- se
-                        // ve el mínimo (0.00) de referencia. Es un `placeholder`, no un
-                        // valor real: no se guarda nada si el profesor no toca la celda
-                        // (si fuera `defaultValue`, con solo entrar y salir de la celda
-                        // quedaría guardada una nota de 0 para alguien sin evaluar).
-                        placeholder={notas[f.studentId]?.[ev.id] == null ? '0.00' : undefined}
-                        defaultValue={notas[f.studentId]?.[ev.id] != null ? fmt(notas[f.studentId][ev.id]) : ''}
-                        // Enter guarda y, de paso, normaliza "12" a "12.00" (pedido
-                        // de Dirección, nov. 2026): Enter no dispara blur solo en un
-                        // input suelto, así que lo forzamos.
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur() } }}
-                        onBlur={(e) => {
-                          const crudo = e.target.value
-                          guardarNota(f.studentId, ev, crudo)
-                          // Muestra siempre dos decimales (12 -> 12.00). Si el valor no
-                          // cambió, guardarNota no re-renderiza la celda, así que lo
-                          // normalizamos aquí también.
-                          const v = crudo.trim() === '' ? null : parseFloat(crudo.replace(',', '.'))
-                          if (v !== null && !Number.isNaN(v) && v >= 0 && v <= ev.scaleMax) e.target.value = fmt(v)
-                        }}
-                        disabled={guardando === `${f.studentId}:${ev.id}`}
-                        className={`${CELDA} ${tonoNota(notas[f.studentId]?.[ev.id] ?? undefined, ev.passingMin)}`}
-                      />
-                    </td>
-                  ))}
-                  {mostrarResto && (
-                    <>
-                      <td className="border-l border-zr-border px-2 py-2 text-center">
-                        {f.finalScore === null ? (
-                          // Pedido explícito del coordinador (oct. 2026): sin ninguna
-                          // evaluación cargada, se ve el mínimo (0.00), no un guion.
-                          <span className={`font-bold ${tonoNota(0, f.umbral)}`}>{fmt(0)}</span>
-                        ) : (
-                          <>
-                            {/* En progreso: puntos ganados de los ya evaluados. Con 100 % evaluado: nota final. */}
-                            <span className={`font-bold ${tonoNota(f.finalScore * 100 / Math.max(f.evaluadoPct, 1), f.umbral)}`}>
-                              {fmt(f.finalScore)}
-                            </span>
-                            <span className="block text-[10px] leading-tight text-zr-text-muted">
-                              {f.evaluadoPct >= 100 ? 'final' : `de ${fmt(Math.round(f.evaluadoPct * 20) / 100)}`}
-                            </span>
-                          </>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <input
+            type="search"
+            value={busquedaEst}
+            onChange={(e) => setBusquedaEst(e.target.value)}
+            placeholder="Buscar estudiante por nombre o cédula…"
+            className="min-h-11 flex-1 rounded-xl border border-zr-border bg-zr-surface px-3.5 text-sm text-zr-text placeholder-zr-text-muted focus:border-zr-blue focus:outline-none"
+          />
+          <div className="inline-flex shrink-0 rounded-xl border border-zr-border bg-zr-surface p-1">
+            <button
+              type="button"
+              onClick={() => setModoVista('tabla')}
+              className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors ${
+                modoVista === 'tabla' ? 'bg-zr-blue text-white' : 'text-zr-text-muted hover:text-zr-text'
+              }`}
+            >
+              Tabla
+            </button>
+            <button
+              type="button"
+              onClick={() => setModoVista('tarjetas')}
+              className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors ${
+                modoVista === 'tarjetas' ? 'bg-zr-blue text-white' : 'text-zr-text-muted hover:text-zr-text'
+              }`}
+            >
+              Por estudiante
+            </button>
+          </div>
+        </div>
+
+        {modoVista === 'tabla' ? (
+          <>
+            {reordenable && (
+              <p className="mb-2 text-xs text-zr-text-muted">
+                Arrastra el encabezado de una columna para cambiar su orden. La columna se mueve completa, con sus notas.
+              </p>
+            )}
+            <div className="zr-scroll max-h-[68dvh] overflow-auto rounded-xl border border-zr-border">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="bg-zr-surface">
+                    <th className="sticky left-0 top-0 z-20 w-[124px] min-w-[124px] max-w-[128px] border-b border-r border-zr-border bg-zr-surface px-2.5 py-2.5 text-left text-xs font-bold text-zr-text shadow-[3px_0_10px_rgba(0,0,0,0.28)] sm:w-[175px] sm:min-w-[175px] sm:max-w-[185px] sm:px-3 sm:text-sm lg:w-[210px] lg:min-w-[210px] lg:max-w-[220px]">
+                      Estudiante
+                    </th>
+                    {visibles.map((ev) => (
+                      <th
+                        key={ev.id}
+                        draggable={reordenable && !reordenando}
+                        onDragStart={reordenable ? () => setArrastrando(ev.id) : undefined}
+                        onDragOver={reordenable ? (e) => e.preventDefault() : undefined}
+                        onDrop={reordenable ? (e) => {
+                          e.preventDefault()
+                          if (arrastrando) void reordenarColumnas(arrastrando, ev.id)
+                          setArrastrando(null)
+                        } : undefined}
+                        onDragEnd={reordenable ? () => setArrastrando(null) : undefined}
+                        className={`group relative sticky top-0 z-10 w-[92px] min-w-[86px] max-w-[116px] border-b border-zr-border bg-zr-surface px-2 pb-2 text-center align-bottom ${
+                          reordenable ? 'cursor-grab pt-5 active:cursor-grabbing' : 'pt-2'
+                        } ${arrastrando === ev.id ? 'opacity-40' : ''}`}
+                        title={reordenable ? `${ev.titulo} — Arrastra para reordenar` : ev.titulo}
+                      >
+                        {reordenable && (
+                          <span className="pointer-events-none absolute inset-x-0 top-1 flex justify-center text-zr-text-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                              <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" />
+                              <circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" />
+                              <circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" />
+                            </svg>
+                          </span>
                         )}
+                        <span className="line-clamp-2 break-words text-xs font-bold leading-tight text-zr-text">
+                          {ev.titulo}
+                        </span>
+                        <span className="mt-0.5 block text-[10px] font-normal leading-tight text-zr-text-muted">
+                          {ev.kind === 'otro' && ev.detalle ? ev.detalle : ABREV[ev.kind]} · /{ev.scaleMax} · {ev.pesoPct}%
+                        </span>
+                      </th>
+                    ))}
+                    {mostrarResto && (
+                      <>
+                        <th className="sticky top-0 z-10 min-w-[78px] border-b border-l border-zr-border bg-zr-surface px-2 py-2.5 text-center align-bottom text-xs font-bold text-zr-text-muted">Nota</th>
+                        <th className="sticky top-0 z-10 min-w-[82px] border-b border-zr-border bg-zr-surface px-2 py-2.5 text-center text-xs font-bold text-zr-text-muted">Estado</th>
+                      </>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filasVisibles.map((f) => (
+                    <tr key={f.studentId} className="border-b border-zr-border last:border-b-0 hover:bg-zr-surface/35">
+                      <td className="sticky left-0 z-10 w-[124px] min-w-[124px] max-w-[128px] border-r border-zr-border bg-zr-surface px-2.5 py-2 shadow-[3px_0_10px_rgba(0,0,0,0.28)] sm:w-[175px] sm:min-w-[175px] sm:max-w-[185px] sm:px-3 lg:w-[210px] lg:min-w-[210px] lg:max-w-[220px]">
+                        <p className="line-clamp-2 break-words text-xs font-semibold leading-tight text-zr-text sm:text-[13px]" title={f.nombre}>
+                          {f.nombre}
+                        </p>
+                        <p className="mt-0.5 truncate text-[10px] tabular-nums text-zr-text-muted sm:text-[11px]">
+                          {f.cedula}
+                        </p>
                       </td>
-                      <td
-                        className={`px-2 py-2 text-center text-xs font-semibold ${
-                          f.status === 'aprobado' ? 'text-zr-success' : f.status === 'reprobado' ? 'text-zr-error' : 'text-zr-text-muted'
+                      {visibles.map((ev) => (
+                        <td key={ev.id} className="px-1.5 py-2 text-center sm:px-2">
+                          <input
+                            key={`${f.studentId}-${ev.id}-${notas[f.studentId]?.[ev.id] ?? ''}`}
+                            type="text" inputMode="decimal"
+                            placeholder={notas[f.studentId]?.[ev.id] == null ? '0.00' : undefined}
+                            defaultValue={notas[f.studentId]?.[ev.id] != null ? fmt(notas[f.studentId][ev.id]) : ''}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur() } }}
+                            onBlur={(e) => {
+                              const crudo = e.target.value
+                              void guardarNota(f.studentId, ev, crudo)
+                              const v = crudo.trim() === '' ? null : parseFloat(crudo.replace(',', '.'))
+                              if (v !== null && !Number.isNaN(v) && v >= 0 && v <= ev.scaleMax) e.target.value = fmt(v)
+                            }}
+                            disabled={guardando === `${f.studentId}:${ev.id}`}
+                            className={`${CELDA} ${tonoNota(notas[f.studentId]?.[ev.id] ?? undefined, ev.passingMin)}`}
+                          />
+                        </td>
+                      ))}
+                      {mostrarResto && (
+                        <>
+                          <td className="border-l border-zr-border px-2 py-2 text-center">
+                            {f.finalScore === null ? (
+                              <span className={`cifra font-bold ${tonoNota(0, f.umbral)}`}>{fmt(0)}</span>
+                            ) : (
+                              <>
+                                <span className={`cifra font-bold ${tonoNota(f.finalScore * 100 / Math.max(f.evaluadoPct, 1), f.umbral)}`}>
+                                  {fmt(f.finalScore)}
+                                </span>
+                                <span className="block text-[10px] leading-tight text-zr-text-muted">
+                                  {f.evaluadoPct >= 100 ? 'final' : `de ${fmt(Math.round(f.evaluadoPct * 20) / 100)}`}
+                                </span>
+                              </>
+                            )}
+                          </td>
+                          <td
+                            className={`px-2 py-2 text-center text-xs font-semibold ${
+                              f.status === 'aprobado' ? 'text-zr-success' : f.status === 'reprobado' ? 'text-zr-error' : 'text-zr-text-muted'
+                            }`}
+                          >
+                            {f.status === 'aprobado' ? 'Aprobado' : f.status === 'reprobado' ? 'Reprobado' : f.status ? 'En curso' : '—'}
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <div className="space-y-3">
+            {filasVisibles.map((f) => (
+              <div key={f.studentId} className="zr-card space-y-3 p-4">
+                <div className="flex items-start justify-between gap-3 border-b border-zr-border/60 pb-2.5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="break-words text-sm font-bold text-zr-text sm:text-base">{f.nombre}</p>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          f.status === 'aprobado'
+                            ? 'bg-zr-success/15 text-zr-success'
+                            : f.status === 'reprobado'
+                            ? 'bg-zr-error/15 text-zr-error'
+                            : 'bg-zr-surface text-zr-text-muted'
                         }`}
                       >
-                        {f.status === 'aprobado' ? 'Aprobado' : f.status === 'reprobado' ? 'Reprobado' : f.status ? 'En curso' : '—'}
-                      </td>
-                    </>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                        {f.status === 'aprobado' ? 'Aprobado' : f.status === 'reprobado' ? 'Reprobado' : 'En curso'}
+                      </span>
+                    </div>
+                    <p className="text-xs tabular-nums text-zr-text-muted">{f.cedula}</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-zr-text-muted">Nota</p>
+                    {f.finalScore === null ? (
+                      <p className={`cifra text-base font-extrabold ${tonoNota(0, f.umbral)}`}>{fmt(0)}</p>
+                    ) : (
+                      <>
+                        <p className={`cifra text-base font-extrabold ${tonoNota((f.finalScore * 100) / Math.max(f.evaluadoPct, 1), f.umbral)}`}>
+                          {fmt(f.finalScore)}
+                        </p>
+                        <p className="text-[10px] text-zr-text-muted">
+                          {f.evaluadoPct >= 100 ? 'final' : `de ${fmt(Math.round(f.evaluadoPct * 20) / 100)}`}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {visibles.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                    {visibles.map((ev) => (
+                      <div key={ev.id} className="flex flex-col justify-between gap-1.5 rounded-xl border border-zr-border/70 bg-zr-bg/55 p-2.5">
+                        <div>
+                          <p className="line-clamp-2 break-words text-xs font-bold leading-snug text-zr-text">{ev.titulo}</p>
+                          <p className="mt-0.5 text-[10px] text-zr-text-muted">
+                            {ev.kind === 'otro' && ev.detalle ? ev.detalle : ABREV[ev.kind]} · /{ev.scaleMax} · {ev.pesoPct}%
+                          </p>
+                        </div>
+                        <input
+                          key={`card-${f.studentId}-${ev.id}-${notas[f.studentId]?.[ev.id] ?? ''}`}
+                          type="text"
+                          inputMode="decimal"
+                          placeholder={notas[f.studentId]?.[ev.id] == null ? '0.00' : undefined}
+                          defaultValue={notas[f.studentId]?.[ev.id] != null ? fmt(notas[f.studentId][ev.id]) : ''}
+                          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur() } }}
+                          onBlur={(e) => {
+                            const crudo = e.target.value
+                            void guardarNota(f.studentId, ev, crudo)
+                            const v = crudo.trim() === '' ? null : parseFloat(crudo.replace(',', '.'))
+                            if (v !== null && !Number.isNaN(v) && v >= 0 && v <= ev.scaleMax) e.target.value = fmt(v)
+                          }}
+                          disabled={guardando === `${f.studentId}:${ev.id}`}
+                          className={`cifra min-h-11 w-full rounded-lg border border-zr-border bg-zr-bg px-2 text-center text-sm font-bold focus:border-zr-blue focus:outline-none disabled:opacity-60 ${tonoNota(notas[f.studentId]?.[ev.id] ?? undefined, ev.passingMin)}`}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         </>
       )}
     </div>

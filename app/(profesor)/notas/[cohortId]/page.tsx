@@ -76,6 +76,8 @@ export default function NotasCohorteProfesor() {
   const [publicando, setPublicando] = useState(false)
   const [modalNuevaEval, setModalNuevaEval] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [busquedaEst, setBusquedaEst] = useState('')
+  const [modoVista, setModoVista] = useState<'tabla' | 'tarjetas'>('tabla')
 
   useEffect(() => {
     let vigente = true
@@ -179,16 +181,18 @@ export default function NotasCohorteProfesor() {
       setPublicado(sub?.status === 'validado' ? { publishedAt: sub.validated_at } : null)
 
       setFilas(
-        ((estudiantes ?? []) as unknown as EstudianteCrudo[]).map((e) => {
-          const n = porEstudiante.get(e.id)
-          return {
-            studentId: e.id,
-            nombre: e.profiles?.full_name ?? '—',
-            cedula: e.profiles?.cedula ?? '—',
-            finalScore: n?.final_score === null || n?.final_score === undefined ? null : Number(n.final_score),
-            evaluadoPct: Number(n?.evaluated_pct ?? 0),
-          }
-        }),
+        ((estudiantes ?? []) as unknown as EstudianteCrudo[])
+          .map((e) => {
+            const n = porEstudiante.get(e.id)
+            return {
+              studentId: e.id,
+              nombre: e.profiles?.full_name ?? '—',
+              cedula: e.profiles?.cedula ?? '—',
+              finalScore: n?.final_score === null || n?.final_score === undefined ? null : Number(n.final_score),
+              evaluadoPct: Number(n?.evaluated_pct ?? 0),
+            }
+          })
+          .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
       )
       setCargando(false)
     }
@@ -285,11 +289,15 @@ export default function NotasCohorteProfesor() {
     )
   }
 
-  const celda = 'cifra w-16 rounded border border-zr-border bg-zr-bg px-1 py-1.5 text-center text-sm focus:border-zr-blue focus:outline-none disabled:opacity-60'
+  const celda = 'cifra min-h-10 w-16 rounded-lg border border-zr-border bg-zr-bg px-1.5 py-1.5 text-center text-sm font-semibold focus:border-zr-blue focus:outline-none disabled:opacity-60'
   // Menos del mínimo en rojo, el mínimo o más en verde (reunión oct. 2026).
   const tonoNota = (v: number | undefined, min: number) =>
     v === undefined ? 'text-zr-text' : v < min ? 'text-zr-error' : 'text-zr-success'
   const faltaPorcentaje = Math.round(sumaPct * 100) !== 10000
+  const qEst = busquedaEst.trim().toLowerCase()
+  const filasVisibles = qEst
+    ? filas.filter((f) => `${f.nombre} ${f.cedula}`.toLowerCase().includes(qEst))
+    : filas
 
   return (
     <>
@@ -408,75 +416,185 @@ export default function NotasCohorteProfesor() {
             <EstadoVacio titulo="Sin evaluaciones registradas" explicacion="Todavía no registraste una evaluación para este módulo." />
           )}
 
-          {/* max-h + overflow-y propio: así la fila de encabezado (sticky top-0)
-              queda fija al bajar por los estudiantes, y la columna de estudiante
-              (sticky left-0) sigue fija al moverse de lado a lado. */}
-          <div className="max-h-[65dvh] overflow-auto rounded-lg border border-zr-border">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="bg-zr-surface">
-                  <th className="sticky left-0 top-0 z-20 min-w-[170px] border-b border-r border-zr-border bg-zr-surface px-3 py-2.5 text-left font-bold text-zr-text">
-                    Estudiante
-                  </th>
-                  {evaluaciones.map((ev) => (
-                    <th key={ev.id} className="sticky top-0 z-10 min-w-[88px] border-b border-zr-border bg-zr-surface px-2 py-2 text-center align-bottom">
-                      <span className="block text-xs font-bold text-zr-text">{ev.title}</span>
-                      <span className="block text-[10px] font-normal text-zr-text-muted">
-                        {ABREV_KIND[ev.kind] ?? ev.kind} · /{ev.scaleMax} · {ev.pesoPct} %
-                      </span>
+          {evaluaciones.length > 0 && (
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <input
+                type="search"
+                value={busquedaEst}
+                onChange={(e) => setBusquedaEst(e.target.value)}
+                placeholder="Buscar estudiante por nombre o cédula…"
+                className="min-h-11 flex-1 rounded-xl border border-zr-border bg-zr-surface px-3.5 text-sm text-zr-text placeholder-zr-text-muted focus:border-zr-blue focus:outline-none"
+              />
+              <div className="inline-flex shrink-0 rounded-xl border border-zr-border bg-zr-surface p-1">
+                <button
+                  type="button"
+                  onClick={() => setModoVista('tabla')}
+                  className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors ${
+                    modoVista === 'tabla' ? 'bg-zr-blue text-white' : 'text-zr-text-muted hover:text-zr-text'
+                  }`}
+                >
+                  Tabla
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setModoVista('tarjetas')}
+                  className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors ${
+                    modoVista === 'tarjetas' ? 'bg-zr-blue text-white' : 'text-zr-text-muted hover:text-zr-text'
+                  }`}
+                >
+                  Por estudiante
+                </button>
+              </div>
+            </div>
+          )}
+
+          {modoVista === 'tabla' ? (
+            <div className="zr-scroll max-h-[68dvh] overflow-auto rounded-xl border border-zr-border">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="bg-zr-surface">
+                    <th className="sticky left-0 top-0 z-20 w-[124px] min-w-[124px] max-w-[128px] border-b border-r border-zr-border bg-zr-surface px-2.5 py-2.5 text-left text-xs font-bold text-zr-text shadow-[3px_0_10px_rgba(0,0,0,0.28)] sm:w-[175px] sm:min-w-[175px] sm:max-w-[185px] sm:px-3 sm:text-sm lg:w-[210px] lg:min-w-[210px] lg:max-w-[220px]">
+                      Estudiante
                     </th>
-                  ))}
-                  <th className="sticky top-0 z-10 min-w-[84px] border-b border-l border-zr-border bg-zr-surface px-2 py-2.5 text-center align-bottom text-xs font-bold text-zr-text-muted">Nota</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filas.map((f) => (
-                  <tr key={f.studentId} className="border-b border-zr-border last:border-b-0">
-                    <td className="sticky left-0 z-10 border-r border-zr-border bg-zr-surface px-3 py-2">
-                      <p className="truncate text-sm font-semibold text-zr-text">{f.nombre}</p>
-                      <p className="text-xs tabular-nums text-zr-text-muted">{f.cedula}</p>
-                    </td>
                     {evaluaciones.map((ev) => (
-                      <td key={ev.id} className="px-2 py-2 text-center">
-                        <input
-                          key={`${f.studentId}-${ev.id}-${notas[f.studentId]?.[ev.id] ?? ''}`}
-                          type="text" inputMode="decimal"
-                          // Pedido explícito del coordinador (oct. 2026): una celda sin
-                          // calificar se veía en blanco -- se ve el mínimo (0.00) de
-                          // referencia. Es un `placeholder`, no un valor real: no se
-                          // guarda nada si no se toca la celda (si fuera `defaultValue`,
-                          // con solo entrar y salir quedaría guardada una nota de 0).
-                          placeholder={notas[f.studentId]?.[ev.id] == null ? '0.00' : undefined}
-                          defaultValue={notas[f.studentId]?.[ev.id] != null ? fmt(notas[f.studentId][ev.id]) : ''}
-                          onBlur={(e) => guardarNota(f.studentId, ev, e.target.value)}
-                          disabled={bloqueado || guardando === `${f.studentId}:${ev.id}`}
-                          className={`${celda} ${tonoNota(notas[f.studentId]?.[ev.id] ?? undefined, ev.passingMin)}`}
-                        />
-                      </td>
+                      <th
+                        key={ev.id}
+                        title={ev.title}
+                        className="sticky top-0 z-10 w-[90px] min-w-[84px] max-w-[112px] border-b border-zr-border bg-zr-surface px-2 py-2 text-center align-bottom"
+                      >
+                        <span className="line-clamp-2 break-words text-xs font-bold leading-tight text-zr-text">
+                          {ev.title}
+                        </span>
+                        <span className="mt-0.5 block text-[10px] font-normal leading-tight text-zr-text-muted">
+                          {ABREV_KIND[ev.kind] ?? ev.kind} · /{ev.scaleMax} · {ev.pesoPct}%
+                        </span>
+                      </th>
                     ))}
-                    <td className="border-l border-zr-border px-2 py-2 text-center">
+                    <th className="sticky top-0 z-10 min-w-[78px] border-b border-l border-zr-border bg-zr-surface px-2 py-2.5 text-center align-bottom text-xs font-bold text-zr-text-muted">
+                      Nota
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filasVisibles.map((f) => (
+                    <tr key={f.studentId} className="border-b border-zr-border last:border-b-0 hover:bg-zr-surface/35">
+                      <td className="sticky left-0 z-10 w-[124px] min-w-[124px] max-w-[128px] border-r border-zr-border bg-zr-surface px-2.5 py-2 shadow-[3px_0_10px_rgba(0,0,0,0.28)] sm:w-[175px] sm:min-w-[175px] sm:max-w-[185px] sm:px-3 lg:w-[210px] lg:min-w-[210px] lg:max-w-[220px]">
+                        <p className="line-clamp-2 break-words text-xs font-semibold leading-tight text-zr-text sm:text-[13px]" title={f.nombre}>
+                          {f.nombre}
+                        </p>
+                        <p className="mt-0.5 truncate text-[10px] tabular-nums text-zr-text-muted sm:text-[11px]">
+                          {f.cedula}
+                        </p>
+                      </td>
+                      {evaluaciones.map((ev) => (
+                        <td key={ev.id} className="px-1.5 py-2 text-center sm:px-2">
+                          <input
+                            key={`${f.studentId}-${ev.id}-${notas[f.studentId]?.[ev.id] ?? ''}`}
+                            type="text"
+                            inputMode="decimal"
+                            placeholder={notas[f.studentId]?.[ev.id] == null ? '0.00' : undefined}
+                            defaultValue={notas[f.studentId]?.[ev.id] != null ? fmt(notas[f.studentId][ev.id]) : ''}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                ;(e.target as HTMLInputElement).blur()
+                              }
+                            }}
+                            onBlur={(e) => {
+                              const crudo = e.target.value
+                              void guardarNota(f.studentId, ev, crudo)
+                              const v = crudo.trim() === '' ? null : parseFloat(crudo.replace(',', '.'))
+                              if (v !== null && !Number.isNaN(v) && v >= 0 && v <= ev.scaleMax) e.target.value = fmt(v)
+                            }}
+                            disabled={bloqueado || guardando === `${f.studentId}:${ev.id}`}
+                            className={`${celda} ${tonoNota(notas[f.studentId]?.[ev.id] ?? undefined, ev.passingMin)}`}
+                          />
+                        </td>
+                      ))}
+                      <td className="border-l border-zr-border px-2 py-2 text-center">
+                        {f.finalScore === null ? (
+                          <span className={`cifra font-bold ${tonoNota(0, umbral)}`}>{fmt(0)}</span>
+                        ) : (
+                          <>
+                            <span className={`cifra font-bold ${tonoNota((f.finalScore * 100) / Math.max(f.evaluadoPct, 1), umbral)}`}>
+                              {fmt(f.finalScore)}
+                            </span>
+                            <span className="block text-[10px] leading-tight text-zr-text-muted">
+                              {f.evaluadoPct >= 100 ? 'final' : `de ${fmt(Math.round(f.evaluadoPct * 20) / 100)}`}
+                            </span>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filasVisibles.map((f) => (
+                <div key={f.studentId} className="zr-card space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3 border-b border-zr-border/60 pb-2.5">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-bold text-zr-text sm:text-base">{f.nombre}</p>
+                      <p className="text-xs tabular-nums text-zr-text-muted">{f.cedula}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-zr-text-muted">Acumulado</p>
                       {f.finalScore === null ? (
-                        // Pedido explícito del coordinador (oct. 2026): sin ninguna
-                        // evaluación cargada, se ve el mínimo (0.00), no un guion.
-                        <span className={`font-bold ${tonoNota(0, umbral)}`}>{fmt(0)}</span>
+                        <p className={`cifra text-base font-extrabold ${tonoNota(0, umbral)}`}>{fmt(0)}</p>
                       ) : (
                         <>
-                          {/* En progreso: puntos ganados de los que ya se evaluaron.
-                              Completo (100 %): la nota final del módulo. */}
-                          <span className={`font-bold ${tonoNota(f.finalScore * 100 / Math.max(f.evaluadoPct, 1), umbral)}`}>
+                          <p className={`cifra text-base font-extrabold ${tonoNota((f.finalScore * 100) / Math.max(f.evaluadoPct, 1), umbral)}`}>
                             {fmt(f.finalScore)}
-                          </span>
-                          <span className="block text-[10px] leading-tight text-zr-text-muted">
-                            {f.evaluadoPct >= 100 ? 'final' : `de ${fmt(Math.round(f.evaluadoPct * 20) / 100)}`}
-                          </span>
+                          </p>
+                          <p className="text-[10px] text-zr-text-muted">
+                            {f.evaluadoPct >= 100 ? 'nota final' : `de ${fmt(Math.round(f.evaluadoPct * 20) / 100)}`}
+                          </p>
                         </>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </div>
+
+                  {evaluaciones.length > 0 && (
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+                      {evaluaciones.map((ev) => (
+                        <div key={ev.id} className="flex flex-col justify-between gap-1.5 rounded-xl border border-zr-border/70 bg-zr-bg/55 p-2.5">
+                          <div>
+                            <p className="line-clamp-2 break-words text-xs font-bold leading-snug text-zr-text">{ev.title}</p>
+                            <p className="mt-0.5 text-[10px] text-zr-text-muted">
+                              {ABREV_KIND[ev.kind] ?? ev.kind} · /{ev.scaleMax} · {ev.pesoPct}%
+                            </p>
+                          </div>
+                          <input
+                            key={`card-${f.studentId}-${ev.id}-${notas[f.studentId]?.[ev.id] ?? ''}`}
+                            type="text"
+                            inputMode="decimal"
+                            placeholder={notas[f.studentId]?.[ev.id] == null ? '0.00' : undefined}
+                            defaultValue={notas[f.studentId]?.[ev.id] != null ? fmt(notas[f.studentId][ev.id]) : ''}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                ;(e.target as HTMLInputElement).blur()
+                              }
+                            }}
+                            onBlur={(e) => {
+                              const crudo = e.target.value
+                              void guardarNota(f.studentId, ev, crudo)
+                              const v = crudo.trim() === '' ? null : parseFloat(crudo.replace(',', '.'))
+                              if (v !== null && !Number.isNaN(v) && v >= 0 && v <= ev.scaleMax) e.target.value = fmt(v)
+                            }}
+                            disabled={bloqueado || guardando === `${f.studentId}:${ev.id}`}
+                            className={`cifra min-h-11 w-full rounded-lg border border-zr-border bg-zr-bg px-2 text-center text-sm font-bold focus:border-zr-blue focus:outline-none disabled:opacity-60 ${tonoNota(notas[f.studentId]?.[ev.id] ?? undefined, ev.passingMin)}`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
 
           {!bloqueado && (
             <button

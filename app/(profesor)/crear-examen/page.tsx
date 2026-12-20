@@ -295,28 +295,28 @@ export default function ExamenesProfesor() {
           </div>
         </div>
 
-        <div className="flex gap-2 border-t border-zr-border bg-zr-bg/40 p-4">
+        <div className="flex flex-wrap gap-2 border-t border-zr-border bg-zr-bg/40 p-4">
           {esBorrador(e) ? (
             <>
               <button
                 onClick={() => publicar(e)}
                 disabled={ocupado === e.id || !cuadran || e.preguntas === 0}
                 title={!cuadran ? 'Los puntos tienen que sumar el puntaje máximo' : undefined}
-                className="flex-1 rounded-lg bg-zr-success px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-zr-success/90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="min-h-11 flex-1 rounded-lg bg-zr-success px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-zr-success/90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {ocupado === e.id ? 'Publicando…' : 'Publicar'}
               </button>
               <button
                 onClick={() => router.push(`/crear-examen/${e.id}`)}
                 disabled={ocupado === e.id}
-                className="rounded-lg border border-zr-blue px-4 py-3 text-sm font-semibold text-zr-blue transition-colors hover:bg-zr-blue/8 disabled:opacity-40"
+                className="min-h-11 rounded-lg border border-zr-blue px-4 py-2.5 text-sm font-semibold text-zr-blue transition-colors hover:bg-zr-blue/8 disabled:opacity-40"
               >
                 Editar
               </button>
               <button
                 onClick={() => duplicar(e)}
                 disabled={ocupado === e.id}
-                className="rounded-lg border border-zr-border px-4 py-3 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/30 disabled:opacity-40"
+                className="min-h-11 rounded-lg border border-zr-border px-4 py-2.5 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/30 disabled:opacity-40"
               >
                 Duplicar
               </button>
@@ -324,9 +324,15 @@ export default function ExamenesProfesor() {
           ) : (
             <>
               <button
+                onClick={() => router.push(`/calificar/${e.id}`)}
+                className="min-h-11 flex-1 rounded-lg bg-zr-blue px-4 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-95"
+              >
+                Ver entregas / Calificar
+              </button>
+              <button
                 onClick={() => duplicar(e)}
                 disabled={ocupado === e.id}
-                className="flex-1 rounded-lg border border-zr-border px-4 py-3 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/45 disabled:opacity-40"
+                className="min-h-11 rounded-lg border border-zr-border px-4 py-2.5 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/45 disabled:opacity-40"
               >
                 {ocupado === e.id ? 'Copiando…' : 'Usar en otro corte'}
               </button>
@@ -351,7 +357,7 @@ export default function ExamenesProfesor() {
                   setOcupado(null)
                 }}
                 disabled={ocupado === e.id}
-                className="rounded-lg border border-zr-error/60 px-4 py-3 text-sm font-semibold text-zr-error transition-colors hover:bg-zr-error/8 disabled:opacity-40"
+                className="min-h-11 rounded-lg border border-zr-error/60 px-4 py-2.5 text-sm font-semibold text-zr-error transition-colors hover:bg-zr-error/8 disabled:opacity-40"
               >
                 Eliminar
               </button>
@@ -404,6 +410,30 @@ export default function ExamenesProfesor() {
         titulo="Exámenes"
         descripcion={`${examenes.length} en total · ${borradores.length} sin publicar`}
       />
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => router.push('/calificar')}
+          className="min-h-11 rounded-xl bg-zr-blue/15 px-4 text-xs font-bold text-zr-blue-light transition-colors hover:bg-zr-blue hover:text-white sm:text-sm"
+        >
+          Bandeja por corregir
+        </button>
+        <button
+          type="button"
+          onClick={() => router.push('/rehabilitaciones')}
+          className="min-h-11 rounded-xl border border-zr-border bg-zr-surface px-4 text-xs font-bold text-zr-text transition-colors hover:border-zr-blue sm:text-sm"
+        >
+          Apelaciones de intento
+        </button>
+        <button
+          type="button"
+          onClick={() => router.push('/unidades-docente')}
+          className="min-h-11 rounded-xl border border-zr-border bg-zr-bg px-4 text-xs font-semibold text-zr-text-muted transition-colors hover:border-zr-blue hover:text-zr-text sm:text-sm"
+        >
+          + Crear examen dentro de una Unidad →
+        </button>
+      </div>
 
       {/* Barra de selección masiva */}
       {seleccionados.size > 0 && (

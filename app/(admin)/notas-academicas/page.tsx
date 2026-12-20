@@ -129,22 +129,22 @@ export default function NotasAcademicas() {
       {cohortes.length === 0 ? (
         <EstadoVacio titulo="Sin programas" explicacion="Todavía no hay ningún programa creado." />
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {cohortes.map((c) => (
             <button
               key={c.id}
               onClick={() => router.push(`/notas-academicas/${c.id}`)}
-              className="zr-card group flex w-full items-center justify-between gap-3 p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-zr-blue/60"
+              className="zr-card group flex w-full flex-col justify-between gap-3 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-zr-blue/60 sm:flex-row sm:items-center sm:p-5"
             >
-              <div className="flex min-w-0 items-center gap-3.5">
+              <div className="flex min-w-0 items-start gap-3 sm:items-center">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zr-blue/15 text-zr-blue-light">
                   <IconoNotas size={20} />
                 </span>
-                <div className="min-w-0">
-                  <p className="truncate text-base font-semibold text-zr-text group-hover:text-zr-blue-light">
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 break-words text-sm font-semibold text-zr-text group-hover:text-zr-blue-light sm:text-base">
                     {c.programaNombre ?? c.nombre}
                   </p>
-                  <p className="mt-0.5 truncate text-sm text-zr-text-muted">
+                  <p className="mt-0.5 line-clamp-2 break-words text-xs text-zr-text-muted sm:text-sm">
                     {c.moduloNombre ? `${c.moduloNombre} · ` : ''}{c.nombre}
                   </p>
                   <p className="mt-0.5 text-xs text-zr-text-muted">
@@ -152,7 +152,7 @@ export default function NotasAcademicas() {
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full border border-zr-blue/35 bg-zr-blue/10 px-3 py-1.5 text-xs font-bold text-zr-blue-light group-hover:bg-zr-blue group-hover:text-white">
+              <span className="self-end shrink-0 rounded-full border border-zr-blue/35 bg-zr-blue/10 px-3 py-1.5 text-xs font-bold text-zr-blue-light group-hover:bg-zr-blue group-hover:text-white sm:self-center">
                 Abrir planilla ›
               </span>
             </button>

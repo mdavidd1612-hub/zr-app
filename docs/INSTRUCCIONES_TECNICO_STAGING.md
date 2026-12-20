@@ -3,7 +3,7 @@
 **Rama:** `develop` (`mdavidd1612-hub/zr-app`)  
 **Entorno:** Supabase **Staging** (`iazqmnfekulxjcqelzog`, no tocar Producción)  
 **App de pruebas:** `https://zr-app-git-develop-mt-projects12.vercel.app`  
-**Estado de migraciones (18-dic-2026):** ✅ `251`, `252`, `253` y `254` (que reemplaza a `250`) **ya aplicadas en `zr-staging`**. Solo queda pendiente el checklist de secretos VAPID / redeploy en Vercel (Sección 6).
+**Estado de migraciones (19-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza a `250`) y `255_sistema_pagos_mensualidades_bcv` (tablas de pagos BCV, bucket `comprobantes-pago` y RPCs Cashea) **ya aplicadas en `zr-staging`**. Solo queda pendiente el checklist de secretos VAPID / redeploy en Vercel (Sección 6).
 
 ---
 

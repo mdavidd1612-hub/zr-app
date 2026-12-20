@@ -160,6 +160,11 @@ function guardar(clave: string, valor: string | null) {
   }
 }
 
+export function fijarContextoDocente(cohortId: string | null, moduleId?: string | null) {
+  guardar(CLAVE_COHORTE, cohortId)
+  if (moduleId !== undefined) guardar(CLAVE_MODULO, moduleId)
+}
+
 export function ContextoDocente({ sobretitulo, titulo, volverHref = '/hoy', nivel = 'modulo', children }: Props) {
   const router = useRouter()
   const [opciones, setOpciones] = useState<ContextoSel[] | null>(null)
@@ -255,30 +260,48 @@ export function ContextoDocente({ sobretitulo, titulo, volverHref = '/hoy', nive
     guardar(CLAVE_MODULO, null)
   }
 
-  // ── Ya hay selección: la sección + una franja para cambiar ──
+  // ── Ya hay selección: la sección + una franja contextual siempre visible ──
   if (seleccion) {
     return (
       <>
-        {hayQueElegir && (
-          <div className="px-5 pt-[calc(3.5rem+env(safe-area-inset-top))]">
-            <div className="zr-card mx-auto flex max-w-3xl items-center justify-between gap-3 rounded-2xl px-4 py-3">
-              <div className="min-w-0">
+        <div className="px-5 pt-[calc(3.5rem+env(safe-area-inset-top))]">
+          <div className="zr-card mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-2xl px-4 py-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <p className="truncate text-[11px] font-bold uppercase tracking-wider text-zr-text-muted">
                   {seleccion.cohorteNombre}{seleccion.sede ? ` · ${seleccion.sede}` : ''}
                 </p>
-                {nivel === 'modulo' && (
-                  <p className="truncate text-base font-bold text-zr-text">
-                    Módulo {seleccion.moduloOrden} · {seleccion.moduloNombre}
-                  </p>
+                {ETIQUETA_ESTADO[seleccion.estado] && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      seleccion.estado === 'en_curso'
+                        ? 'bg-zr-success/15 text-zr-success'
+                        : seleccion.estado === 'no_empezo'
+                        ? 'bg-zr-warning/15 text-zr-warning'
+                        : 'bg-zr-blue/15 text-zr-blue-light'
+                    }`}
+                  >
+                    {ETIQUETA_ESTADO[seleccion.estado]}
+                  </span>
                 )}
               </div>
-              <button onClick={cambiar} className="shrink-0 rounded-full border border-zr-blue/50 px-4 py-2 text-xs font-bold text-zr-blue-mid transition-colors hover:bg-zr-blue/15">
-                Cambiar
-              </button>
+              {nivel === 'modulo' && (
+                <p className="mt-0.5 truncate text-sm font-bold text-zr-text sm:text-base">
+                  Módulo {seleccion.moduloOrden} · {seleccion.moduloNombre}
+                </p>
+              )}
             </div>
+            {hayQueElegir && (
+              <button
+                onClick={cambiar}
+                className="min-h-10 shrink-0 rounded-full border border-zr-blue/50 bg-zr-blue/10 px-4 py-2 text-xs font-bold text-zr-blue-light transition-colors hover:bg-zr-blue hover:text-white"
+              >
+                Cambiar módulo
+              </button>
+            )}
           </div>
-        )}
-        {nivel === 'modulo' && <PestanasModulo conMargenArriba={!hayQueElegir} />}
+        </div>
+        {nivel === 'modulo' && <PestanasModulo conMargenArriba={false} />}
         {children(seleccion)}
       </>
     )

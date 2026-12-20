@@ -529,7 +529,7 @@ export default function Asistencias() {
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="bg-zr-surface">
-                      <th className="sticky left-0 top-0 z-20 min-w-[220px] border-b border-r border-zr-border bg-zr-surface px-4 py-3 text-left font-bold text-zr-text">
+                      <th className="sticky left-0 top-0 z-20 w-[210px] min-w-[200px] max-w-[220px] border-b border-r border-zr-border bg-zr-surface px-4 py-3 text-left font-bold text-zr-text shadow-[2px_0_8px_rgba(0,0,0,0.25)]">
                         Estudiante
                       </th>
                       {sesionesVista.map((s) => (
@@ -547,9 +547,9 @@ export default function Asistencias() {
                   <tbody>
                     {filasFiltradas.map((f) => (
                       <tr key={f.id} className="border-b border-zr-border last:border-b-0">
-                        <td className="sticky left-0 z-10 border-r border-zr-border bg-zr-surface px-4 py-3">
-                          <p className="truncate font-semibold text-zr-text">{f.nombre}</p>
-                          <p className="text-xs tabular-nums text-zr-text-muted">{f.cedula} · {f.telefono ?? 'sin teléfono'}</p>
+                        <td className="sticky left-0 z-10 w-[210px] min-w-[200px] max-w-[220px] border-r border-zr-border bg-zr-surface px-4 py-3 shadow-[2px_0_8px_rgba(0,0,0,0.25)]">
+                          <p className="line-clamp-2 break-words font-semibold leading-snug text-zr-text" title={f.nombre}>{f.nombre}</p>
+                          <p className="mt-0.5 truncate text-xs tabular-nums text-zr-text-muted">{f.cedula} · {f.telefono ?? 'sin teléfono'}</p>
                         </td>
                         {f.celdas.map((c) => (
                           <CeldaAsistencia
@@ -573,7 +573,7 @@ export default function Asistencias() {
               <div className="space-y-3 lg:hidden">
                 {filasFiltradas.map((f) => (
                   <div key={f.id} className="zr-card p-4">
-                    <p className="truncate text-sm font-semibold text-zr-text">{f.nombre}</p>
+                    <p className="line-clamp-2 break-words text-sm font-semibold text-zr-text">{f.nombre}</p>
                     <p className="text-xs tabular-nums text-zr-text-muted">{f.cedula} · {f.telefono ?? 'sin teléfono'}</p>
                     <TiraDeFechas className="mt-3 flex gap-2 overflow-x-auto pb-1 zr-scroll-x" cantidad={f.celdas.length}>
                       {f.celdas.map((c) => (

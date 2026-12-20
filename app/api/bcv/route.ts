@@ -162,6 +162,11 @@ export async function GET(req: NextRequest) {
   if (lunesSiguiente) {
     const tasaLunes = await consultarAlCambio(lunesSiguiente)
     if (tasaLunes && tasaLunes > 0) {
+      await supabase.rpc('cachear_tasa_bcv' as never, {
+        p_rate_date: lunesSiguiente,
+        p_usd_to_ves: tasaLunes,
+        p_source: 'bcv_lunes',
+      } as never)
       return Response.json({
         tasa: tasaLunes,
         fecha: lunesSiguiente,
@@ -188,6 +193,11 @@ export async function GET(req: NextRequest) {
   }
 
   if (tasaRemota && tasaRemota > 0) {
+    await supabase.rpc('cachear_tasa_bcv' as never, {
+      p_rate_date: fechaSolicitada,
+      p_usd_to_ves: tasaRemota,
+      p_source: 'bcv_oficial',
+    } as never)
     return Response.json({
       tasa: tasaRemota,
       fecha: fechaSolicitada,

@@ -19,7 +19,6 @@ import {
 import {
   BANCOS_VENEZUELA,
   CANALES_PAGO,
-  NIVELES_CASHEA_ZR,
   TIPOS_PAGO,
   calcularAlertaCicloMes,
   etiquetaVigenciaTasa,
@@ -31,6 +30,11 @@ import {
   type CanalPago,
   type TipoPago,
 } from '@/lib/bcv'
+import {
+  BadgeNivelCashea,
+  ExperienciaCashea,
+  type CuotaCasheaReal,
+} from '@/components/pagos/ExperienciaCashea'
 
 interface CuentaPago {
   id: string
@@ -52,6 +56,8 @@ interface CargoEstudiante {
   amount_usd: number
   paid_usd: number
   due_date: string | null
+  installment_number: number | null
+  total_installments: number | null
   status: string
 }
 
@@ -154,9 +160,8 @@ export default function MisPagosPage() {
   // Visor de comprobante propio
   const [captureUrlVista, setCaptureUrlVista] = useState<string | null>(null)
 
-  // Simulador interactivo Cashea en staging
-  const [nivelSimulado, setNivelSimulado] = useState<number>(1)
-  const [montoSimulado, setMontoSimulado] = useState<number>(100)
+  // Activación real del plan de cuotas Cashea del mes
+  const [activandoCashea, setActivandoCashea] = useState<boolean>(false)
 
   async function pedirTasa(fecha: string): Promise<{ tasa: number; fecha: string; esTasaLunes: boolean }> {
     try {
@@ -245,9 +250,7 @@ export default function MisPagosPage() {
       const fee = Number(resBilling.data.monthly_fee_usd ?? 100)
       const lvl = Number(resBilling.data.punctuality_level ?? 1)
       setCuotaMensualUsd(fee)
-      setMontoSimulado(fee > 0 ? fee : 100)
       setNivelPuntualidad(lvl)
-      setNivelSimulado(lvl)
       setPagosPuntuales(Number(resBilling.data.on_time_payments_count ?? 0))
     }
 
@@ -261,6 +264,8 @@ export default function MisPagosPage() {
           amount_usd: Number(c.amount_usd),
           paid_usd: Number(c.paid_usd),
           due_date: c.due_date ? String(c.due_date) : null,
+          installment_number: c.installment_number !== null && c.installment_number !== undefined ? Number(c.installment_number) : null,
+          total_installments: c.total_installments !== null && c.total_installments !== undefined ? Number(c.total_installments) : null,
           status: String(c.status),
         })),
       )
@@ -487,24 +492,75 @@ export default function MisPagosPage() {
     if (data?.signedUrl) setCaptureUrlVista(data.signedUrl)
   }
 
+  async function activarPlanCasheaMes(masCuotas: boolean) {
+    if (!userId) return
+    setErrorForm(null)
+    setMensajeExito(null)
+    setActivandoCashea(true)
+    const supabase = createClient()
+    const { error: errRpc } = await supabase.rpc('activar_plan_cashea_mes' as never, {
+      p_student_id: userId,
+      p_period_month: periodoActual,
+      p_mas_cuotas: masCuotas,
+    } as never)
+    setActivandoCashea(false)
+    if (errRpc) {
+      setErrorForm(errRpc.message)
+      return
+    }
+    setMensajeExito('Plan Cashea × ZR activado para este mes. Ya puedes pagar tu inicial y tus cuotas sin interés.')
+    await cargarDatos()
+  }
+
   if (cargando) return <PantallaEsqueleto />
 
-  const infoNivelActual = NIVELES_CASHEA_ZR.find((n) => n.nivel === nivelPuntualidad) ?? NIVELES_CASHEA_ZR[0]
-  const infoNivelSim = NIVELES_CASHEA_ZR.find((n) => n.nivel === nivelSimulado) ?? NIVELES_CASHEA_ZR[0]
-  const inicialSimUsd = Math.round(montoSimulado * (infoNivelSim.inicialPct / 100) * 100) / 100
-  const restoSimUsd = Math.max(0, montoSimulado - inicialSimUsd)
-  const cuotaQuincenalSimUsd = Math.round((restoSimUsd / infoNivelSim.cuotasQuincenales) * 100) / 100
+  const cuotasCasheaMes: CuotaCasheaReal[] = cargosMesActual
+    .filter((c) => c.charge_type === 'cuota_cashea')
+    .sort((a, b) => (a.installment_number ?? 0) - (b.installment_number ?? 0))
+    .map((c) => ({
+      id: c.id,
+      concept: c.concept,
+      amount_usd: c.amount_usd,
+      paid_usd: c.paid_usd,
+      due_date: c.due_date,
+      installment_number: c.installment_number,
+      total_installments: c.total_installments,
+      status: c.status,
+    }))
 
   return (
-    <div className="min-h-dvh space-y-7 bg-zr-bg px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
+    <div
+      className={`min-h-dvh space-y-6 px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))] transition-colors duration-300 ${
+        pestana === 'cashea' ? 'bg-[#111111]' : 'bg-zr-bg'
+      }`}
+    >
       <BotonVolver href="/" />
 
-      <Encabezado
-        sobretitulo={programaNombre ? `Finanzas · ${programaNombre}` : 'Mi estado de cuenta'}
-        titulo="Mis pagos"
-        descripcion="Consulta tu mensualidad en dólares y bolívares a tasa oficial BCV, revisa tus abonos y envía tu capture."
-      />
-      <Regla delay={50} />
+      {pestana !== 'cashea' ? (
+        <>
+          <Encabezado
+            sobretitulo={programaNombre ? `Finanzas · ${programaNombre}` : 'Mi estado de cuenta'}
+            titulo="Mis pagos"
+            descripcion="Consulta tu mensualidad en dólares y bolívares a tasa oficial BCV, revisa tus abonos y envía tu capture."
+          />
+          <Regla delay={50} />
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#FFE600] text-lg font-black text-[#111111]">
+              c
+            </span>
+            <div>
+              <p className="font-['Plus_Jakarta_Sans','Montserrat',var(--font-raleway),sans-serif] text-xl font-black tracking-[-0.04em] text-white">
+                cashea <span className="text-xs font-bold tracking-normal text-[#FFE600]">× ZR Mecademy</span>
+              </p>
+              <p className="text-[11px] font-medium text-zinc-400">Estudia hoy, paga en cuotas sin interés</p>
+            </div>
+          </div>
+          <BadgeNivelCashea nivel={nivelPuntualidad} size="md" />
+        </div>
+      )}
 
       {esVistaAdmin && (
         <div className="rounded-xl border border-zr-blue/40 bg-zr-blue/10 px-4 py-3 text-xs text-zr-text">
@@ -548,16 +604,60 @@ export default function MisPagosPage() {
         </div>
       )}
 
-      {/* Selector estilo Toggle Switch grande */}
-      <ToggleSwitch
-        valor={pestana}
-        onChange={setPestana}
-        opciones={[
-          { id: 'estado', label: 'Mi saldo' },
-          { id: 'reportar', label: 'Reportar pago' },
-          { id: 'cashea', label: 'Plan Cuotas' },
-        ]}
-      />
+      {/* Selector de pestañas con acento propio cuando se activa Cashea */}
+      <div
+        role="tablist"
+        aria-label="Secciones de Mis Pagos"
+        className={`grid grid-cols-3 gap-1.5 rounded-2xl border p-1.5 transition-colors ${
+          pestana === 'cashea'
+            ? 'border-zinc-800 bg-[#1A1A1A]'
+            : 'border-zr-border bg-zr-surface/80'
+        }`}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pestana === 'estado'}
+          onClick={() => setPestana('estado')}
+          className={`flex min-h-12 min-w-0 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition-all sm:px-3 sm:text-sm ${
+            pestana === 'estado'
+              ? 'bg-zr-blue text-white shadow-md shadow-zr-blue/25'
+              : pestana === 'cashea'
+              ? 'text-zinc-400 hover:bg-white/5 hover:text-white'
+              : 'text-zr-text-muted hover:bg-white/5 hover:text-zr-text'
+          }`}
+        >
+          <span className="truncate">Mi saldo</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pestana === 'reportar'}
+          onClick={() => setPestana('reportar')}
+          className={`flex min-h-12 min-w-0 items-center justify-center rounded-xl px-2 py-2 text-xs font-bold transition-all sm:px-3 sm:text-sm ${
+            pestana === 'reportar'
+              ? 'bg-zr-blue text-white shadow-md shadow-zr-blue/25'
+              : pestana === 'cashea'
+              ? 'text-zinc-400 hover:bg-white/5 hover:text-white'
+              : 'text-zr-text-muted hover:bg-white/5 hover:text-zr-text'
+          }`}
+        >
+          <span className="truncate">Reportar pago</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pestana === 'cashea'}
+          onClick={() => setPestana('cashea')}
+          className={`flex min-h-12 min-w-0 items-center justify-center gap-1 rounded-xl px-2 py-2 font-['Plus_Jakarta_Sans','Montserrat',var(--font-raleway),sans-serif] text-xs font-black tracking-tight transition-all sm:px-3 sm:text-sm ${
+            pestana === 'cashea'
+              ? 'bg-[#FFE600] text-[#111111] shadow-md shadow-[#FFE600]/25'
+              : 'bg-[#FFE600]/15 text-[#FFE600] hover:bg-[#FFE600]/25'
+          }`}
+        >
+          <span className="truncate">cashea</span>
+        </button>
+      </div>
 
       {/* =====================================================================
           PESTAÑA 1: ESTADO DE CUENTA, MONTO USD + BS. BCV Y CUENTAS RECEPTORAS
@@ -644,6 +744,13 @@ export default function MisPagosPage() {
               >
                 <IconoFinanzas size={18} />
                 <span>{saldoTotalPendienteUsd > 0 ? 'Ya pagué · Subir capture' : 'Reportar otro pago'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPestana('cashea')}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#FFE600] px-4 font-['Plus_Jakarta_Sans','Montserrat',var(--font-raleway),sans-serif] text-sm font-black tracking-tight text-[#111111] shadow-md transition-transform hover:bg-[#FFD600] active:scale-[0.99]"
+              >
+                <span>Pagar con cashea</span>
               </button>
             </div>
           </div>
@@ -1140,134 +1247,27 @@ export default function MisPagosPage() {
       )}
 
       {/* =====================================================================
-          PESTAÑA 3: PROTOTIPO DE FINANCIAMIENTO ZR ESTILO CASHEA (EN STAGING)
+          PESTAÑA 3: EXPERIENCIA INMERSIVA CASHEA × ZR MECADEMY
          ===================================================================== */}
       {pestana === 'cashea' && (
-        <div className="space-y-5">
-          <div className="rounded-2xl border border-zr-warning/40 bg-gradient-to-br from-zr-surface to-zr-warning/10 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-full bg-zr-warning/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-zr-warning">
-                Club Puntualidad ZR · Prototipo Staging
-              </span>
-              <span className="text-xs font-bold text-zr-text">
-                {pagosPuntuales} pago{pagosPuntuales === 1 ? '' : 's'} puntual{pagosPuntuales === 1 ? '' : 'es'}
-              </span>
+        <div className="space-y-4">
+          {errorForm && (
+            <div className="rounded-2xl border border-red-500/40 bg-red-950/60 px-4 py-3 text-xs font-semibold text-red-200">
+              {errorForm}
             </div>
-
-            <h3 className="zr-display mt-3 text-2xl text-zr-text">{infoNivelActual.nombre}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-zr-text-muted">
-              Inspirado en el modelo de cuotas sin intereses que ya conoces: mientras más puntual pagas tus quincenas,
-              menor es tu pago inicial y desbloqueas cuotas para kits y herramientas.
-            </p>
-
-            {/* Barra de Niveles 1 al 6 */}
-            <div className="mt-4 grid grid-cols-6 gap-1.5">
-              {NIVELES_CASHEA_ZR.map((n) => (
-                <button
-                  key={n.nivel}
-                  type="button"
-                  onClick={() => setNivelSimulado(n.nivel)}
-                  className={`rounded-xl border py-2 text-center transition-all ${
-                    nivelSimulado === n.nivel
-                      ? 'border-zr-warning bg-zr-warning text-zr-bg font-extrabold'
-                      : n.nivel <= nivelPuntualidad
-                      ? 'border-zr-success/40 bg-zr-success/15 text-zr-success font-bold'
-                      : 'border-zr-border bg-zr-bg/70 text-zr-text-muted'
-                  }`}
-                >
-                  <p className="text-xs">N{n.nivel}</p>
-                  <p className="text-[10px]">{n.inicialPct}%</p>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Simulador visual de Inicial + Cuotas Quincenales (0% interés, USD + Bs BCV) */}
-          <div className="zr-card space-y-4 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-zr-blue-light">
-                  Simulador de cuotas sin interés (0%)
-                </p>
-                <p className="text-sm font-bold text-zr-text">{infoNivelSim.nombre}</p>
-              </div>
-              <span className="rounded-full bg-zr-blue/15 px-3 py-1 text-xs font-bold text-zr-blue-light">
-                Inicial {infoNivelSim.inicialPct}%
-              </span>
-            </div>
-
-            <p className="text-xs text-zr-text-muted">{infoNivelSim.beneficio}</p>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase text-zr-text-muted">
-                Monto a financiar (Mensualidad, Inscripción o Herramientas en USD)
-              </label>
-              <div className="flex gap-2">
-                {[50, 100, 150].map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMontoSimulado(m)}
-                    className={`min-h-10 flex-1 rounded-xl border text-xs font-bold ${
-                      montoSimulado === m
-                        ? 'border-zr-blue bg-zr-blue text-white'
-                        : 'border-zr-border bg-zr-bg text-zr-text'
-                    }`}
-                  >
-                    ${m}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Línea de tiempo estilo Cashea: Hoy (Inicial) -> Quincena 1 -> Quincena 2 */}
-            <div className="space-y-2.5 pt-1">
-              <div className="flex items-center justify-between rounded-xl border border-zr-success/40 bg-zr-success/10 p-3.5">
-                <div>
-                  <p className="text-xs font-extrabold uppercase text-zr-success">Hoy · Pago inicial ({infoNivelSim.inicialPct}%)</p>
-                  <p className="text-[11px] text-zr-text-muted">Activa tu mes de inmediato</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-base font-extrabold tabular-nums text-zr-text">{fmtUSD(inicialSimUsd)}</p>
-                  {tasaHoy > 0 && (
-                    <p className="text-[11px] tabular-nums text-zr-text-muted">{fmtVES(inicialSimUsd * tasaHoy)}</p>
-                  )}
-                </div>
-              </div>
-
-              {Array.from({ length: infoNivelSim.cuotasQuincenales }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between rounded-xl border border-zr-border bg-zr-bg p-3.5"
-                >
-                  <div>
-                    <p className="text-xs font-bold text-zr-text">
-                      Cuota {idx + 1} · En {(idx + 1) * 14} días (0% interés)
-                    </p>
-                    <p className="text-[11px] text-zr-text-muted">
-                      Se paga en Bs. a la tasa BCV vigente de ese día
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold tabular-nums text-zr-text">{fmtUSD(cuotaQuincenalSimUsd)}</p>
-                    {tasaHoy > 0 && (
-                      <p className="text-[11px] tabular-nums text-zr-text-muted">
-                        hoy ≈ {fmtVES(cuotaQuincenalSimUsd * tasaHoy)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => iniciarReporteConMonto(inicialSimUsd)}
-              className="min-h-12 w-full rounded-xl bg-zr-blue text-sm font-bold text-white"
-            >
-              Abonar inicial de {fmtUSD(inicialSimUsd)} ahora ›
-            </button>
-          </div>
+          )}
+          <ExperienciaCashea
+            nombreEstudiante={nombreEstudiante}
+            nivelActual={nivelPuntualidad}
+            pagosPuntuales={pagosPuntuales}
+            cuotaMensualUsd={cuotaMensualUsd}
+            tasaHoy={tasaHoy}
+            periodoActual={periodoActual}
+            cuotasRealesMes={cuotasCasheaMes}
+            activandoPlan={activandoCashea}
+            onActivarPlanMes={activarPlanCasheaMes}
+            onPagarMonto={(montoUsd, cargoId) => iniciarReporteConMonto(montoUsd, cargoId)}
+          />
         </div>
       )}
 

@@ -5,334 +5,780 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { useEsqueletoVisible } from '@/lib/useEsqueletoVisible'
-import { Encabezado, Seccion, Regla, Dato } from '@/components/ui/Editorial'
-import { IconoDuda, IconoNotas, IconoBirrete, IconoExamen } from '@/components/ui/Iconos'
+import { Encabezado, Seccion, Regla } from '@/components/ui/Editorial'
+import {
+  IconoBirrete,
+  IconoCalendario,
+  IconoCalificar,
+  IconoCheck,
+  IconoComunicado,
+  IconoDuda,
+  IconoEstudiantes,
+  IconoExamen,
+  IconoLapiz,
+  IconoNotas,
+  IconoTaza,
+} from '@/components/ui/Iconos'
 import { BotonAyudaFuncion } from '@/components/ui/BotonAyudaFuncion'
+import { fijarContextoDocente, type EstadoModulo } from '@/components/ui/ContextoDocente'
 import { saludoCercano } from '@/lib/saludo'
 import { esAdmin } from '@/lib/auth-helpers'
 import { leerCohorteVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import type { UserRole } from '@/lib/types'
 
-/**
- * Fase 0 (docs/16_FASE0_PLAN_PROFESOR.md, Sprint B): "Tu clase de hoy" con
- * módulo, taller, horario e inscritos (como el HTML de referencia), más
- * "Asistencia en vivo" — llegaron/faltan. El profesor ya NO maneja ningún
- * código QR: eso lo muestra administración. Se quita "Pendiente" (dependía
- * de exámenes, fuera de esta fase).
- */
-
-interface Sesion {
+interface SesionClase {
+  id: string
   fecha: string
+  cohortId: string
+  cohorteNombre: string
+  moduleId: string | null
   modulo: string
   taller: string | null
+  sede: string | null
   horario: string
   esHoy: boolean
+}
+
+interface EstudianteAsistencia {
+  id: string
+  nombre: string
+  cedula: string
+  presente: boolean
+  horaLlegada: string | null
+  tarde: boolean
+}
+
+interface ModuloAsignado {
   cohortId: string
+  cohorteNombre: string
+  sede: string | null
+  moduleId: string
+  moduloNombre: string
+  moduloOrden: number
+  estado: EstadoModulo
 }
 
-interface Resumen {
-  presentes: number
-  inscritos: number
+interface Pendiente {
+  clave: string
+  cantidad: number
+  titulo: string
+  detalle: string
+  href: string
+  tono: 'aviso' | 'azul'
 }
 
-// Lo que espera al profesor (19-nov-2026, revisión masiva): antes "Hoy" no le
-// decía nada de lo que tenía por hacer. RLS ya limita todo a sus módulos.
-interface Pendiente { clave: string; cantidad: number; titulo: string; detalle: string; href: string }
+const ETIQUETA_ESTADO_MOD: Record<EstadoModulo, { texto: string; clase: string } | null> = {
+  en_curso: { texto: 'En curso', clase: 'bg-zr-success/15 text-zr-success' },
+  terminado: { texto: 'Cursado', clase: 'bg-zr-blue/15 text-zr-blue-light' },
+  no_empezo: { texto: 'Próximo', clase: 'bg-zr-warning/15 text-zr-warning' },
+  sin_calendario: null,
+}
 
 export default function Hoy() {
   const router = useRouter()
   const [cargando, setCargando] = useState(true)
-  const [sesion, setSesion] = useState<Sesion | null>(null)
-  const [resumen, setResumen] = useState<Resumen>({ presentes: 0, inscritos: 0 })
   const [nombre, setNombre] = useState('')
+  const [sesion, setSesion] = useState<SesionClase | null>(null)
+  const [listaAsistencia, setListaAsistencia] = useState<EstudianteAsistencia[]>([])
+  const [verListaAsistencia, setVerListaAsistencia] = useState(false)
+  const [modulosAsignados, setModulosAsignados] = useState<ModuloAsignado[]>([])
   const [pendientes, setPendientes] = useState<Pendiente[]>([])
 
   useEffect(() => {
+    let vigente = true
+
     async function cargar() {
       const supabase = createClient()
       const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+      if (!user || !vigente) return
 
       const { data: perfil } = await supabase
-        .from('profiles').select('full_name, role').eq('id', user.id).single()
+        .from('profiles')
+        .select('full_name, role')
+        .eq('id', user.id)
+        .single()
+      if (!vigente) return
       if (perfil) setNombre(perfil.full_name)
 
       const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Caracas' })
+      const esRecorridoStaff = esAdmin(perfil?.role as UserRole | undefined)
+      const cohorteElegida = esRecorridoStaff ? leerCohorteVistaRecorridoCookie() : null
 
-      // Vista de recorrido (dirección académica y super_admin): no son
-      // profesores de ningún módulo real, así que RLS no les entrega ninguna
-      // sesión y antes se quedaban siempre en "No tienes clases programadas"
-      // sin poder elegir nada (pedido explícito del coordinador, oct. 2026).
-      // Se usa la cohorte elegida en el panel antes de entrar (ver
-      // lib/vista-recorrido.ts) para mostrar la próxima sesión de ESE
-      // programa en concreto, no una sesión de cualquier otro.
-      const cohorteElegida = esAdmin(perfil?.role as UserRole | undefined)
-        ? leerCohorteVistaRecorridoCookie()
-        : null
-
+      // 1) Próxima sesión o sesión de hoy
       const consultaSesiones = supabase
         .from('class_sessions')
-        .select('id, session_date, cohort_id, cohorts(name, location), modules(name)')
+        .select('id, session_date, cohort_id, module_id, cohorts(name, location, sede), modules(id, name)')
         .gte('session_date', hoy)
         .order('session_date', { ascending: true })
         .limit(1)
 
       const { data: sesiones } = cohorteElegida
         ? await consultaSesiones.eq('cohort_id', cohorteElegida)
-        // Sin filtrar por profesor: la base ya entrega solo las sesiones de
-        // los módulos que este profesor tiene asignados (migración 150).
         : await consultaSesiones
 
       const s = sesiones?.[0] as unknown as {
-        id: string; session_date: string; cohort_id: string
-        cohorts: { name: string; location: string | null } | null
-        modules: { name: string } | null
+        id: string
+        session_date: string
+        cohort_id: string
+        module_id: string | null
+        cohorts: { name: string; location: string | null; sede: string | null } | null
+        modules: { id: string; name: string } | null
       } | undefined
 
-      if (s) {
-        // El horario vive dentro del nombre de la cohorte, ej.
-        // "Cohorte 2026-A · Sábado 8am" — se toma lo que va después del "·".
+      if (s && vigente) {
         const partes = (s.cohorts?.name ?? '').split('·')
-        const horario = partes.length > 1 ? partes[partes.length - 1].trim() : ''
+        const nombreCohorteBase = partes[0]?.trim() || (s.cohorts?.name ?? 'Cohorte')
+        const horario = partes.length > 1 ? partes.slice(1).join('·').trim() : ''
 
         setSesion({
+          id: s.id,
           fecha: s.session_date,
+          cohortId: s.cohort_id,
+          cohorteNombre: nombreCohorteBase,
+          moduleId: s.modules?.id ?? s.module_id ?? null,
           modulo: s.modules?.name ?? 'Módulo',
           taller: s.cohorts?.location ?? null,
+          sede: s.cohorts?.sede ?? null,
           horario,
           esHoy: s.session_date === hoy,
-          cohortId: s.cohort_id,
         })
 
-        const [{ count: presentes }, { count: inscritos }] = await Promise.all([
-          supabase.from('attendance_events').select('id', { count: 'exact', head: true }).eq('session_id', s.id),
-          supabase.from('students').select('id', { count: 'exact', head: true }).eq('cohort_id', s.cohort_id),
+        // Estudiantes inscritos + eventos de asistencia de esta sesión
+        const [{ data: alumnos }, { data: eventos }] = await Promise.all([
+          supabase
+            .from('students')
+            .select('id, profiles!students_id_fkey(full_name, cedula)')
+            .eq('cohort_id', s.cohort_id),
+          supabase
+            .from('attendance_events')
+            .select('student_id, checked_in_at, is_late')
+            .eq('session_id', s.id),
         ])
 
-        setResumen({ presentes: presentes ?? 0, inscritos: inscritos ?? 0 })
+        if (vigente) {
+          const mapaEventos = new Map(
+            ((eventos ?? []) as unknown as { student_id: string; checked_in_at: string | null; is_late: boolean | null }[])
+              .map((ev) => [ev.student_id, ev]),
+          )
+
+          const lista: EstudianteAsistencia[] = (
+            (alumnos ?? []) as unknown as { id: string; profiles: { full_name: string; cedula: string } | null }[]
+          )
+            .map((al) => {
+              const ev = mapaEventos.get(al.id)
+              const hora = ev?.checked_in_at
+                ? new Date(ev.checked_in_at).toLocaleTimeString('es-VE', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    timeZone: 'America/Caracas',
+                  })
+                : null
+              return {
+                id: al.id,
+                nombre: al.profiles?.full_name ?? 'Estudiante',
+                cedula: al.profiles?.cedula ?? '',
+                presente: Boolean(ev),
+                horaLlegada: hora,
+                tarde: Boolean(ev?.is_late),
+              }
+            })
+            .sort((a, b) => Number(b.presente) - Number(a.presente) || a.nombre.localeCompare(b.nombre, 'es'))
+
+          setListaAsistencia(lista)
+        }
       }
 
-      // Exámenes de sus módulos (la RLS los acota), no solo los que creó él.
+      // 2) Todos los módulos asignados al profesor (o los de la cohorte en recorrido)
+      const { data: paresRpc } = await supabase.rpc('mis_asignaciones_docente')
+      let asignados = (paresRpc ?? []) as unknown as { cohort_id: string; module_id: string }[]
+
+      if (esRecorridoStaff && cohorteElegida) {
+        const filtrados = asignados.filter((p) => p.cohort_id === cohorteElegida)
+        if (filtrados.length > 0) {
+          asignados = filtrados
+        } else if (s?.module_id) {
+          asignados = [{ cohort_id: s.cohort_id, module_id: s.module_id }]
+        }
+      }
+
+      if (asignados.length > 0 && vigente) {
+        // Evitar llamadas excesivas en super_admin mostrando primero hasta 8 módulos relevantes
+        const recorte = asignados.slice(0, 12)
+        const idsMod = [...new Set(recorte.map((p) => p.module_id))]
+        const idsCoh = [...new Set(recorte.map((p) => p.cohort_id))]
+
+        const [estados, { data: mods }, { data: cohs }] = await Promise.all([
+          Promise.all(
+            recorte.map((p) =>
+              supabase.rpc('estado_modulo_cohorte', { p_cohort: p.cohort_id, p_module: p.module_id }),
+            ),
+          ),
+          idsMod.length
+            ? supabase.from('modules').select('id, name, order_index').in('id', idsMod)
+            : Promise.resolve({ data: [] }),
+          idsCoh.length
+            ? supabase.from('cohorts').select('id, name, sede').in('id', idsCoh)
+            : Promise.resolve({ data: [] }),
+        ])
+
+        if (vigente) {
+          const modPor = new Map(
+            ((mods ?? []) as unknown as { id: string; name: string; order_index: number }[]).map((m) => [m.id, m]),
+          )
+          const cohPor = new Map(
+            ((cohs ?? []) as unknown as { id: string; name: string; sede: string | null }[]).map((c) => [c.id, c]),
+          )
+
+          const mapeados: ModuloAsignado[] = recorte
+            .map((p, idx) => {
+              const m = modPor.get(p.module_id)
+              const c = cohPor.get(p.cohort_id)
+              if (!m || !c) return null
+              return {
+                cohortId: p.cohort_id,
+                cohorteNombre: c.name,
+                sede: c.sede,
+                moduleId: p.module_id,
+                moduloNombre: m.name,
+                moduloOrden: m.order_index,
+                estado: ((estados[idx]?.data as EstadoModulo | null) ?? 'sin_calendario') as EstadoModulo,
+              }
+            })
+            .filter((x): x is ModuloAsignado => x !== null)
+            .sort(
+              (a, b) =>
+                Number(b.estado === 'en_curso') - Number(a.estado === 'en_curso') ||
+                a.cohorteNombre.localeCompare(b.cohorteNombre, 'es') ||
+                a.moduloOrden - b.moduloOrden,
+            )
+
+          setModulosAsignados(mapeados)
+        }
+      }
+
+      // 3) Bandeja de pendientes accionables del profesor
       const [{ data: intentos }, { data: entregas }, { count: dudas }, { count: apelaciones }] = await Promise.all([
-        supabase.from('exam_attempts').select('exam_id, exams!inner(id)').eq('status', 'entregado').order('submitted_at', { ascending: false }).limit(200),
-        supabase.from('submissions').select('assignment_id').is('grade', null).order('submitted_at', { ascending: false }).limit(200),
+        supabase
+          .from('exam_attempts')
+          .select('exam_id, exams!inner(id)')
+          .eq('status', 'entregado')
+          .order('submitted_at', { ascending: false })
+          .limit(200),
+        supabase
+          .from('submissions')
+          .select('assignment_id')
+          .is('grade', null)
+          .order('submitted_at', { ascending: false })
+          .limit(200),
         supabase.from('doubts').select('id', { count: 'exact', head: true }).eq('status', 'abierta'),
-        // "Apelar nota" del estudiante (§8.28): antes no tenía ningún acceso.
-        supabase.from('exam_rehabilitation_requests' as never).select('id', { count: 'exact', head: true }).eq('status', 'pendiente'),
+        supabase
+          .from('exam_rehabilitation_requests' as never)
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'pendiente'),
       ])
-      const lista: Pendiente[] = []
-      const nIntentos = intentos?.length ?? 0
-      if (nIntentos > 0) {
-        lista.push({
-          clave: 'examenes', cantidad: nIntentos,
-          titulo: nIntentos === 1 ? 'Examen por corregir' : 'Exámenes por corregir',
-          detalle: 'Tienen respuestas de redacción esperando tu nota.',
-          href: `/calificar/${intentos![0].exam_id}`,
-        })
-      }
-      const nEntregas = entregas?.length ?? 0
-      if (nEntregas > 0) {
-        lista.push({
-          clave: 'tareas', cantidad: nEntregas,
-          titulo: nEntregas === 1 ? 'Tarea sin calificar' : 'Tareas sin calificar',
-          detalle: 'Entregas de tus estudiantes que todavía no tienen nota.',
-          href: `/unidades-docente/tarea/${entregas![0].assignment_id}`,
-        })
-      }
-      if ((dudas ?? 0) > 0) {
-        lista.push({
-          clave: 'dudas', cantidad: dudas ?? 0,
-          titulo: dudas === 1 ? 'Duda abierta' : 'Dudas abiertas',
-          detalle: 'Preguntas de tus estudiantes que esperan respuesta.',
-          href: '/dudas-docente',
-        })
-      }
-      if ((apelaciones ?? 0) > 0) {
-        lista.push({
-          clave: 'apelaciones', cantidad: apelaciones ?? 0,
-          titulo: apelaciones === 1 ? 'Apelación pendiente' : 'Apelaciones pendientes',
-          detalle: 'Estudiantes que salieron de un examen y piden presentarlo otra vez.',
-          href: '/rehabilitaciones',
-        })
-      }
-      setPendientes(lista)
 
-      setCargando(false)
+      if (vigente) {
+        const lista: Pendiente[] = []
+        const nIntentos = intentos?.length ?? 0
+        if (nIntentos > 0) {
+          lista.push({
+            clave: 'examenes',
+            cantidad: nIntentos,
+            titulo: nIntentos === 1 ? 'Examen por corregir' : 'Exámenes por corregir',
+            detalle: 'Respuestas abiertas esperando tu calificación.',
+            href: `/calificar/${intentos![0].exam_id}`,
+            tono: 'aviso',
+          })
+        }
+        const nEntregas = entregas?.length ?? 0
+        if (nEntregas > 0) {
+          lista.push({
+            clave: 'tareas',
+            cantidad: nEntregas,
+            titulo: nEntregas === 1 ? 'Tarea sin calificar' : 'Tareas sin calificar',
+            detalle: 'Entregas enviadas por estudiantes pendientes de nota.',
+            href: `/unidades-docente/tarea/${entregas![0].assignment_id}`,
+            tono: 'aviso',
+          })
+        }
+        if ((dudas ?? 0) > 0) {
+          lista.push({
+            clave: 'dudas',
+            cantidad: dudas ?? 0,
+            titulo: dudas === 1 ? 'Duda abierta' : 'Dudas abiertas',
+            detalle: 'Preguntas de tus estudiantes listas para responder.',
+            href: '/dudas-docente',
+            tono: 'azul',
+          })
+        }
+        if ((apelaciones ?? 0) > 0) {
+          lista.push({
+            clave: 'apelaciones',
+            cantidad: apelaciones ?? 0,
+            titulo: apelaciones === 1 ? 'Apelación de examen' : 'Apelaciones de examen',
+            detalle: 'Solicitudes para habilitar un nuevo intento.',
+            href: '/rehabilitaciones',
+            tono: 'aviso',
+          })
+        }
+        setPendientes(lista)
+        setCargando(false)
+      }
     }
 
-    cargar()
+    void cargar()
+    return () => {
+      vigente = false
+    }
   }, [])
 
   const mostrarEsqueleto = useEsqueletoVisible(cargando)
-  if (mostrarEsqueleto) {
-    return <PantallaEsqueleto />
+  if (mostrarEsqueleto) return <PantallaEsqueleto />
+
+  function irConContexto(ruta: string, cohortId?: string | null, moduleId?: string | null) {
+    if (cohortId) {
+      fijarContextoDocente(cohortId, moduleId ?? undefined)
+    }
+    router.push(ruta)
   }
+
+  const inscritos = listaAsistencia.length
+  const presentes = listaAsistencia.filter((e) => e.presente).length
+  const faltan = Math.max(inscritos - presentes, 0)
+  const pctAsistencia = inscritos > 0 ? Math.round((presentes / inscritos) * 100) : 0
 
   const fechaLarga = sesion
     ? new Date(sesion.fecha + 'T12:00:00').toLocaleDateString('es-VE', {
-        weekday: 'long', day: 'numeric', month: 'long',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        timeZone: 'America/Caracas',
       })
     : ''
 
+  const HERRAMIENTAS: {
+    clave: string
+    titulo: string
+    subtitulo: string
+    href: string
+    Icono: typeof IconoBirrete
+    destacado?: boolean
+  }[] = [
+    {
+      clave: 'unidades',
+      titulo: 'Unidades (Aula)',
+      subtitulo: 'Materiales, PDFs y tareas',
+      href: '/unidades-docente',
+      Icono: IconoBirrete,
+      destacado: true,
+    },
+    {
+      clave: 'notas',
+      titulo: 'Cargar notas',
+      subtitulo: 'Calificar y publicar al grupo',
+      href: sesion ? `/notas/${sesion.cohortId}${sesion.moduleId ? `?modulo=${sesion.moduleId}` : ''}` : '/notas-docente',
+      Icono: IconoNotas,
+      destacado: true,
+    },
+    {
+      clave: 'evaluaciones',
+      titulo: 'Evaluaciones (%)',
+      subtitulo: 'Crear columnas y pesos',
+      href: '/evaluaciones',
+      Icono: IconoLapiz,
+    },
+    {
+      clave: 'examenes',
+      titulo: 'Exámenes virtuales',
+      subtitulo: 'Publicar y corregir intentos',
+      href: '/crear-examen',
+      Icono: IconoExamen,
+    },
+    {
+      clave: 'dudas',
+      titulo: 'Dudas del grupo',
+      subtitulo: 'Consultas y resumen semanal',
+      href: '/dudas-docente',
+      Icono: IconoDuda,
+    },
+    {
+      clave: 'agenda',
+      titulo: 'Agenda de clases',
+      subtitulo: 'Calendario y salones',
+      href: '/calendario-docente',
+      Icono: IconoCalendario,
+    },
+    {
+      clave: 'feedback',
+      titulo: 'Feedback docente',
+      subtitulo: 'Valoración del módulo',
+      href: '/feedback-modulo-docente',
+      Icono: IconoCalificar,
+    },
+    {
+      clave: 'comunicados',
+      titulo: 'Comunicados',
+      subtitulo: 'Avisos oficiales ZR',
+      href: '/comunicados',
+      Icono: IconoComunicado,
+    },
+  ]
+
   return (
-    <div className="space-y-11 px-5 pt-[calc(3.5rem+env(safe-area-inset-top))]">
+    <div className="space-y-8 px-5 pb-28 pt-[calc(3.5rem+env(safe-area-inset-top))]">
       <Encabezado
         sobretitulo="Panel del profesor"
         titulo={saludoCercano(nombre)}
-        descripcion="Todo lo que necesitas para tus clases y módulos, en una pantalla."
+        descripcion="Entra en un toque a tu clase de hoy, unidades del módulo, carga de notas y exámenes."
         accion={
           <BotonAyudaFuncion
             titulo="Panel del profesor"
             tourPasos={[
-              { id: 'ayuda-prof-clase', ruta: '/hoy', targetId: 'tour-hoy-clase', titulo: 'Tu clase', texto: 'Aquí ves tu clase de hoy o la próxima sesión programada.' },
+              {
+                id: 'ayuda-prof-clase',
+                ruta: '/hoy',
+                targetId: 'tour-hoy-clase',
+                titulo: 'Tu clase y acciones directas',
+                texto: 'Desde esta tarjeta puedes abrir las unidades, cargar notas o desplegar la asistencia en vivo de tu clase.',
+              },
             ]}
           />
         }
       />
 
-      <Regla delay={80} />
+      <Regla delay={60} />
 
-      <div className="flex flex-wrap gap-2 animate-rise">
-        <button
-          type="button"
-          onClick={() => router.push('/unidades-docente')}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-zr-surface/80 px-4 py-2 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/50"
-        >
-          <IconoBirrete size={18} className="text-zr-blue-light" />
-          <span>Ir a Mi módulo</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => router.push('/crear-examen')}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-zr-surface/80 px-4 py-2 text-sm font-semibold text-zr-text transition-colors hover:border-zr-blue/50"
-        >
-          <IconoExamen size={18} className="text-zr-blue-light" />
-          <span>Exámenes</span>
-        </button>
-      </div>
-
-      {sesion?.esHoy && (
-        <section className="animate-rise">
-          <button
-            type="button"
-            onClick={() => router.push('/refrigerio')}
-            className="zr-card flex w-full items-center justify-between gap-4 border-zr-blue/40 bg-zr-blue/15 p-4 text-left transition-colors hover:border-zr-blue"
-          >
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-zr-blue-light">
-                ZR Coffee · Tienes clase hoy
-              </p>
-              <p className="mt-0.5 text-sm font-bold text-zr-text">
-                Reclamar mi refrigerio
-              </p>
-              <p className="mt-0.5 text-xs text-zr-text-muted">
-                Escanea el QR de la cantina para generar tu ticket aprobado
-              </p>
-            </div>
-            <span className="shrink-0 text-sm font-bold text-zr-blue-light">Escanear →</span>
-          </button>
-        </section>
-      )}
-
-      {pendientes.length > 0 && (
-        <section className="animate-rise space-y-3">
-          <p className="zr-eyebrow">Lo que te espera</p>
-          <div className="space-y-2">
-            {pendientes.map((p) => (
-              <button
-                key={p.clave}
-                onClick={() => router.push(p.href)}
-                className="zr-card flex w-full items-center gap-4 p-4 text-left transition-colors hover:border-zr-blue/50"
-              >
-                <span className="cifra flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zr-blue/15 text-lg font-bold text-zr-blue-mid">
-                  {p.cantidad > 99 ? '99+' : p.cantidad}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-zr-text">{p.titulo}</span>
-                  <span className="mt-0.5 block text-xs text-zr-text-muted">{p.detalle}</span>
-                </span>
-                <span className="text-zr-text-muted">›</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <Seccion numero={1} titulo={sesion?.esHoy ? 'Tu clase de hoy' : 'Próxima clase'} delay={140}>
+      {/* =====================================================================
+          1. TARJETA PRINCIPAL ACCIONABLE: CLASE DE HOY / PRÓXIMA CLASE + ASISTENCIA
+         ===================================================================== */}
+      <Seccion numero={1} titulo={sesion?.esHoy ? 'Tu clase de hoy' : 'Próxima sesión programada'} delay={100}>
         <div id="tour-hoy-clase">
           {!sesion ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center">
-              <p className="text-lg font-bold text-zr-text">No tienes clases programadas</p>
-              <p className="mx-auto max-w-sm text-sm text-zr-text-muted">
-                Cuando administración programe la próxima sesión de tu programa, aparecerá aquí.
+            <div className="zr-card flex flex-col items-center gap-3 p-7 text-center">
+              <p className="text-base font-bold text-zr-text">No tienes sesiones próximas en calendario</p>
+              <p className="mx-auto max-w-md text-xs leading-relaxed text-zr-text-muted sm:text-sm">
+                Igual puedes preparar tus unidades, revisar dudas o cargar notas de tus módulos asignados usando los accesos de abajo.
               </p>
+              <div className="mt-1 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => router.push('/unidades-docente')}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-zr-blue px-4 text-xs font-bold text-white sm:text-sm"
+                >
+                  <IconoBirrete size={18} />
+                  <span>Abrir Unidades</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push('/notas-docente')}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-zr-border bg-zr-bg px-4 text-xs font-bold text-zr-text sm:text-sm"
+                >
+                  <IconoNotas size={18} />
+                  <span>Ir a Notas</span>
+                </button>
+              </div>
             </div>
           ) : (
             <div className="zr-card overflow-hidden">
-              <div className="border-b border-zr-border bg-gradient-to-br from-zr-blue-deep to-zr-blue px-7 py-8">
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
-                  {fechaLarga}
-                </p>
-                <h2 className="zr-display mt-2 text-2xl text-white">{sesion.modulo}</h2>
-                <p className="mt-1 text-sm text-white/75">
-                  {[sesion.taller, sesion.horario, `${resumen.inscritos} inscritos`]
+              {/* Cabecera del módulo y salón */}
+              <div className="border-b border-white/10 bg-gradient-to-br from-zr-blue-deep via-zr-blue-deep to-zr-blue p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/75">
+                    {fechaLarga}
+                  </p>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      sesion.esHoy ? 'bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-300/30' : 'bg-white/15 text-white'
+                    }`}
+                  >
+                    {sesion.esHoy ? '● Hoy en sede' : 'Programada'}
+                  </span>
+                </div>
+
+                <h2 className="zr-display mt-2 break-words text-2xl text-white sm:text-3xl">
+                  {sesion.modulo}
+                </h2>
+                <p className="mt-1 text-xs font-medium text-white/85 sm:text-sm">
+                  {[
+                    sesion.cohorteNombre,
+                    sesion.sede,
+                    sesion.taller ? `Salón / Taller: ${sesion.taller}` : null,
+                    sesion.horario,
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
+
+                {/* Botones directos contextualizados a ESTA clase (1 solo clic, sin volver a elegir módulo) */}
+                <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <button
+                    type="button"
+                    onClick={() => irConContexto('/unidades-docente', sesion.cohortId, sesion.moduleId)}
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-zr-blue-deep shadow-sm transition-transform active:scale-[0.99] sm:text-sm"
+                  >
+                    <IconoBirrete size={17} />
+                    <span className="truncate">Unidades</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      irConContexto(
+                        `/notas/${sesion.cohortId}${sesion.moduleId ? `?modulo=${sesion.moduleId}` : ''}`,
+                        sesion.cohortId,
+                        sesion.moduleId,
+                      )
+                    }
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/12 px-3 py-2 text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/20 sm:text-sm"
+                  >
+                    <IconoNotas size={17} />
+                    <span className="truncate">Cargar notas</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irConContexto('/crear-examen', sesion.cohortId, sesion.moduleId)}
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/12 px-3 py-2 text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/20 sm:text-sm"
+                  >
+                    <IconoExamen size={17} />
+                    <span className="truncate">Exámenes</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irConContexto('/dudas-docente', sesion.cohortId, sesion.moduleId)}
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/12 px-3 py-2 text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/20 sm:text-sm"
+                  >
+                    <IconoDuda size={17} />
+                    <span className="truncate">Dudas</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Barra integrada de Asistencia en Vivo + Lista desplegable */}
+              <div className="space-y-3 bg-zr-surface/70 p-4 sm:px-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-4">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-zr-text-muted">
+                        Asistencia en vivo
+                      </p>
+                      <p className="mt-0.5 text-sm font-bold text-zr-text">
+                        <span className="cifra text-base text-zr-success">{presentes}</span> llegaron ·{' '}
+                        <span className="cifra text-base text-zr-text-muted">{faltan}</span> faltan{' '}
+                        <span className="text-xs font-normal text-zr-text-muted">({inscritos} inscritos)</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {inscritos > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setVerListaAsistencia((v) => !v)}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zr-border bg-zr-bg px-3.5 py-2 text-xs font-bold text-zr-blue-light transition-colors hover:border-zr-blue"
+                    >
+                      <IconoEstudiantes size={15} />
+                      <span>{verListaAsistencia ? 'Ocultar lista' : 'Ver lista del grupo'}</span>
+                    </button>
+                  )}
+                </div>
+
+                {inscritos > 0 && (
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-zr-bg">
+                    <div
+                      className="h-full rounded-full bg-zr-success transition-all duration-500"
+                      style={{ width: `${pctAsistencia}%` }}
+                    />
+                  </div>
+                )}
+
+                <p className="text-xs text-zr-text-muted">
+                  Se marca automáticamente cuando el estudiante escanea el QR en recepción.
+                </p>
+
+                {verListaAsistencia && inscritos > 0 && (
+                  <div className="mt-2 max-h-64 divide-y divide-zr-border/60 overflow-y-auto rounded-xl border border-zr-border bg-zr-bg/75">
+                    {listaAsistencia.map((est) => (
+                      <div key={est.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-zr-text">{est.nombre}</p>
+                          {est.cedula && <p className="tabular-nums text-[11px] text-zr-text-muted">{est.cedula}</p>}
+                        </div>
+                        {est.presente ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zr-success/15 px-2.5 py-1 font-bold text-zr-success">
+                            <IconoCheck size={13} />
+                            <span>{est.horaLlegada ?? 'Presente'}{est.tarde ? ' · Tarde' : ''}</span>
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded-full bg-zr-surface px-2.5 py-1 font-medium text-zr-text-muted">
+                            Pendiente
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
         </div>
       </Seccion>
 
-      {sesion && (
-        <Seccion numero={2} titulo="Asistencia en vivo" delay={220}>
-          <div className="grid grid-cols-2 gap-3">
-            <Dato valor={resumen.presentes} etiqueta="Llegaron" tono="exito" />
-            <Dato valor={Math.max(resumen.inscritos - resumen.presentes, 0)} etiqueta="Faltan" tono="medio" />
+      {/* =====================================================================
+          2. PENDIENTES POR ATENDER + TICKET DE REFRIGERIO DEL DÍA
+         ===================================================================== */}
+      {(sesion?.esHoy || pendientes.length > 0) && (
+        <Seccion numero={2} titulo="Por atender ahora" delay={150}>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {sesion?.esHoy && (
+              <button
+                type="button"
+                onClick={() => router.push('/refrigerio')}
+                className="zr-card flex items-center justify-between gap-3 border-zr-blue/45 bg-zr-blue/15 p-4 text-left transition-colors hover:border-zr-blue"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zr-blue text-white">
+                    <IconoTaza size={20} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-zr-blue-light">
+                      ZR Coffee · Clase hoy
+                    </p>
+                    <p className="truncate text-sm font-bold text-zr-text">Reclamar mi refrigerio</p>
+                    <p className="truncate text-xs text-zr-text-muted">Escanea el QR en cantina</p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-lg bg-zr-blue/25 px-2.5 py-1 text-xs font-bold text-zr-blue-light">
+                  Escanear →
+                </span>
+              </button>
+            )}
+
+            {pendientes.map((p) => (
+              <button
+                key={p.clave}
+                type="button"
+                onClick={() => router.push(p.href)}
+                className="zr-card flex items-center gap-3.5 p-4 text-left transition-colors hover:border-zr-blue/50"
+              >
+                <span
+                  className={`cifra flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold ${
+                    p.tono === 'aviso'
+                      ? 'bg-zr-warning/15 text-zr-warning'
+                      : 'bg-zr-blue/15 text-zr-blue-light'
+                  }`}
+                >
+                  {p.cantidad > 99 ? '99+' : p.cantidad}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-zr-text">{p.titulo}</span>
+                  <span className="mt-0.5 line-clamp-1 text-xs text-zr-text-muted">{p.detalle}</span>
+                </span>
+                <span className="shrink-0 text-lg text-zr-text-muted">›</span>
+              </button>
+            ))}
           </div>
-          <p className="text-sm text-zr-text-muted">
-            Se registra sola cuando administración muestra el QR y el estudiante lo escanea — tú
-            no manejas ningún código.
-          </p>
         </Seccion>
       )}
 
-      {/* Feedback y Notas (pedido explícito del coordinador, sept. 2026): no
-          están en la barra fija (ya tiene sus 5 secciones) -- se llega desde
-          aquí. Tiles livianos con icono, igual que los Accesos de Inicio del
-          estudiante -- son enlaces de navegación, no datos que pesen como
-          tarjeta completa. */}
-      <Seccion numero={sesion ? 3 : 2} titulo="Accesos" delay={280}>
-        <div className={`grid gap-2 ${sesion ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          <button
-            onClick={() => router.push('/feedback-modulo-docente')}
-            className="flex items-start gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-zr-surface/60"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
-              <IconoDuda size={20} />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-zr-text">Feedback</span>
-              <span className="mt-0.5 block text-xs text-zr-text-muted">Promedio del grupo</span>
-            </span>
-          </button>
-          {sesion && (
+      {/* =====================================================================
+          3. HERRAMIENTAS DOCENTES BIEN DISTRIBUIDAS (MÓVIL Y ESCRITORIO)
+         ===================================================================== */}
+      <Seccion
+        numero={sesion?.esHoy || pendientes.length > 0 ? 3 : 2}
+        titulo="Herramientas del profesor"
+        delay={200}
+      >
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+          {HERRAMIENTAS.map((h) => (
             <button
-              onClick={() => router.push(`/notas/${sesion.cohortId}`)}
-              className="flex items-start gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-zr-surface/60"
+              key={h.clave}
+              type="button"
+              onClick={() =>
+                irConContexto(
+                  h.href,
+                  sesion?.cohortId ?? modulosAsignados[0]?.cohortId ?? null,
+                  sesion?.moduleId ?? modulosAsignados[0]?.moduleId ?? null,
+                )
+              }
+              className={`zr-card flex min-h-[88px] flex-col justify-between gap-2.5 p-3.5 text-left transition-all hover:border-zr-blue/55 active:scale-[0.99] ${
+                h.destacado ? 'border-zr-blue/35 bg-zr-blue/[0.07]' : ''
+              }`}
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-mid">
-                <IconoNotas size={20} />
+              <span
+                className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                  h.destacado ? 'bg-zr-blue text-white' : 'bg-zr-blue/12 text-zr-blue-light'
+                }`}
+              >
+                <h.Icono size={18} />
               </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-zr-text">Notas</span>
-                <span className="mt-0.5 block text-xs text-zr-text-muted">Evaluar estudiantes</span>
-              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-zr-text sm:text-sm">{h.titulo}</p>
+                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zr-text-muted">
+                  {h.subtitulo}
+                </p>
+              </div>
             </button>
-          )}
+          ))}
         </div>
       </Seccion>
+
+      {/* =====================================================================
+          4. MIS MÓDULOS Y COHORTES ASIGNADOS (ACCESO DIRECTO EN 1 CLIC)
+         ===================================================================== */}
+      {modulosAsignados.length > 0 && (
+        <Seccion
+          numero={sesion?.esHoy || pendientes.length > 0 ? 4 : 3}
+          titulo="Mis módulos asignados"
+          delay={250}
+        >
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {modulosAsignados.map((m) => {
+              const badge = ETIQUETA_ESTADO_MOD[m.estado]
+              return (
+                <div
+                  key={`${m.cohortId}-${m.moduleId}`}
+                  className="zr-card flex flex-col justify-between gap-3.5 p-4"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="truncate text-[11px] font-bold uppercase tracking-wider text-zr-text-muted">
+                        {m.cohorteNombre}{m.sede ? ` · ${m.sede}` : ''}
+                      </p>
+                      {badge && (
+                        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${badge.clase}`}>
+                          {badge.texto}
+                        </span>
+                      )}
+                    </div>
+                    <p className="line-clamp-2 break-words text-sm font-bold text-zr-text sm:text-base">
+                      Módulo {m.moduloOrden} · {m.moduloNombre}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => irConContexto('/unidades-docente', m.cohortId, m.moduleId)}
+                      className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zr-blue px-3 text-xs font-bold text-white transition-opacity hover:opacity-95"
+                    >
+                      <IconoBirrete size={15} />
+                      <span>Unidades</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        irConContexto(`/notas/${m.cohortId}?modulo=${m.moduleId}`, m.cohortId, m.moduleId)
+                      }
+                      className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zr-border bg-zr-bg px-3 text-xs font-bold text-zr-text transition-colors hover:border-zr-blue"
+                    >
+                      <IconoNotas size={15} />
+                      <span>Notas</span>
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </Seccion>
+      )}
     </div>
   )
 }

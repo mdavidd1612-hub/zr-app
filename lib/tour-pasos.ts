@@ -185,6 +185,9 @@ const ESTUDIANTE: PasoTour[] = [
   { id: 'estudiante-carnet', ruta: '/perfil', targetId: 'tour-carnet',
     titulo: 'Tu carnet',
     texto: 'Y aquí tu carnet digital. La asistencia la marcas escaneando el código que muestra administración en pantalla.' },
+  { id: 'estudiante-mis-pagos-cashea', ruta: '/pagos', targetId: null,
+    titulo: 'Mis pagos y cuotas Cashea',
+    texto: 'Revisa tu saldo en dólares y bolívares a tasa oficial BCV, sube el capture de tu pago y activa tu plan de cuotas sin interés en la pestaña Cashea.' },
 ]
 
 
@@ -315,11 +318,11 @@ const NOVEDADES_DIRECCION: PasoTour[] = NOVEDADES_PROFESOR
 
 const PROFESOR: PasoTour[] = [
   { id: 'profesor-hoy', ruta: '/hoy', targetId: 'tour-hoy-clase',
-    titulo: 'Tu clase de hoy',
-    texto: 'Módulo, taller y horario de tu próxima clase, con la asistencia en vivo apenas los estudiantes van llegando.' },
+    titulo: 'Tu clase y acciones en un toque',
+    texto: 'Aquí ves tu clase de hoy o la próxima sesión con asistencia en vivo, lista desplegable del grupo y botones directos para entrar a Unidades, Cargar notas, Exámenes y Dudas.' },
   { id: 'profesor-nav', ruta: '/hoy', targetId: 'tour-nav',
     titulo: 'Muévete por la app',
-    texto: 'Desde aquí vas a Hoy, Mi módulo, tu calendario, los exámenes y tu perfil.' },
+    texto: 'Desde aquí vas directo a Hoy, Unidades, Notas, Exámenes y tu Perfil.' },
   { id: 'profesor-mi-modulo', ruta: '/unidades-docente', targetId: null,
     titulo: 'Mi módulo',
     texto: 'Unidades, Notas, Dudas y Feedback están juntos aquí, en pestañas. Eliges el módulo una vez y cambias de pestaña sin volver a elegirlo. Lo que está en curso sale primero.' },
@@ -368,6 +371,9 @@ const ADMIN: PasoTour[] = [
   { id: 'admin-comunicados', ruta: '/comunicados', targetId: null,
     titulo: 'Comunicados académicos',
     texto: 'Publica avisos oficiales para toda la academia o una cohorte activa, notifica a los destinatarios y revisa cuántos estudiantes ya los leyeron.' },
+  { id: 'admin-finanzas-bcv-captures', ruta: '/finanzas', targetId: null,
+    titulo: 'Finanzas, captures BCV y niveles Cashea',
+    texto: 'Valida captures de pago con conversión automática a tasa BCV de la fecha exacta del pago, registra abonos directos y gestiona la solvencia y niveles de puntualidad.' },
 ]
 
 const VENDEDOR: PasoTour[] = [

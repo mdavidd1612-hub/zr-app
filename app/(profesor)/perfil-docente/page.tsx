@@ -11,6 +11,7 @@ import { BloqueCuenta } from '@/components/ui/BloqueCuenta'
 import { BotonActivarPush } from '@/components/ui/BotonActivarPush'
 import { BotonComoUsarApp } from '@/components/ui/BotonComoUsarApp'
 import { FotoPerfil } from '@/components/ui/FotoPerfil'
+import { fijarContextoDocente } from '@/components/ui/ContextoDocente'
 import { leerSimulacionSabado, guardarSimulacionSabado } from '@/lib/demo-sabado'
 import { leerVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import { ordenarCohortesPorPrioridad } from '@/lib/cohortes'
@@ -162,11 +163,35 @@ export default function PerfilDocente() {
         ) : (
           <div className="space-y-3">
             {cohortes.map((c) => (
-              <div key={c.id} className="zr-card p-5">
-                <p className="text-base font-semibold text-zr-text">{c.nombre}</p>
-                <p className="mt-1.5 text-sm text-zr-text-muted">
-                  {c.modulo} · {c.estudiantes} estudiante{c.estudiantes === 1 ? '' : 's'}
-                </p>
+              <div key={c.id} className="zr-card space-y-3 p-5">
+                <div>
+                  <p className="text-base font-semibold text-zr-text">{c.nombre}</p>
+                  <p className="mt-1 text-sm text-zr-text-muted">
+                    {c.modulo} · {c.estudiantes} estudiante{c.estudiantes === 1 ? '' : 's'}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fijarContextoDocente(c.id)
+                      router.push('/unidades-docente')
+                    }}
+                    className="min-h-10 rounded-xl bg-zr-blue/15 px-3.5 text-xs font-bold text-zr-blue-light transition-colors hover:bg-zr-blue hover:text-white"
+                  >
+                    Abrir unidades
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      fijarContextoDocente(c.id)
+                      router.push(`/notas/${c.id}`)
+                    }}
+                    className="min-h-10 rounded-xl border border-zr-border bg-zr-bg px-3.5 text-xs font-bold text-zr-text transition-colors hover:border-zr-blue"
+                  >
+                    Cargar notas
+                  </button>
+                </div>
               </div>
             ))}
           </div>

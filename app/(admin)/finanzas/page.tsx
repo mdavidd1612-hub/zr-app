@@ -29,6 +29,7 @@ import {
   type CanalPago,
   type TipoPago,
 } from '@/lib/bcv'
+import { BadgeNivelCashea } from '@/components/pagos/ExperienciaCashea'
 
 type Estado = 'solvente' | 'solvente_pendiente' | 'no_solvente'
 type VistaAdminFinanzas = 'validar' | 'estudiantes' | 'config'
@@ -208,12 +209,18 @@ export default function FinanzasAdminPage() {
       return
     }
 
-    const [{ data: perfil }, infoTasa] = await Promise.all([
+    const [{ data: perfil }, { data: rolesExtra }, infoTasa] = await Promise.all([
       supabase.from('profiles').select('role').eq('id', user.id).single(),
+      supabase.from('profile_roles').select('role').eq('profile_id', user.id),
       pedirTasa(hoyISO),
     ])
 
-    if (perfil?.role !== 'admin' && perfil?.role !== 'super_admin') {
+    const tieneRolAdmin =
+      perfil?.role === 'admin' ||
+      perfil?.role === 'super_admin' ||
+      (rolesExtra ?? []).some((r) => r.role === 'admin' || r.role === 'super_admin')
+
+    if (!tieneRolAdmin) {
       setAutorizado(false)
       setCargando(false)
       return
@@ -488,24 +495,37 @@ export default function FinanzasAdminPage() {
     }
     setGuardandoId(modalValidar.rep.id)
     const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    const { error: errUpd } = await supabase
-      .from('payment_reports')
-      .update({
-        status: 'rechazado',
-        rejection_reason: modalValidar.motivoRechazo.trim(),
-        reviewed_by: user?.id ?? null,
-        reviewed_at: new Date().toISOString(),
-      })
-      .eq('id', modalValidar.rep.id)
+    const { error: errRpc } = await supabase.rpc('rechazar_reporte_pago' as never, {
+      p_report_id: modalValidar.rep.id,
+      p_reason: modalValidar.motivoRechazo.trim(),
+    } as never)
 
     setGuardandoId(null)
-    if (errUpd) {
-      setError(errUpd.message)
+    if (errRpc) {
+      setError(errRpc.message)
       return
     }
-    setAvisoOk(`Reporte de ${modalValidar.rep.nombreEstudiante} marcado como observado.`)
+    setAvisoOk(`Reporte de ${modalValidar.rep.nombreEstudiante} marcado como observado y notificado.`)
     setModalValidar(null)
+    await cargarTodo()
+  }
+
+  async function activarCasheaDesdeAdmin(est: FilaEstudiante) {
+    setGuardandoId(est.studentId)
+    setError(null)
+    const supabase = createClient()
+    const { error: errRpc } = await supabase.rpc('activar_plan_cashea_mes' as never, {
+      p_student_id: est.studentId,
+      p_period_month: periodoActual,
+      p_mas_cuotas: est.nivelCashea >= 4,
+    } as never)
+    setGuardandoId(null)
+    if (errRpc) {
+      setError(errRpc.message)
+      return
+    }
+    setAvisoOk(`Plan de cuotas Cashea (${periodoActual}) activado para ${est.nombre}.`)
+    setModalCargoEst(null)
     await cargarTodo()
   }
 
@@ -1052,7 +1072,7 @@ export default function FinanzasAdminPage() {
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="bg-zr-surface text-xs uppercase tracking-wider text-zr-text-muted">
-                      <th className="sticky left-0 top-0 z-20 min-w-[230px] border-b border-r border-zr-border bg-zr-surface px-4 py-3 text-left font-bold text-zr-text">
+                      <th className="sticky left-0 top-0 z-20 w-[220px] min-w-[200px] max-w-[230px] border-b border-r border-zr-border bg-zr-surface px-4 py-3 text-left font-bold text-zr-text">
                         Estudiante
                       </th>
                       <th className="sticky top-0 z-10 border-b border-zr-border bg-zr-surface px-3 py-3 text-right font-bold">
@@ -1075,14 +1095,14 @@ export default function FinanzasAdminPage() {
                   <tbody>
                     {visibles.map((f) => (
                       <tr key={f.studentId} className="border-b border-zr-border last:border-b-0 hover:bg-zr-surface/40">
-                        <td className="sticky left-0 z-10 border-r border-zr-border bg-zr-surface px-4 py-2.5">
-                          <div className="flex items-center gap-2">
-                            <p className="truncate font-semibold text-zr-text">{f.nombre}</p>
-                            <span className="rounded bg-zr-warning/15 px-1.5 py-0.5 text-[10px] font-bold text-zr-warning">
-                              N{f.nivelCashea}
-                            </span>
+                        <td className="sticky left-0 z-10 w-[220px] min-w-[200px] max-w-[230px] border-r border-zr-border bg-zr-surface px-4 py-2.5 shadow-[2px_0_8px_rgba(0,0,0,0.25)]">
+                          <div className="flex items-start justify-between gap-1.5">
+                            <p className="line-clamp-2 break-words text-sm font-semibold leading-snug text-zr-text" title={f.nombre}>
+                              {f.nombre}
+                            </p>
+                            <BadgeNivelCashea nivel={f.nivelCashea} />
                           </div>
-                          <p className="text-xs tabular-nums text-zr-text-muted">
+                          <p className="mt-0.5 truncate text-xs tabular-nums text-zr-text-muted">
                             {f.cedula} · {f.programa ?? f.cohorteNombre ?? 'sin programa'}
                           </p>
                         </td>
@@ -1148,9 +1168,12 @@ export default function FinanzasAdminPage() {
                 {visibles.map((f) => (
                   <div key={f.studentId} className="zr-card space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-zr-text">{f.nombre}</p>
-                        <p className="text-xs tabular-nums text-zr-text-muted">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="line-clamp-2 break-words text-sm font-bold text-zr-text">{f.nombre}</p>
+                          <BadgeNivelCashea nivel={f.nivelCashea} />
+                        </div>
+                        <p className="mt-0.5 text-xs tabular-nums text-zr-text-muted">
                           {f.cedula} · {f.programa ?? f.cohorteNombre ?? 'sin programa'}
                         </p>
                       </div>
@@ -1176,14 +1199,14 @@ export default function FinanzasAdminPage() {
                       <button
                         type="button"
                         onClick={() => abrirModalEstudiante(f, 'mensualidad')}
-                        className="min-h-10 flex-1 rounded-lg border border-zr-border bg-zr-bg text-xs font-bold text-zr-text"
+                        className="min-h-11 flex-1 rounded-lg border border-zr-border bg-zr-bg text-xs font-bold text-zr-text"
                       >
                         Fijar cuota
                       </button>
                       <button
                         type="button"
                         onClick={() => abrirModalEstudiante(f, 'abono_directo')}
-                        className="min-h-10 flex-1 rounded-lg bg-zr-blue text-xs font-bold text-white"
+                        className="min-h-11 flex-1 rounded-lg bg-zr-blue text-xs font-bold text-white"
                       >
                         + Abonar / Capture
                       </button>
@@ -1655,6 +1678,15 @@ export default function FinanzasAdminPage() {
                     className="min-h-12 w-full rounded-xl bg-zr-blue text-sm font-bold text-white disabled:opacity-50"
                   >
                     Guardar monto a pagar
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={guardandoId === modalCargoEst.est.studentId}
+                    onClick={() => void activarCasheaDesdeAdmin(modalCargoEst.est)}
+                    className="min-h-11 w-full rounded-xl bg-[#FFE600] font-['Plus_Jakarta_Sans','Montserrat',var(--font-raleway),sans-serif] text-xs font-black tracking-tight text-[#111111] transition-colors hover:bg-[#FFD600] disabled:opacity-50"
+                  >
+                    Fraccionar mes actual con cashea (Nivel {modalCargoEst.est.nivelCashea} · 0% interés)
                   </button>
                 </div>
               ) : (

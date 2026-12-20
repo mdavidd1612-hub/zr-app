@@ -172,11 +172,11 @@ export default function Notas() {
                 <div className="zr-card overflow-hidden">
                   <div className="divide-y divide-zr-border">
                     {lista.map((d) => (
-                      <div key={d.id} className="flex items-center justify-between gap-3 px-6 py-4">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-zr-text">{d.titulo}</p>
-                          <p className="text-xs text-zr-text-muted">
-                            {d.tipo} · vale {cifra(d.peso)} % · {new Date(d.fecha + 'T00:00:00').toLocaleDateString('es-VE')}
+                      <div key={d.id} className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4">
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 break-words text-sm font-semibold leading-snug text-zr-text">{d.titulo}</p>
+                          <p className="mt-0.5 text-xs text-zr-text-muted">
+                            {d.tipo} · vale {cifra(d.peso)} % · {new Date(d.fecha + 'T12:00:00').toLocaleDateString('es-VE', { timeZone: 'America/Caracas' })}
                           </p>
                         </div>
                         {/* Pedido explícito del coordinador (oct. 2026): una evaluación

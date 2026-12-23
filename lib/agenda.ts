@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * próximos sábados y su salón (cohort_room_days, migración 216). Solo lee.
  */
 
-export type TipoAgenda = 'clase' | 'exam' | 'assignment' | 'unit_open' | 'unit_close'
+export type TipoAgenda = 'clase' | 'exam' | 'assignment' | 'unit_open' | 'unit_close' | 'payment'
 
 export interface ItemAgenda {
   id: string
@@ -94,6 +94,28 @@ export async function cargarAgenda(supabase: SupabaseClient): Promise<Agenda> {
         href = u ? `/unidades/${u}/tarea/${e.source_id}` : null
       }
       items.push({ id: e.id, fecha: e.event_at, titulo: e.title, tipo: e.source_type, href })
+    }
+
+    // Cuotas y mensualidades ZR Cash con fecha de vencimiento (O.9, migración 254/256)
+    const { data: cargosPendientes } = await supabase
+      .from('student_charges')
+      .select('id, concept, amount_usd, paid_usd, due_date, status')
+      .eq('student_id', user.id)
+      .in('status', ['pendiente', 'abonado'])
+      .not('due_date', 'is', null)
+
+    for (const cg of (cargosPendientes ?? []) as { id: string; concept: string; amount_usd: number; paid_usd: number; due_date: string | null; status: string }[]) {
+      if (!cg.due_date) continue
+      const resta = Math.max(0, Number(cg.amount_usd) - Number(cg.paid_usd))
+      if (resta <= 0.01) continue
+      items.push({
+        id: `pago-${cg.id}`,
+        fecha: `${cg.due_date}T09:00:00`,
+        titulo: `ZR Cash · ${cg.concept}`,
+        tipo: 'payment',
+        detalle: `Saldo por pagar: $${resta.toFixed(2)} USD · Toca Abrir para ver el monto en Bs. BCV o reportar tu capture.`,
+        href: '/pagos',
+      })
     }
   }
 

@@ -23,6 +23,7 @@ const NOMBRE_TIPO: Record<TipoAgenda, string> = {
   unit_close: 'Se cierra una unidad',
   exam: 'Examen',
   assignment: 'Tarea',
+  payment: 'Cuota ZR Cash',
 }
 
 const COLOR: Record<TipoAgenda, { punto: string; chip: string }> = {
@@ -31,6 +32,7 @@ const COLOR: Record<TipoAgenda, { punto: string; chip: string }> = {
   unit_close: { punto: 'bg-zr-text-muted', chip: 'bg-zr-surface text-zr-text-muted' },
   exam: { punto: 'bg-zr-warning', chip: 'bg-zr-warning/20 text-zr-warning' },
   assignment: { punto: 'bg-zr-blue', chip: 'bg-zr-blue/20 text-zr-blue' },
+  payment: { punto: 'bg-[#FFE600]', chip: 'bg-[#FFE600]/25 text-[#FFE600]' },
 }
 
 const clave = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -38,6 +40,7 @@ const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
 function horaDe(e: ItemAgenda): string | null {
   if (e.tipo === 'clase') return e.clase?.hora ?? null
+  if (e.tipo === 'payment') return 'Vence este día'
   return new Date(e.fecha).toLocaleTimeString('es-VE', { hour: 'numeric', minute: '2-digit' })
 }
 
@@ -230,7 +233,7 @@ export function VistaCalendario({ modo }: { modo: 'estudiante' | 'profesor' }) {
           </div>
 
           <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1">
-            {(['clase', 'exam', 'assignment', 'unit_open'] as TipoAgenda[]).map((t) => (
+            {((modo === 'estudiante' ? ['clase', 'exam', 'assignment', 'unit_open', 'payment'] : ['clase', 'exam', 'assignment', 'unit_open']) as TipoAgenda[]).map((t) => (
               <span key={t} className="flex items-center gap-1.5 text-xs text-zr-text-muted">
                 <span className={`h-2 w-2 rounded-full ${COLOR[t].punto}`} />{NOMBRE_TIPO[t]}
               </span>

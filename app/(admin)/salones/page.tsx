@@ -10,6 +10,7 @@ import { EstadoVacio } from '@/components/ui/EstadoVacio'
 import { IconoCalendario } from '@/components/ui/Iconos'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
+import { esDireccionAcademica } from '@/lib/auth-helpers'
 import type { UserRole } from '@/lib/types'
 
 /**
@@ -79,10 +80,14 @@ export default function Salones() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.replace('/login'); return }
       setUserId(user.id)
-      const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+      const [{ data: perfil }, { data: rolesRows }] = await Promise.all([
+        supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+        supabase.from('profile_roles').select('role').eq('profile_id', user.id),
+      ])
       const rol = perfil?.role as UserRole | undefined
-      if (rol !== 'super_admin' && rol !== 'direccion_academica') { setCargando(false); return }
-      setEsSuper(rol === 'super_admin')
+      const rolesExtra = ((rolesRows ?? []) as { role: string }[]).map((r) => r.role)
+      if (!esDireccionAcademica(rol, rolesExtra)) { setCargando(false); return }
+      setEsSuper(true)
       await cargar()
       setCargando(false)
     }
@@ -189,7 +194,7 @@ export default function Salones() {
                       <p className="text-xs text-zr-text-muted">Sede: {c.sede ?? 'sin sede'}</p>
                     </div>
                     {opciones.length === 0 ? (
-                      <p className="text-sm text-zr-text-muted">Esta sede todavía no tiene salones. Pídele al super admin que los cree abajo.</p>
+                      <p className="text-sm text-zr-text-muted">Esta sede todavía no tiene salones ni talleres. Agrégalos abajo en la sección 02.</p>
                     ) : (
                       <div className="divide-y divide-zr-border/60">
                         {sabados.map((f) => {

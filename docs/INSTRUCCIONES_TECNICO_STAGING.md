@@ -3,7 +3,7 @@
 **Rama:** `develop` (`mdavidd1612-hub/zr-app`)  
 **Entorno:** Supabase **Staging** (`iazqmnfekulxjcqelzog`, no tocar Producción)  
 **App de pruebas:** `https://zr-app-git-develop-mt-projects12.vercel.app`  
-**Estado de migraciones (22-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` (tablas de pagos BCV, bucket `comprobantes-pago` y RPCs Cashea) **ya están aplicadas en `zr-staging`**. La migración `250` quedó reemplazada por `254` y **no debe aplicarse**. Solo queda pendiente el checklist de secretos VAPID / redeploy en Vercel (Sección 6).
+**Estado de migraciones (22-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` **ya están aplicadas en `zr-staging`**. 🆕 **Pendiente por aplicar en `zr-staging` (`v2.14`):** **`256_cierre_zrcash_academia_calendario_permisos.sql`** (Ver Sección 7 abajo). La migración `250` quedó reemplazada por `254` y **no debe aplicarse**.
 
 ---
 
@@ -119,3 +119,19 @@ El código cliente (`lib/push-subscribe.ts`), la Edge Function (`supabase/functi
 5. **Verificación en Staging:**
    - Abrir la app en un teléfono/navegador compatible → **Perfil** → activar notificaciones (no debe salir *"Notificaciones no configuradas"*).
    - Confirmar en `/monitoreo` que **"Personas con avisos activados"** sube de `0` y **"Avisos push sin enviar"** baja tras el ciclo de 5 min de `send-push`.
+
+---
+
+## 7. Migración 256 — Pendiente de aplicar en Staging (`v2.14`)
+
+**Archivo:** `supabase/migrations/256_cierre_zrcash_academia_calendario_permisos.sql`
+
+- **Qué hace:**
+  1. **Permisos completos multi-rol (`profile_roles`):** funciones `es_super_activo()`, `es_academico_activo()` y actualización de `is_academico()` + políticas RLS en `sedes`, `rooms`, `programs` (académico y finanzas) y `cohorts` para que Dirección Académica y Super Admin modifiquen todo sin bloqueos ocultos.
+  2. **Academia y Programas:** RPC `crear_programa_academico` (crea programas completos con clonación opcional de malla y `default_monthly_fee_usd`, o cursos cortos) y RPC `reordenar_modulo_programa` (intercambio atómico de `order_index` sin colisión UNIQUE).
+  3. **Motor interactivo del Calendario:** RPC `fn_autoplanificar_cohorte` y RPC `fn_editar_tramo_calendario` (`estirar`, `mover`, `picar` con semanas de vacaciones y `unir`, con encadenamiento automático de módulos siguientes).
+  4. **Cierre financiero ZR Cash:** columnas `student_billing_profiles.credit_balance_usd` (saldo a favor) y `payment_reports.receipt_folio` (folio de recibo digital `ZRC-AAAAMM-XXXXXX`), RPC `generar_cargos_mes`, bloqueo en `aprobar_reporte_pago` contra referencias electrónicas duplicadas, trigger `trg_penalizar_nivel_cashea_mora` y autogeneración mensual en `fn_ciclo_recordatorios_mensualidad`.
+  5. **Dudas y Banco Aleatorio de Exámenes:** triggers en `doubt_responses` que pasan la duda a `'respondida'` automáticamente y evitan choque `uq_doubt_one_official`, más actualización de `fn_validate_exam_publish` y `fn_submit_expired_attempts` para exámenes con sorteo `questions_per_attempt`.
+
+- **Cómo aplicarla en Supabase Staging (`iazqmnfekulxjcqelzog`):**
+  - Ejecutar `supabase db push` (verificando que esté enlazado a `zr-staging`) **o** pegar y correr el contenido íntegro de `supabase/migrations/256_cierre_zrcash_academia_calendario_permisos.sql` en el **SQL Editor** de Supabase Staging.

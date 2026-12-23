@@ -15,9 +15,12 @@ import { ContextoDocente, type ContextoSel } from '@/components/ui/ContextoDocen
  * nunca con nombres ni cédulas.
  */
 
+type EstadoDuda = 'abierta' | 'respondida' | 'resuelta'
+
 interface Duda {
   id: string
   body: string
+  status: EstadoDuda
   createdAt: string
 }
 
@@ -30,10 +33,17 @@ interface RespuestaUnidad {
 interface DudaUnidad {
   id: string
   body: string
+  status: EstadoDuda
   unitId: string
   unitTitle: string
   isFaq: boolean
   respuestas: RespuestaUnidad[]
+}
+
+const ETIQUETA_ESTADO_DUDA: Record<EstadoDuda, { txt: string; cls: string }> = {
+  abierta: { txt: 'Abierta', cls: 'bg-zr-warning/15 text-zr-warning' },
+  respondida: { txt: 'Respondida', cls: 'bg-zr-blue/15 text-zr-blue-mid' },
+  resuelta: { txt: 'Resuelta', cls: 'bg-zr-success/15 text-zr-success' },
 }
 
 function DudasInterno({ ctx, unidadFiltro }: { ctx: ContextoSel; unidadFiltro: string | null }) {
@@ -60,14 +70,17 @@ function DudasInterno({ ctx, unidadFiltro }: { ctx: ContextoSel; unidadFiltro: s
 
     const { data } = await supabase
       .from('doubts')
-      .select('id, body, unit_id, is_faq, doubt_responses(id, body, is_official)')
+      .select('id, body, status, unit_id, is_faq, doubt_responses(id, body, is_official)')
       .in('unit_id', idsUnidad)
       .order('created_at', { ascending: false })
 
     const nombreUnidad = new Map((unidades ?? []).map((u) => [u.id, u.title]))
     setDudasUnidad(
       (data ?? []).map((d) => ({
-        id: d.id, body: d.body, isFaq: d.is_faq,
+        id: d.id,
+        body: d.body,
+        status: ((d as { status?: EstadoDuda }).status ?? 'abierta') as EstadoDuda,
+        isFaq: d.is_faq,
         unitId: d.unit_id as string,
         unitTitle: nombreUnidad.get(d.unit_id as string) ?? '',
         respuestas: ((d.doubt_responses ?? []) as unknown as Array<{ id: string; body: string; is_official: boolean }>)
@@ -97,6 +110,15 @@ function DudasInterno({ ctx, unidadFiltro }: { ctx: ContextoSel; unidadFiltro: s
     await cargarDudasUnidad()
   }
 
+  async function cambiarEstadoDuda(doubtId: string, nuevoEstado: EstadoDuda) {
+    const supabase = createClient()
+    const { error } = await supabase.from('doubts').update({ status: nuevoEstado }).eq('id', doubtId)
+    if (!error) {
+      setDudas((prev) => prev.map((d) => (d.id === doubtId ? { ...d, status: nuevoEstado } : d)))
+      setDudasUnidad((prev) => prev.map((d) => (d.id === doubtId ? { ...d, status: nuevoEstado } : d)))
+    }
+  }
+
   useEffect(() => {
     async function cargar() {
       const supabase = createClient()
@@ -113,13 +135,20 @@ function DudasInterno({ ctx, unidadFiltro }: { ctx: ContextoSel; unidadFiltro: s
       const { data } = ids.length
         ? await supabase
             .from('doubts')
-            .select('id, body, created_at')
+            .select('id, body, status, created_at')
             .in('student_id', ids)
             .eq('module_id', ctx.moduleId)
             .order('created_at', { ascending: false })
         : { data: [] }
 
-      setDudas((data ?? []).map((d) => ({ id: d.id, body: d.body, createdAt: d.created_at })))
+      setDudas(
+        (data ?? []).map((d) => ({
+          id: d.id,
+          body: d.body,
+          status: ((d as { status?: EstadoDuda }).status ?? 'abierta') as EstadoDuda,
+          createdAt: d.created_at,
+        })),
+      )
       await cargarDudasUnidad()
       setCargando(false)
     }
@@ -217,14 +246,31 @@ function DudasInterno({ ctx, unidadFiltro }: { ctx: ContextoSel; unidadFiltro: s
               <p className="text-sm text-zr-text-muted">Todavía no hay dudas esta semana.</p>
             ) : (
               <div className="space-y-3">
-                {dudas.map((d) => (
-                  <div key={d.id} className="zr-card p-4">
-                    <p className="text-sm leading-relaxed text-zr-text">{d.body}</p>
-                    <p className="mt-2 text-xs text-zr-text-muted">
-                      {new Date(d.createdAt).toLocaleDateString('es-VE', { day: 'numeric', month: 'short' })}
-                    </p>
-                  </div>
-                ))}
+                {dudas.map((d) => {
+                  const est = ETIQUETA_ESTADO_DUDA[d.status]
+                  return (
+                    <div key={d.id} className="zr-card space-y-2.5 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${est.cls}`}>
+                          {est.txt}
+                        </span>
+                        <span className="text-xs text-zr-text-muted">
+                          {new Date(d.createdAt).toLocaleDateString('es-VE', { day: 'numeric', month: 'short' })}
+                        </span>
+                      </div>
+                      <p className="text-sm leading-relaxed text-zr-text">{d.body}</p>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => void cambiarEstadoDuda(d.id, d.status === 'resuelta' ? 'abierta' : 'resuelta')}
+                          className="text-xs font-bold text-zr-blue-mid hover:underline"
+                        >
+                          {d.status === 'resuelta' ? 'Reabrir duda' : 'Marcar resuelta en clase'}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </Seccion>
@@ -238,7 +284,12 @@ function DudasInterno({ ctx, unidadFiltro }: { ctx: ContextoSel; unidadFiltro: s
             <div className="space-y-3">
               {dudasUnidadMostradas.map((d) => (
                 <div key={d.id} className="zr-card space-y-3 p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-zr-blue-mid">{d.unitTitle}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-zr-blue-mid">{d.unitTitle}</p>
+                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${ETIQUETA_ESTADO_DUDA[d.status].cls}`}>
+                      {ETIQUETA_ESTADO_DUDA[d.status].txt}
+                    </span>
+                  </div>
                   <p className="text-sm leading-relaxed text-zr-text">{d.body}</p>
 
                   {d.respuestas.map((r) => (
@@ -267,6 +318,13 @@ function DudasInterno({ ctx, unidadFiltro }: { ctx: ContextoSel; unidadFiltro: s
                       className="rounded-lg border border-zr-border px-4 py-2 text-xs font-bold text-zr-text"
                     >
                       {d.isFaq ? 'Quitar de FAQ' : 'Marcar como FAQ'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void cambiarEstadoDuda(d.id, d.status === 'resuelta' ? 'abierta' : 'resuelta')}
+                      className="rounded-lg border border-zr-border px-4 py-2 text-xs font-bold text-zr-text-muted hover:text-zr-text"
+                    >
+                      {d.status === 'resuelta' ? 'Reabrir' : 'Marcar resuelta'}
                     </button>
                   </div>
                 </div>

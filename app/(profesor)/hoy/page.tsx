@@ -82,6 +82,7 @@ export default function Hoy() {
   const [listaAsistencia, setListaAsistencia] = useState<EstudianteAsistencia[]>([])
   const [verListaAsistencia, setVerListaAsistencia] = useState(false)
   const [modulosAsignados, setModulosAsignados] = useState<ModuloAsignado[]>([])
+  const [moduloFocoIdx, setModuloFocoIdx] = useState(0)
   const [pendientes, setPendientes] = useState<Pendiente[]>([])
 
   useEffect(() => {
@@ -202,22 +203,24 @@ export default function Hoy() {
       }
 
       if (asignados.length > 0 && vigente) {
-        // Evitar llamadas excesivas en super_admin mostrando primero hasta 8 módulos relevantes
-        const recorte = asignados.slice(0, 12)
+        const recorte = asignados.slice(0, 20)
         const idsMod = [...new Set(recorte.map((p) => p.module_id))]
         const idsCoh = [...new Set(recorte.map((p) => p.cohort_id))]
 
-        const [estados, { data: mods }, { data: cohs }] = await Promise.all([
-          Promise.all(
-            recorte.map((p) =>
-              supabase.rpc('estado_modulo_cohorte', { p_cohort: p.cohort_id, p_module: p.module_id }),
-            ),
-          ),
+        // En vez de 12 llamadas RPC separadas (waterfall), leemos en 1 solo batch
+        // modules, cohorts y cohort_module_calendar para calcular el estado al instante.
+        const [{ data: mods }, { data: cohs }, { data: cals }] = await Promise.all([
           idsMod.length
             ? supabase.from('modules').select('id, name, order_index').in('id', idsMod)
             : Promise.resolve({ data: [] }),
           idsCoh.length
-            ? supabase.from('cohorts').select('id, name, sede').in('id', idsCoh)
+            ? supabase.from('cohorts').select('id, name, sede, current_module_id').in('id', idsCoh)
+            : Promise.resolve({ data: [] }),
+          idsCoh.length
+            ? supabase
+                .from('cohort_module_calendar')
+                .select('cohort_id, module_id, start_date, end_date')
+                .in('cohort_id', idsCoh)
             : Promise.resolve({ data: [] }),
         ])
 
@@ -226,14 +229,32 @@ export default function Hoy() {
             ((mods ?? []) as unknown as { id: string; name: string; order_index: number }[]).map((m) => [m.id, m]),
           )
           const cohPor = new Map(
-            ((cohs ?? []) as unknown as { id: string; name: string; sede: string | null }[]).map((c) => [c.id, c]),
+            ((cohs ?? []) as unknown as { id: string; name: string; sede: string | null; current_module_id: string | null }[]).map((c) => [c.id, c]),
           )
+          const tramosPorPar = new Map<string, { minIni: string; maxFin: string }>()
+          for (const t of (cals ?? []) as { cohort_id: string; module_id: string; start_date: string; end_date: string }[]) {
+            const k = `${t.cohort_id}|${t.module_id}`
+            const ya = tramosPorPar.get(k)
+            tramosPorPar.set(k, {
+              minIni: !ya || t.start_date < ya.minIni ? t.start_date : ya.minIni,
+              maxFin: !ya || t.end_date > ya.maxFin ? t.end_date : ya.maxFin,
+            })
+          }
 
           const mapeados: ModuloAsignado[] = recorte
-            .map((p, idx) => {
+            .map((p) => {
               const m = modPor.get(p.module_id)
               const c = cohPor.get(p.cohort_id)
               if (!m || !c) return null
+              const rango = tramosPorPar.get(`${p.cohort_id}|${p.module_id}`)
+              let est: EstadoModulo = 'sin_calendario'
+              if (c.current_module_id === p.module_id || (rango && rango.minIni <= hoy && hoy <= rango.maxFin)) {
+                est = 'en_curso'
+              } else if (rango && rango.maxFin < hoy) {
+                est = 'terminado'
+              } else if (rango && rango.minIni > hoy) {
+                est = 'no_empezo'
+              }
               return {
                 cohortId: p.cohort_id,
                 cohorteNombre: c.name,
@@ -241,7 +262,7 @@ export default function Hoy() {
                 moduleId: p.module_id,
                 moduloNombre: m.name,
                 moduloOrden: m.order_index,
-                estado: ((estados[idx]?.data as EstadoModulo | null) ?? 'sin_calendario') as EstadoModulo,
+                estado: est,
               }
             })
             .filter((x): x is ModuloAsignado => x !== null)
@@ -691,13 +712,14 @@ export default function Hoy() {
             <button
               key={h.clave}
               type="button"
-              onClick={() =>
+              onClick={() => {
+                const modActivo = modulosAsignados[moduloFocoIdx] ?? modulosAsignados[0]
                 irConContexto(
                   h.href,
-                  sesion?.cohortId ?? modulosAsignados[0]?.cohortId ?? null,
-                  sesion?.moduleId ?? modulosAsignados[0]?.moduleId ?? null,
+                  sesion?.cohortId ?? modActivo?.cohortId ?? null,
+                  sesion?.moduleId ?? modActivo?.moduleId ?? null,
                 )
-              }
+              }}
               className={`zr-card flex min-h-[88px] flex-col justify-between gap-2.5 p-3.5 text-left transition-all hover:border-zr-blue/55 active:scale-[0.99] ${
                 h.destacado ? 'border-zr-blue/35 bg-zr-blue/[0.07]' : ''
               }`}
@@ -721,64 +743,131 @@ export default function Hoy() {
       </Seccion>
 
       {/* =====================================================================
-          4. MIS MÓDULOS Y COHORTES ASIGNADOS (ACCESO DIRECTO EN 1 CLIC)
+          4. SELECTOR COMPACTO DE MÓDULO ACTIVO (SIN MURO DE TARJETAS ABAJO)
          ===================================================================== */}
-      {modulosAsignados.length > 0 && (
-        <Seccion
-          numero={sesion?.esHoy || pendientes.length > 0 ? 4 : 3}
-          titulo="Mis módulos asignados"
-          delay={250}
-        >
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {modulosAsignados.map((m) => {
-              const badge = ETIQUETA_ESTADO_MOD[m.estado]
-              return (
-                <div
-                  key={`${m.cohortId}-${m.moduleId}`}
-                  className="zr-card flex flex-col justify-between gap-3.5 p-4"
-                >
+      {modulosAsignados.length > 0 && (() => {
+        const idxSeguro = Math.min(moduloFocoIdx, modulosAsignados.length - 1)
+        const foco = modulosAsignados[idxSeguro]
+        const badge = foco ? ETIQUETA_ESTADO_MOD[foco.estado] : null
+        const enCurso = modulosAsignados.filter((m) => m.estado === 'en_curso')
+        const otros = modulosAsignados.filter((m) => m.estado !== 'en_curso')
+
+        return (
+          <Seccion
+            numero={sesion?.esHoy || pendientes.length > 0 ? 4 : 3}
+            titulo="Módulo de trabajo rápido"
+            delay={250}
+          >
+            <div className="zr-card space-y-3.5 p-4 sm:p-5">
+              {/* Píldoras horizontales solo para los módulos EN CURSO (si hay más de 1) */}
+              {enCurso.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {enCurso.map((m) => {
+                    const realIdx = modulosAsignados.findIndex(
+                      (x) => x.cohortId === m.cohortId && x.moduleId === m.moduleId,
+                    )
+                    const activo = realIdx === idxSeguro
+                    return (
+                      <button
+                        key={`${m.cohortId}-${m.moduleId}`}
+                        type="button"
+                        onClick={() => setModuloFocoIdx(realIdx)}
+                        className={`min-h-9 rounded-full border px-3 text-xs font-bold transition-colors ${
+                          activo
+                            ? 'border-zr-blue bg-zr-blue text-white'
+                            : 'border-zr-border bg-zr-bg/60 text-zr-text-muted hover:text-zr-text'
+                        }`}
+                      >
+                        {m.cohorteNombre} · Mód. {m.moduloOrden}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              {foco && (
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="truncate text-[11px] font-bold uppercase tracking-wider text-zr-text-muted">
-                        {m.cohorteNombre}{m.sede ? ` · ${m.sede}` : ''}
-                      </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-zr-text-muted">
+                        {foco.cohorteNombre}
+                        {foco.sede ? ` · ${foco.sede}` : ''}
+                      </span>
                       {badge && (
-                        <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${badge.clase}`}>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${badge.clase}`}>
                           {badge.texto}
                         </span>
                       )}
                     </div>
-                    <p className="line-clamp-2 break-words text-sm font-bold text-zr-text sm:text-base">
-                      Módulo {m.moduloOrden} · {m.moduloNombre}
+                    <p className="text-base font-bold text-zr-text">
+                      Módulo {foco.moduloOrden} · {foco.moduloNombre}
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => irConContexto('/unidades-docente', m.cohortId, m.moduleId)}
-                      className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-zr-blue px-3 text-xs font-bold text-white transition-opacity hover:opacity-95"
+                      onClick={() => irConContexto('/unidades-docente', foco.cohortId, foco.moduleId)}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-zr-blue px-4 text-xs font-bold text-white"
                     >
                       <IconoBirrete size={15} />
-                      <span>Unidades</span>
+                      <span>Abrir unidades</span>
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        irConContexto(`/notas/${m.cohortId}?modulo=${m.moduleId}`, m.cohortId, m.moduleId)
+                        irConContexto(`/notas/${foco.cohortId}?modulo=${foco.moduleId}`, foco.cohortId, foco.moduleId)
                       }
-                      className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-zr-border bg-zr-bg px-3 text-xs font-bold text-zr-text transition-colors hover:border-zr-blue"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-zr-border bg-zr-bg px-4 text-xs font-bold text-zr-text hover:border-zr-blue"
                     >
                       <IconoNotas size={15} />
-                      <span>Notas</span>
+                      <span>Planilla de notas</span>
                     </button>
                   </div>
                 </div>
-              )
-            })}
-          </div>
-        </Seccion>
-      )}
+              )}
+
+              {/* Selector desplegable discreto para módulos próximos o ya cursados */}
+              {otros.length > 0 && (
+                <details className="border-t border-zr-border/60 pt-3">
+                  <summary className="cursor-pointer list-none text-xs font-bold text-zr-blue-mid hover:underline">
+                    Cambiar a otro módulo próximo o cursado ({otros.length} más) ▾
+                  </summary>
+                  <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {otros.map((m) => {
+                      const realIdx = modulosAsignados.findIndex(
+                        (x) => x.cohortId === m.cohortId && x.moduleId === m.moduleId,
+                      )
+                      const b = ETIQUETA_ESTADO_MOD[m.estado]
+                      return (
+                        <button
+                          key={`${m.cohortId}-${m.moduleId}`}
+                          type="button"
+                          onClick={() => setModuloFocoIdx(realIdx)}
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                            realIdx === idxSeguro
+                              ? 'border-zr-blue bg-zr-blue/15 text-zr-text'
+                              : 'border-zr-border/60 bg-zr-bg/50 text-zr-text-muted hover:text-zr-text'
+                          }`}
+                        >
+                          <span className="truncate font-semibold">
+                            {m.cohorteNombre} · Mód. {m.moduloOrden} ({m.moduloNombre})
+                          </span>
+                          {b && (
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${b.clase}`}>
+                              {b.texto}
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </details>
+              )}
+            </div>
+          </Seccion>
+        )
+      })()}
     </div>
   )
 }

@@ -40,8 +40,14 @@ export function esAdmin(role?: UserRole | null) {
 // enfoques distintos: super_admin sigue a cargo de system_config/cohortes;
 // Dirección Académica aprueba profesores, gestiona permisos de personal y
 // supervisa/corrige notas. Esta función es para lo segundo.
-export function esDireccionAcademica(role?: UserRole | null) {
-  return role === 'direccion_academica' || role === 'super_admin'
+export function esDireccionAcademica(role?: UserRole | null, rolesExtra?: readonly (string | null | undefined)[]) {
+  if (role === 'direccion_academica' || role === 'super_admin') return true
+  return Boolean(rolesExtra?.some((r) => r === 'direccion_academica' || r === 'super_admin'))
+}
+
+export function esSuperAdmin(role?: UserRole | null, rolesExtra?: readonly (string | null | undefined)[]) {
+  if (role === 'super_admin') return true
+  return Boolean(rolesExtra?.some((r) => r === 'super_admin'))
 }
 
 export function esVendedor(role?: UserRole | null) {

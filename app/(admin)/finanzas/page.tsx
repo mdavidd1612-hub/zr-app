@@ -30,6 +30,8 @@ import {
   type TipoPago,
 } from '@/lib/bcv'
 import { BadgeNivelCashea } from '@/components/pagos/ExperienciaCashea'
+import { ReciboDigitalModal, type DatosReciboZRCash } from '@/components/pagos/ReciboDigitalModal'
+import { comprimirSiPesa } from '@/lib/comprimir'
 
 type Estado = 'solvente' | 'solvente_pendiente' | 'no_solvente'
 type VistaAdminFinanzas = 'validar' | 'estudiantes' | 'config'
@@ -48,6 +50,7 @@ interface FilaEstudiante {
   debeMesUsd: number
   abonadoMesUsd: number
   restaTotalUsd: number
+  saldoFavorUsd: number
   nivelCashea: number
 }
 
@@ -71,6 +74,7 @@ interface ReporteAdmin {
   reportedAmountUsd: number
   approvedAmountVes: number | null
   approvedAmountUsd: number | null
+  receiptFolio: string | null
   receiptPath: string | null
   status: 'pendiente' | 'aprobado' | 'rechazado'
   rejectionReason: string | null
@@ -122,7 +126,10 @@ export default function FinanzasAdminPage() {
   const [filas, setFilas] = useState<FilaEstudiante[]>([])
   const [reportes, setReportes] = useState<ReporteAdmin[]>([])
   const [cuentas, setCuentas] = useState<CuentaReceptora[]>([])
+  const [programasPrecio, setProgramasPrecio] = useState<{ id: string; name: string; siglas: string | null; fee: string }[]>([])
   const [guardandoId, setGuardandoId] = useState<string | null>(null)
+  const [generandoCargos, setGenerandoCargos] = useState(false)
+  const [reciboAbierto, setReciboAbierto] = useState<DatosReciboZRCash | null>(null)
 
   // Filtros en Estudiantes y Saldos
   const [busqueda, setBusqueda] = useState('')
@@ -234,7 +241,7 @@ export default function FinanzasAdminPage() {
       if (!valorTasaManual) setValorTasaManual(String(infoTasa.tasa))
     }
 
-    const [resStudents, resBilling, resCharges, resReports, resAccounts, resCfgBloqueo] = await Promise.all([
+    const [resStudents, resBilling, resCharges, resReports, resAccounts, resCfgBloqueo, resProgs] = await Promise.all([
       supabase
         .from('v_students')
         .select('id, full_name, cedula, payment_status, payment_pending_until, cohorts(name, modules(name, programs(name)))')
@@ -244,17 +251,30 @@ export default function FinanzasAdminPage() {
       supabase.from('payment_reports').select('*').order('created_at', { ascending: false }).limit(200),
       supabase.from('payment_accounts').select('*').order('sort_order', { ascending: true }),
       supabase.from('system_config').select('value').eq('key', 'finanzas.dia_bloqueo_automatico').maybeSingle(),
+      supabase.from('programs').select('id, name, siglas, default_monthly_fee_usd').order('name'),
     ])
+
+    if (resProgs.data) {
+      setProgramasPrecio(
+        (resProgs.data as { id: string; name: string; siglas: string | null; default_monthly_fee_usd?: number | null }[]).map((p) => ({
+          id: p.id,
+          name: p.name,
+          siglas: p.siglas,
+          fee: String(Number(p.default_monthly_fee_usd ?? 50)),
+        })),
+      )
+    }
 
     if (resCfgBloqueo.data?.value !== undefined && resCfgBloqueo.data?.value !== null) {
       setDiaBloqueoAuto(String(resCfgBloqueo.data.value))
     }
 
-    const billingMap = new Map<string, { fee: number; lvl: number }>()
+    const billingMap = new Map<string, { fee: number; lvl: number; credit: number }>()
     for (const b of resBilling.data ?? []) {
       billingMap.set(String(b.student_id), {
         fee: Number(b.monthly_fee_usd ?? 100),
         lvl: Number(b.punctuality_level ?? 1),
+        credit: Number((b as { credit_balance_usd?: number }).credit_balance_usd ?? 0),
       })
     }
 
@@ -312,6 +332,7 @@ export default function FinanzasAdminPage() {
         debeMesUsd: Math.round(debeMes * 100) / 100,
         abonadoMesUsd: Math.round(abonadoMes * 100) / 100,
         restaTotalUsd: Math.round(restaTotal * 100) / 100,
+        saldoFavorUsd: Math.round((bill?.credit ?? 0) * 100) / 100,
         nivelCashea: bill?.lvl ?? 1,
       }
     })
@@ -341,6 +362,7 @@ export default function FinanzasAdminPage() {
         reportedAmountUsd: Number(r.reported_amount_usd ?? 0),
         approvedAmountVes: r.approved_amount_ves !== null ? Number(r.approved_amount_ves) : null,
         approvedAmountUsd: r.approved_amount_usd !== null ? Number(r.approved_amount_usd) : null,
+        receiptFolio: (r as { receipt_folio?: string | null }).receipt_folio ?? null,
         receiptPath: r.receipt_path ? String(r.receipt_path) : null,
         status: r.status as 'pendiente' | 'aprobado' | 'rechazado',
         rejectionReason: r.rejection_reason ? String(r.rejection_reason) : null,
@@ -656,11 +678,12 @@ export default function FinanzasAdminPage() {
 
     let rutaCapture: string | null = null
     if (modalCargoEst.archivoCapture) {
-      const ext = (modalCargoEst.archivoCapture.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
+      const { archivo: archivoListo } = await comprimirSiPesa(modalCargoEst.archivoCapture, 300 * 1024)
+      const ext = (archivoListo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
       const ruta = `${modalCargoEst.est.studentId}/admin-${Date.now()}.${ext || 'jpg'}`
       const { error: errUp } = await supabase.storage
         .from('comprobantes-pago')
-        .upload(ruta, modalCargoEst.archivoCapture, { upsert: false })
+        .upload(ruta, archivoListo, { upsert: false })
       if (errUp) {
         setGuardandoId(null)
         setError(`Error al subir el capture: ${errUp.message}`)
@@ -808,6 +831,47 @@ export default function FinanzasAdminPage() {
     await cargarTodo()
   }
 
+  async function generarCargosDelMes() {
+    setGenerandoCargos(true)
+    setError(null)
+    setAvisoOk(null)
+    const { data, error: err } = await createClient().rpc('generar_cargos_mes', {
+      p_period_month: periodoActual,
+    })
+    setGenerandoCargos(false)
+    if (err) {
+      setError(err.message)
+      return
+    }
+    const res = data as { cargos_creados?: number; creditos_aplicados?: number } | null
+    setAvisoOk(
+      `Mensualidades de ${periodoActual} generadas: ${res?.cargos_creados ?? 0} nuevos cargos creados` +
+        (res?.creditos_aplicados ? ` (${res.creditos_aplicados} saldos a favor aplicados automáticamente).` : '.'),
+    )
+    await cargarTodo()
+  }
+
+  async function guardarPrecioPrograma(progId: string, feeStr: string) {
+    const val = parseFloat(feeStr.replace(',', '.'))
+    if (Number.isNaN(val) || val < 0) {
+      setError('Ingresa una mensualidad base válida en USD.')
+      return
+    }
+    setGuardandoId(progId)
+    setError(null)
+    const { error: err } = await createClient()
+      .from('programs')
+      .update({ default_monthly_fee_usd: val } as never)
+      .eq('id', progId)
+    setGuardandoId(null)
+    if (err) {
+      setError(err.message)
+      return
+    }
+    setAvisoOk('Mensualidad base del programa actualizada.')
+    await cargarTodo()
+  }
+
   if (autorizado === false) {
     return (
       <div className="zrcash-scope flex min-h-dvh items-center justify-center bg-[#F5F5F0] px-5 text-center">
@@ -839,6 +903,22 @@ export default function FinanzasAdminPage() {
       (!filtroEstado ||
         (filtroEstado === 'con_deuda' ? f.restaTotalUsd > 0.01 : f.estado === filtroEstado)),
   )
+
+  // Mapa de referencias repetidas (mismo canal + número de referencia normalizado, excluyendo rechazados)
+  const conteoReferencias = new Map<string, number>()
+  for (const r of reportes) {
+    if (r.status === 'rechazado') continue
+    const refLimpia = (r.referenceNumber ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+    if (refLimpia.length >= 4) {
+      const k = `${r.paymentChannel}|${refLimpia}`
+      conteoReferencias.set(k, (conteoReferencias.get(k) ?? 0) + 1)
+    }
+  }
+  const esReferenciaRepetida = (r: ReporteAdmin) => {
+    const refLimpia = (r.referenceNumber ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+    if (refLimpia.length < 4) return false
+    return (conteoReferencias.get(`${r.paymentChannel}|${refLimpia}`) ?? 0) > 1
+  }
 
   const qRep = busquedaReporte.trim().toLowerCase()
   const reportesVisibles = reportes.filter(
@@ -1005,6 +1085,11 @@ export default function FinanzasAdminPage() {
                       >
                         {r.status === 'aprobado' ? 'Aprobado' : r.status === 'rechazado' ? 'Observado' : 'Por validar'}
                       </span>
+                      {esReferenciaRepetida(r) && (
+                        <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-black text-white">
+                          Referencia repetida
+                        </span>
+                      )}
                     </div>
 
                     <p className="text-xs text-zr-text">
@@ -1034,18 +1119,47 @@ export default function FinanzasAdminPage() {
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => void abrirModalValidacion(r)}
-                      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-black transition-colors ${
-                        r.status === 'pendiente'
-                          ? 'bg-[#FFE600] text-[#111111] shadow-xs hover:bg-[#FFD600]'
-                          : 'border border-[#E4E4E7] bg-[#F5F5F0] text-[#111111] hover:border-[#111111]'
-                      }`}
-                    >
-                      <IconoOjo size={16} />
-                      <span>{r.status === 'pendiente' ? 'Revisar capture y aprobar' : 'Ver detalle'}</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {r.status === 'aprobado' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReciboAbierto({
+                              folio: r.receiptFolio || `ZRC-${r.periodMonth.replace('-', '')}-${r.id.slice(0, 6).toUpperCase()}`,
+                              nombreEstudiante: r.nombreEstudiante,
+                              cedulaEstudiante: r.cedulaEstudiante,
+                              programa: r.programaEstudiante,
+                              fechaPago: r.paymentDate,
+                              periodo: r.periodMonth,
+                              tipoPago: r.paymentType,
+                              concepto: r.concept,
+                              canal: r.paymentChannel,
+                              bancoOrigen: r.originBank,
+                              referencia: r.referenceNumber,
+                              montoUsd: r.approvedAmountUsd ?? r.reportedAmountUsd,
+                              montoVes: r.approvedAmountVes ?? r.reportedAmountVes,
+                              tasaBcv: r.bcvRateApplied,
+                            })
+                          }
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#111111] px-3.5 text-xs font-black text-[#FFE600]"
+                        >
+                          <IconoCheck size={14} />
+                          <span>Recibo</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void abrirModalValidacion(r)}
+                        className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-black transition-colors ${
+                          r.status === 'pendiente'
+                            ? 'bg-[#FFE600] text-[#111111] shadow-xs hover:bg-[#FFD600]'
+                            : 'border border-[#E4E4E7] bg-[#F5F5F0] text-[#111111] hover:border-[#111111]'
+                        }`}
+                      >
+                        <IconoOjo size={16} />
+                        <span>{r.status === 'pendiente' ? 'Revisar capture y aprobar' : 'Ver detalle'}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -1097,9 +1211,19 @@ export default function FinanzasAdminPage() {
                     ))}
                   </Select>
                 </div>
-                <p className="text-xs text-zr-text-muted">
-                  Mostrando {visibles.length} de {filas.length} estudiantes · Período {periodoActual}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-zr-text-muted">
+                    Mostrando {visibles.length} de {filas.length} estudiantes · Período {periodoActual}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={generandoCargos}
+                    onClick={() => void generarCargosDelMes()}
+                    className="min-h-10 rounded-full bg-[#111111] px-4 text-xs font-black text-[#FFE600] shadow-xs hover:bg-zinc-800 disabled:opacity-50"
+                  >
+                    {generandoCargos ? 'Generando cargos…' : `Generar mensualidades ${periodoActual}`}
+                  </button>
+                </div>
               </div>
 
               {/* Computadora: Tabla tipo Excel con Cuota, Abonado, Resta (USD + Bs), Acciones y Solvencia */}
@@ -1153,6 +1277,9 @@ export default function FinanzasAdminPage() {
                           </p>
                           {tasaHoy > 0 && f.restaTotalUsd > 0.01 && (
                             <p className="text-[11px] text-zr-text-muted">{fmtVES(f.restaTotalUsd * tasaHoy)}</p>
+                          )}
+                          {f.saldoFavorUsd > 0.01 && (
+                            <p className="text-[11px] font-bold text-zr-success">A favor: {fmtUSD(f.saldoFavorUsd)}</p>
                           )}
                         </td>
                         <td className="px-3 py-2.5">
@@ -1348,6 +1475,44 @@ export default function FinanzasAdminPage() {
                 Guardar regla de bloqueo
               </button>
             </div>
+
+            {programasPrecio.length > 0 && (
+              <div className="zr-card space-y-3 p-5">
+                <h3 className="text-base font-bold text-zr-text">Mensualidad base por programa (USD)</h3>
+                <p className="text-xs text-zr-text-muted">
+                  Se aplica por defecto a los estudiantes nuevos o sin tarifa personalizada al generar las mensualidades del mes.
+                </p>
+                <div className="space-y-2">
+                  {programasPrecio.map((p, idx) => (
+                    <div key={p.id} className="flex items-center justify-between gap-2 rounded-xl border border-zr-border bg-zr-bg p-2.5">
+                      <span className="min-w-0 flex-1 truncate text-xs font-bold text-zr-text">
+                        {p.siglas ? `${p.siglas} · ` : ''}{p.name}
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={p.fee}
+                        onChange={(e) => {
+                          const copia = [...programasPrecio]
+                          copia[idx] = { ...p, fee: e.target.value }
+                          setProgramasPrecio(copia)
+                        }}
+                        className="w-24 rounded-lg border border-zr-border bg-white px-2.5 py-1.5 text-right text-xs font-bold tabular-nums text-[#111111]"
+                      />
+                      <button
+                        type="button"
+                        disabled={guardandoId === p.id}
+                        onClick={() => void guardarPrecioPrograma(p.id, p.fee)}
+                        className="min-h-8 rounded-lg bg-[#FFE600] px-3 text-xs font-black text-[#111111] disabled:opacity-50"
+                      >
+                        Guardar
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Cuentas receptoras donde pagan los estudiantes */}
@@ -1522,6 +1687,11 @@ export default function FinanzasAdminPage() {
                     <p><strong>Referencia:</strong> <span className="font-bold tabular-nums">{modalValidar.rep.referenceNumber || '—'}</span></p>
                     <p><strong>Fecha del pago:</strong> <span className="font-bold">{modalValidar.rep.paymentDate}</span></p>
                   </div>
+                  {esReferenciaRepetida(modalValidar.rep) && (
+                    <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-bold text-red-700">
+                      Atención: Este número de referencia aparece repetido en otro reporte del mismo método de pago. Verifica bien el banco antes de aprobar.
+                    </p>
+                  )}
                 </div>
 
                 {/* Columna derecha: Calculadora Bs <-> USD a la tasa de esa fecha y Aprobación */}
@@ -1915,6 +2085,7 @@ export default function FinanzasAdminPage() {
           </div>
         </div>
       )}
+      <ReciboDigitalModal datos={reciboAbierto} onClose={() => setReciboAbierto(null)} />
     </div>
   )
 }

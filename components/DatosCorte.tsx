@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Select } from '@/components/ui/Select'
+import { esDireccionAcademica } from '@/lib/auth-helpers'
 
 /**
  * Datos editables de un corte (20-nov-2026, pedido del coordinador: "poder
@@ -34,8 +35,12 @@ export function DatosCorte({ cohorteId, onGuardado }: { cohorteId: string; onGua
     const supabase = createClient()
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return
-      const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).single()
-      if (perfil?.role !== 'super_admin' && perfil?.role !== 'direccion_academica') return
+      const [{ data: perfil }, { data: rolesRows }] = await Promise.all([
+        supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+        supabase.from('profile_roles').select('role').eq('profile_id', user.id),
+      ])
+      const rolesExtra = ((rolesRows ?? []) as { role: string }[]).map((r) => r.role)
+      if (!esDireccionAcademica(perfil?.role, rolesExtra)) return
       setEsSuper(true)
       const [{ data: c }, { data: s }] = await Promise.all([
         supabase.from('cohorts').select('name, sede, turno, location, days, schedule, start_date, status, class_weekdays, class_start, class_end' as 'name, sede, turno, location, days, schedule, start_date, status').eq('id', cohorteId).maybeSingle(),

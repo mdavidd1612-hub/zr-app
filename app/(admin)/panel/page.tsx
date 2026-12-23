@@ -116,6 +116,8 @@ export default function Panel() {
   // Lo que espera acción (19-nov-2026): material por aprobar y estudiantes por validar.
   const [porAprobar, setPorAprobar] = useState(0)
   const [porValidar, setPorValidar] = useState(0)
+  const [pagosPorValidar, setPagosPorValidar] = useState(0)
+  const [cortesSinProfesor, setCortesSinProfesor] = useState(0)
   // PRUEBA TEMPORAL: interruptor de simulación de sábado, controlado desde
   // Perfil (docs/15_FASE0_PLAN_ADMIN.md). Ojo: la fecha que se usa para
   // BUSCAR las sesiones de hoy sigue siendo la real.
@@ -158,44 +160,81 @@ export default function Panel() {
       setNombre(perfil?.full_name ?? '')
 
       const rolActual = rolEfectivo ?? undefined
-      const [{ count: nAprobar }, { count: nValidar }] = await Promise.all([
-        supabase.from('content_items').select('id', { count: 'exact', head: true }).eq('approval_status', 'pendiente'),
-        rolActual === 'admin' || rolActual === 'super_admin'
+      const esFinanzas = rolActual === 'admin' || rolActual === 'super_admin'
+      const esAcad = esDireccionAcademica(rolActual)
+
+      const [
+        { count: nAprobar },
+        { count: nValidar },
+        { count: nPagos },
+        { data: cohsActivas },
+        { data: asigsActivas },
+        { data: sesiones },
+      ] = await Promise.all([
+        esAcad
+          ? supabase.from('content_items').select('id', { count: 'exact', head: true }).eq('approval_status', 'pendiente')
+          : Promise.resolve({ count: 0 }),
+        esFinanzas
           ? supabase.from('students').select('id', { count: 'exact', head: true }).is('validated_at', null)
           : Promise.resolve({ count: 0 }),
+        esFinanzas
+          ? supabase.from('payment_reports').select('id', { count: 'exact', head: true }).eq('status', 'pendiente')
+          : Promise.resolve({ count: 0 }),
+        esAcad
+          ? supabase.from('cohorts').select('id, current_module_id').eq('status', 'activa').not('current_module_id', 'is', null)
+          : Promise.resolve({ data: [] }),
+        esAcad
+          ? supabase.from('teacher_module_assignments').select('cohort_id, module_id')
+          : Promise.resolve({ data: [] }),
+        supabase.from('class_sessions').select('id, cohort_id, cohorts(name)').eq('session_date', hoyISO),
       ])
+
       setPorAprobar(nAprobar ?? 0)
       setPorValidar(nValidar ?? 0)
+      setPagosPorValidar(nPagos ?? 0)
 
-      // Fase 0 (docs/15_FASE0_PLAN_ADMIN.md, Sprint D): el sábado, calendario
-      // de las sesiones de hoy, una tarjeta por cohorte, con registrados
-      // (attendance_events de esa sesión) y faltan (estudiantes de la
-      // cohorte que todavía no aparecen ahí).
-      const { data: sesiones } = await supabase
-        .from('class_sessions')
-        .select('id, cohort_id, cohorts(name)')
-        .eq('session_date', hoyISO)
+      if (esAcad && cohsActivas && cohsActivas.length > 0) {
+        const paresConProf = new Set(
+          ((asigsActivas ?? []) as { cohort_id: string | null; module_id: string }[])
+            .filter((a) => Boolean(a.cohort_id))
+            .map((a) => `${a.cohort_id}|${a.module_id}`),
+        )
+        const sinProf = (cohsActivas as { id: string; current_module_id: string | null }[]).filter(
+          (c) => c.current_module_id && !paresConProf.has(`${c.id}|${c.current_module_id}`),
+        ).length
+        setCortesSinProfesor(sinProf)
+      }
 
       const filasSesion = (sesiones ?? []) as unknown as {
         id: string; cohort_id: string; cohorts: { name: string } | null
       }[]
 
-      const conteos = await Promise.all(
-        filasSesion.map(async (s) => {
-          const [{ count: registrados }, { count: total }] = await Promise.all([
-            supabase.from('attendance_events').select('id', { count: 'exact', head: true }).eq('session_id', s.id),
-            supabase.from('students').select('id', { count: 'exact', head: true }).eq('cohort_id', s.cohort_id),
-          ])
-          return {
-            sessionId: s.id,
-            cohorteNombre: s.cohorts?.name ?? 'Programa',
-            registrados: registrados ?? 0,
-            total: total ?? 0,
-          }
-        }),
-      )
-
-      setSesionesHoy(conteos.sort((a, b) => a.cohorteNombre.localeCompare(b.cohorteNombre)))
+      // Evitar N+1 consultas por sesión del sábado: 2 consultas en lote en vez de 2*N
+      if (filasSesion.length > 0) {
+        const sIds = filasSesion.map((s) => s.id)
+        const cIds = [...new Set(filasSesion.map((s) => s.cohort_id))]
+        const [{ data: evs }, { data: sts }] = await Promise.all([
+          supabase.from('attendance_events').select('session_id').in('session_id', sIds),
+          supabase.from('students').select('cohort_id').in('cohort_id', cIds),
+        ])
+        const regPorSesion = new Map<string, number>()
+        for (const e of (evs ?? []) as { session_id: string }[]) {
+          regPorSesion.set(e.session_id, (regPorSesion.get(e.session_id) ?? 0) + 1)
+        }
+        const totPorCohorte = new Map<string, number>()
+        for (const st of (sts ?? []) as { cohort_id: string | null }[]) {
+          if (st.cohort_id) totPorCohorte.set(st.cohort_id, (totPorCohorte.get(st.cohort_id) ?? 0) + 1)
+        }
+        const conteos: SesionHoy[] = filasSesion.map((s) => ({
+          sessionId: s.id,
+          cohorteNombre: s.cohorts?.name ?? 'Programa',
+          registrados: regPorSesion.get(s.id) ?? 0,
+          total: totPorCohorte.get(s.cohort_id) ?? 0,
+        }))
+        setSesionesHoy(conteos.sort((a, b) => a.cohorteNombre.localeCompare(b.cohorteNombre)))
+      } else {
+        setSesionesHoy([])
+      }
       setCargando(false)
     }
 
@@ -210,7 +249,7 @@ export default function Panel() {
   }
 
   return (
-    <div className="space-y-11 px-5 pt-[calc(3.5rem+env(safe-area-inset-top))]">
+    <div className="mx-auto w-full max-w-[1400px] space-y-8 px-5 pb-24 pt-[calc(3.5rem+env(safe-area-inset-top))] lg:px-8">
       <header className="animate-rise space-y-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-zr-blue-mid">
@@ -259,29 +298,66 @@ export default function Panel() {
         )}
       </header>
 
-      {(porAprobar > 0 || porValidar > 0) && (
+      {(pagosPorValidar > 0 || porAprobar > 0 || porValidar > 0 || cortesSinProfesor > 0) && (
         <section className="animate-rise space-y-3">
-          <p className="zr-eyebrow">Lo que te espera</p>
-          <div className="space-y-2">
+          <p className="zr-eyebrow">Por atender ahora</p>
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {[
-              porAprobar > 0 && { n: porAprobar, t: porAprobar === 1 ? 'Material por aprobar' : 'Materiales por aprobar', d: 'Los estudiantes no lo ven hasta que lo apruebes.', href: '/material' },
-              porValidar > 0 && { n: porValidar, t: porValidar === 1 ? 'Estudiante por validar' : 'Estudiantes por validar', d: 'Revisa firma y pago para activarlos.', href: '/estudiantes' },
-            ].filter((x): x is { n: number; t: string; d: string; href: string } => Boolean(x)).map((p) => (
-              <button
-                key={p.href}
-                onClick={() => router.push(p.href)}
-                className="zr-card flex w-full items-center gap-4 p-4 text-left transition-colors hover:border-zr-blue/50"
-              >
-                <span className="cifra flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zr-warning/15 text-lg font-bold text-zr-warning">
-                  {p.n > 99 ? '99+' : p.n}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-zr-text">{p.t}</span>
-                  <span className="mt-0.5 block text-xs text-zr-text-muted">{p.d}</span>
-                </span>
-                <span className="text-zr-text-muted">›</span>
-              </button>
-            ))}
+              pagosPorValidar > 0 && {
+                n: pagosPorValidar,
+                t: pagosPorValidar === 1 ? 'Capture ZR Cash por validar' : 'Captures ZR Cash por validar',
+                d: 'Pagos reportados por estudiantes esperando aprobación.',
+                href: '/finanzas',
+                esCash: true,
+              },
+              porValidar > 0 && {
+                n: porValidar,
+                t: porValidar === 1 ? 'Estudiante por validar' : 'Estudiantes por validar',
+                d: 'Revisa firma y pago inicial para activar su cuenta.',
+                href: '/estudiantes',
+              },
+              porAprobar > 0 && {
+                n: porAprobar,
+                t: porAprobar === 1 ? 'Material por aprobar' : 'Materiales por aprobar',
+                d: 'Los estudiantes no lo ven hasta que Dirección lo apruebe.',
+                href: '/material',
+              },
+              cortesSinProfesor > 0 && {
+                n: cortesSinProfesor,
+                t: cortesSinProfesor === 1 ? 'Corte activo sin profesor' : 'Cortes activos sin profesor',
+                d: 'Asigna el profesor del módulo actual en la ficha del corte.',
+                href: '/cohortes',
+              },
+            ]
+              .filter((x): x is { n: number; t: string; d: string; href: string; esCash?: boolean } => Boolean(x))
+              .map((p) => (
+                <button
+                  key={p.href}
+                  onClick={() => router.push(p.href)}
+                  className={
+                    p.esCash
+                      ? 'flex w-full items-center gap-3.5 rounded-2xl border border-[#FFE600]/60 bg-[#111111] p-4 text-left text-white transition-transform hover:-translate-y-0.5'
+                      : 'zr-card flex w-full items-center gap-3.5 p-4 text-left transition-colors hover:border-zr-blue/50'
+                  }
+                >
+                  <span
+                    className={`cifra flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold ${
+                      p.esCash ? 'bg-[#FFE600] text-[#111111]' : 'bg-zr-warning/15 text-zr-warning'
+                    }`}
+                  >
+                    {p.n > 99 ? '99+' : p.n}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-sm font-bold ${p.esCash ? 'text-[#FFE600]' : 'text-zr-text'}`}>
+                      {p.t}
+                    </span>
+                    <span className={`mt-0.5 line-clamp-1 block text-xs ${p.esCash ? 'text-zinc-300' : 'text-zr-text-muted'}`}>
+                      {p.d}
+                    </span>
+                  </span>
+                  <span className={p.esCash ? 'text-[#FFE600]' : 'text-zr-text-muted'}>›</span>
+                </button>
+              ))}
           </div>
         </section>
       )}
@@ -338,24 +414,29 @@ export default function Panel() {
               <>
                 <GrupoAccesos
                   numero={1}
-                  titulo="Control técnico y plataforma"
+                  titulo="Herramientas principales"
                   accesos={[
-                    ...ACCESOS_SUPER,
                     { href: '/monitoreo', titulo: 'Salud de la app', sub: 'Flujos, bugs y métricas', Icono: IconoMonitoreo },
-                    { href: '/personal', titulo: 'Personal y roles', sub: 'Crear y gestionar cuentas', Icono: IconoPersonal },
-                    { href: '/unidades-docente', titulo: 'Unidades', sub: 'Aula Virtual y contenido', Icono: IconoBirrete },
                     { href: '/cohortes', titulo: 'Academia', sub: 'Programas, módulos y salones', Icono: IconoBirrete },
+                    { href: '/calendario-general', titulo: 'Calendario general', sub: 'Planificación y horarios', Icono: IconoCalendario },
+                    { href: '/unidades-docente', titulo: 'Unidades (Aula)', sub: 'Materiales, PDFs y tareas', Icono: IconoLibro },
+                    { href: '/notas-academicas', titulo: 'Notas', sub: 'Planillas de todos los cortes', Icono: IconoNotas },
+                    { href: '/finanzas', titulo: 'ZR Cash · Finanzas', sub: 'Pagos BCV, captures y cuotas', Icono: IconoFinanzas },
+                    { href: '/personal', titulo: 'Personal y roles', sub: 'Profesores y administradores', Icono: IconoPersonal },
+                    ...ACCESOS_SUPER,
                   ]}
                   delay={180}
                 />
                 <GrupoAccesos
                   numero={2}
-                  titulo="Operación y gestión (secundario)"
+                  titulo="Operación diaria y otras secciones"
                   accesos={[
                     ...ACCESOS,
-                    ...ACCESOS_FINANZAS,
-                    ...ACCESOS_DIRECCION.filter((a) => a.href !== '/unidades-docente' && a.href !== '/personal'),
-                    ...ACCESOS_PROGRAMAS.filter((a) => a.href !== '/cohortes' && a.href !== '/monitoreo'),
+                    { href: '/zr-coffee/refrigerios', titulo: 'Estadísticas de refrigerios', sub: 'Entregas y consumo de cantina', Icono: IconoTaza },
+                    ...ACCESOS_DIRECCION.filter(
+                      (a) => a.href !== '/unidades-docente' && a.href !== '/personal' && a.href !== '/notas-academicas',
+                    ),
+                    { href: '/feedback-modulos', titulo: 'Feedback', sub: 'Valoración por módulo', Icono: IconoDuda },
                   ]}
                   delay={220}
                   colegable
@@ -364,14 +445,24 @@ export default function Panel() {
             ) : esDireccionAcademica(rol) ? (
               <>
                 <div id="tour-panel-accesos">
-                  <GrupoAccesos numero={1} titulo="Dirección académica" accesos={ACCESOS_DIRECCION} delay={180} />
+                  <GrupoAccesos
+                    numero={1}
+                    titulo="Herramientas de Dirección Académica"
+                    accesos={[
+                      { href: '/cohortes', titulo: 'Academia', sub: 'Programas, módulos y salones', Icono: IconoBirrete },
+                      { href: '/calendario-general', titulo: 'Calendario general', sub: 'Planificación y clases', Icono: IconoCalendario },
+                      ...ACCESOS_DIRECCION,
+                    ]}
+                    delay={180}
+                  />
                 </div>
                 <GrupoAccesos
                   numero={2}
-                  titulo="Programas, salones y seguimiento"
+                  titulo="Consulta de estudiantes y seguimiento"
                   accesos={[
-                    ...ACCESOS_PROGRAMAS,
                     ...ACCESOS.filter((a) => a.href !== '/inscribir'),
+                    { href: '/feedback-modulos', titulo: 'Feedback', sub: 'Valoración de módulos', Icono: IconoDuda },
+                    { href: '/monitoreo', titulo: 'Salud de la app', sub: 'Flujos y métricas', Icono: IconoMonitoreo },
                   ]}
                   delay={220}
                   colegable
@@ -383,7 +474,7 @@ export default function Panel() {
                   <GrupoAccesos
                     numero={1}
                     titulo="Operación y finanzas"
-                    accesos={[...ACCESOS, ...ACCESOS_FINANZAS]}
+                    accesos={[...ACCESOS_FINANZAS, ...ACCESOS]}
                     delay={180}
                   />
                 </div>
@@ -601,7 +692,7 @@ function GrupoAccesos({
   return (
     <ContenedorSeccion numero={numero} titulo={titulo} delay={delay}>
       {descripcion && <p className="text-sm text-zr-text-muted">{descripcion}</p>}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
         {accesos.map((a) => {
           const esFinanzas = a.href === '/finanzas' && !a.vista
           return (
@@ -617,25 +708,25 @@ function GrupoAccesos({
               }}
               className={
                 esFinanzas
-                  ? 'group flex w-full items-center gap-4 rounded-[20px] border border-[#FFE600] bg-[#FFE600] p-5 text-left text-[#111111] shadow-[0_10px_28px_-10px_rgba(255,230,0,0.45)] transition-all hover:-translate-y-0.5 hover:bg-[#FFD900]'
-                  : 'zr-card zr-card-interactive flex w-full items-center gap-4 p-5 text-left'
+                  ? 'group flex min-h-[92px] flex-col justify-between gap-2.5 rounded-[20px] border border-[#FFE600] bg-[#FFE600] p-3.5 text-left text-[#111111] shadow-[0_10px_28px_-10px_rgba(255,230,0,0.45)] transition-all hover:-translate-y-0.5 hover:bg-[#FFD900]'
+                  : 'zr-card zr-card-interactive flex min-h-[92px] flex-col justify-between gap-2.5 p-3.5 text-left'
               }
             >
               {esFinanzas ? (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#111111]/15 bg-[#111111]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#111111]/15 bg-[#111111]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icon-zr-cash-192.png" alt="" width={44} height={44} className="h-full w-full object-cover" />
+                  <img src="/icon-zr-cash-192.png" alt="" width={36} height={36} className="h-full w-full object-cover" />
                 </div>
               ) : (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-zr-border text-zr-blue">
-                  <a.Icono size={20} />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zr-blue/12 text-zr-blue-light">
+                  <a.Icono size={18} />
                 </div>
               )}
               <div className="min-w-0">
-                <p className={`text-base font-extrabold ${esFinanzas ? 'text-[#111111]' : 'font-semibold text-zr-text'}`}>
+                <p className={`truncate text-xs font-extrabold sm:text-sm ${esFinanzas ? 'text-[#111111]' : 'font-bold text-zr-text'}`}>
                   {a.titulo}
                 </p>
-                <p className={`mt-0.5 text-sm ${esFinanzas ? 'font-medium text-[#111111]/75' : 'text-zr-text-muted'}`}>
+                <p className={`mt-0.5 line-clamp-2 text-[11px] leading-snug ${esFinanzas ? 'font-semibold text-[#111111]/75' : 'text-zr-text-muted'}`}>
                   {a.sub}
                 </p>
               </div>

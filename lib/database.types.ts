@@ -3672,6 +3672,7 @@ export type Database = {
       programs: {
         Row: {
           created_at: string
+          default_monthly_fee_usd: number
           id: string
           name: string
           sede_id: string
@@ -3682,6 +3683,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          default_monthly_fee_usd?: number
           id?: string
           name: string
           sede_id: string
@@ -3692,6 +3694,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          default_monthly_fee_usd?: number
           id?: string
           name?: string
           sede_id?: string
@@ -4898,6 +4901,7 @@ export type Database = {
           cashea_mode_enabled: boolean
           punctuality_level: number
           on_time_payments_count: number
+          credit_balance_usd: number
           notes: string | null
           updated_at: string
         }
@@ -4907,6 +4911,7 @@ export type Database = {
           cashea_mode_enabled?: boolean
           punctuality_level?: number
           on_time_payments_count?: number
+          credit_balance_usd?: number
           notes?: string | null
           updated_at?: string
         }
@@ -4916,6 +4921,7 @@ export type Database = {
           cashea_mode_enabled?: boolean
           punctuality_level?: number
           on_time_payments_count?: number
+          credit_balance_usd?: number
           notes?: string | null
           updated_at?: string
         }
@@ -4993,6 +4999,7 @@ export type Database = {
           approved_amount_ves: number | null
           approved_amount_usd: number | null
           receipt_path: string | null
+          receipt_folio: string | null
           status: string
           rejection_reason: string | null
           admin_notes: string | null
@@ -5021,6 +5028,7 @@ export type Database = {
           approved_amount_ves?: number | null
           approved_amount_usd?: number | null
           receipt_path?: string | null
+          receipt_folio?: string | null
           status?: string
           rejection_reason?: string | null
           admin_notes?: string | null
@@ -5049,6 +5057,7 @@ export type Database = {
           approved_amount_ves?: number | null
           approved_amount_usd?: number | null
           receipt_path?: string | null
+          receipt_folio?: string | null
           status?: string
           rejection_reason?: string | null
           admin_notes?: string | null
@@ -5550,6 +5559,54 @@ export type Database = {
         Args: {
           p_report_id: string
           p_reason: string
+        }
+        Returns: Json
+      }
+      crear_programa_academico: {
+        Args: {
+          p_nombre: string
+          p_siglas: string
+          p_sede_id: string
+          p_tipo?: string
+          p_clonar_de?: string | null
+          p_mensualidad_usd?: number
+          p_semanas_curso?: number
+          p_descripcion?: string | null
+        }
+        Returns: string
+      }
+      reordenar_modulo_programa: {
+        Args: {
+          p_nombre_modulo: string
+          p_direccion: string
+          p_program_id?: string | null
+        }
+        Returns: Json
+      }
+      fn_autoplanificar_cohorte: {
+        Args: {
+          p_cohort_id: string
+          p_fecha_inicio?: string | null
+          p_module_ids?: string[] | null
+          p_reemplazar?: boolean
+          p_semanas_por_modulo?: number | null
+        }
+        Returns: Json
+      }
+      fn_editar_tramo_calendario: {
+        Args: {
+          p_tramo_id: string
+          p_accion: string
+          p_semanas_delta?: number
+          p_fecha_corte?: string | null
+          p_semanas_pausa?: number
+          p_encadenar?: boolean
+        }
+        Returns: Json
+      }
+      generar_cargos_mes: {
+        Args: {
+          p_period_month?: string | null
         }
         Returns: Json
       }

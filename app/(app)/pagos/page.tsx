@@ -35,6 +35,8 @@ import {
   ExperienciaCashea,
   type CuotaCasheaReal,
 } from '@/components/pagos/ExperienciaCashea'
+import { ReciboDigitalModal, type DatosReciboZRCash } from '@/components/pagos/ReciboDigitalModal'
+import { comprimirSiPesa } from '@/lib/comprimir'
 
 interface CuentaPago {
   id: string
@@ -75,7 +77,9 @@ interface ReportePago {
   original_currency: 'VES' | 'USD'
   reported_amount_ves: number
   reported_amount_usd: number
+  approved_amount_ves: number | null
   approved_amount_usd: number | null
+  receipt_folio: string | null
   receipt_path: string | null
   status: 'pendiente' | 'aprobado' | 'rechazado'
   rejection_reason: string | null
@@ -123,6 +127,7 @@ export default function MisPagosPage() {
 
   // Perfil financiero y estado del mes
   const [cuotaMensualUsd, setCuotaMensualUsd] = useState<number>(100)
+  const [saldoFavorUsd, setSaldoFavorUsd] = useState<number>(0)
   const [nivelPuntualidad, setNivelPuntualidad] = useState<number>(1)
   const [pagosPuntuales, setPagosPuntuales] = useState<number>(0)
   const [cargos, setCargos] = useState<CargoEstudiante[]>([])
@@ -157,8 +162,9 @@ export default function MisPagosPage() {
   const [mensajeExito, setMensajeExito] = useState<string | null>(null)
   const [errorForm, setErrorForm] = useState<string | null>(null)
 
-  // Visor de comprobante propio
+  // Visor de comprobante propio y recibo digital verificado
   const [captureUrlVista, setCaptureUrlVista] = useState<string | null>(null)
+  const [reciboAbierto, setReciboAbierto] = useState<DatosReciboZRCash | null>(null)
 
   // Activación real del plan de cuotas Cashea del mes
   const [activandoCashea, setActivandoCashea] = useState<boolean>(false)
@@ -250,6 +256,7 @@ export default function MisPagosPage() {
       const fee = Number(resBilling.data.monthly_fee_usd ?? 100)
       const lvl = Number(resBilling.data.punctuality_level ?? 1)
       setCuotaMensualUsd(fee)
+      setSaldoFavorUsd(Number((resBilling.data as { credit_balance_usd?: number }).credit_balance_usd ?? 0))
       setNivelPuntualidad(lvl)
       setPagosPuntuales(Number(resBilling.data.on_time_payments_count ?? 0))
     }
@@ -287,7 +294,9 @@ export default function MisPagosPage() {
           original_currency: (r.original_currency as 'VES' | 'USD') ?? 'VES',
           reported_amount_ves: Number(r.reported_amount_ves ?? 0),
           reported_amount_usd: Number(r.reported_amount_usd ?? 0),
+          approved_amount_ves: r.approved_amount_ves !== null ? Number(r.approved_amount_ves) : null,
           approved_amount_usd: r.approved_amount_usd !== null ? Number(r.approved_amount_usd) : null,
+          receipt_folio: (r as { receipt_folio?: string | null }).receipt_folio ?? null,
           receipt_path: r.receipt_path ? String(r.receipt_path) : null,
           status: r.status as 'pendiente' | 'aprobado' | 'rechazado',
           rejection_reason: r.rejection_reason ? String(r.rejection_reason) : null,
@@ -429,11 +438,12 @@ export default function MisPagosPage() {
 
     let rutaCapture: string | null = null
     if (archivoCapture) {
-      const ext = (archivoCapture.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
+      const { archivo: archivoListo } = await comprimirSiPesa(archivoCapture, 300 * 1024)
+      const ext = (archivoListo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
       const ruta = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext || 'jpg'}`
       const { error: errSubida } = await supabase.storage
         .from('comprobantes-pago')
-        .upload(ruta, archivoCapture, { cacheControl: '3600', upsert: false })
+        .upload(ruta, archivoListo, { cacheControl: '3600', upsert: false })
       if (errSubida) {
         setEnviando(false)
         setErrorForm(`No se pudo subir el capture (${errSubida.message}). Verifica que la migración 254 esté aplicada.`)
@@ -677,6 +687,11 @@ export default function MisPagosPage() {
                   'Consultando tasa BCV oficial…'
                 )}
               </span>
+              {saldoFavorUsd > 0.01 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 font-extrabold text-emerald-300">
+                  Saldo a favor disponible: {fmtUSD(saldoFavorUsd)}
+                </span>
+              )}
             </div>
 
             {/* Barra de progreso del mes */}
@@ -851,16 +866,45 @@ export default function MisPagosPage() {
                         </strong>{' '}
                         ({fmtVES(r.reported_amount_ves)} a tasa {fmtTasa(r.bcv_rate_applied)})
                       </span>
-                      {r.receipt_path && (
-                        <button
-                          type="button"
-                          onClick={() => void verCapture(r.receipt_path!)}
-                          className="inline-flex items-center gap-1 font-bold text-zr-blue-light underline"
-                        >
-                          <IconoOjo size={15} />
-                          <span>Ver capture</span>
-                        </button>
-                      )}
+                      <div className="flex items-center gap-3">
+                        {r.status === 'aprobado' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReciboAbierto({
+                                folio: r.receipt_folio || `ZRC-${r.period_month.replace('-', '')}-${r.id.slice(0, 6).toUpperCase()}`,
+                                nombreEstudiante,
+                                cedulaEstudiante,
+                                programa: programaNombre,
+                                fechaPago: r.payment_date,
+                                periodo: r.period_month,
+                                tipoPago: r.payment_type,
+                                concepto: r.concept,
+                                canal: r.payment_channel,
+                                bancoOrigen: r.origin_bank,
+                                referencia: r.reference_number,
+                                montoUsd: r.approved_amount_usd ?? r.reported_amount_usd,
+                                montoVes: r.approved_amount_ves ?? r.reported_amount_ves,
+                                tasaBcv: r.bcv_rate_applied,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-full bg-[#FFE600] px-2.5 py-1 text-[11px] font-black text-[#111111]"
+                          >
+                            <IconoCheck size={13} />
+                            <span>Recibo digital</span>
+                          </button>
+                        )}
+                        {r.receipt_path && (
+                          <button
+                            type="button"
+                            onClick={() => void verCapture(r.receipt_path!)}
+                            className="inline-flex items-center gap-1 font-bold text-zr-blue-light underline"
+                          >
+                            <IconoOjo size={15} />
+                            <span>Ver capture</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                     {r.status === 'rechazado' && r.rejection_reason && (
                       <p className="rounded-lg bg-zr-error/12 px-3 py-2 text-xs text-zr-error">
@@ -1264,6 +1308,7 @@ export default function MisPagosPage() {
           </div>
         </div>
       )}
+      <ReciboDigitalModal datos={reciboAbierto} onClose={() => setReciboAbierto(null)} />
     </div>
   )
 }

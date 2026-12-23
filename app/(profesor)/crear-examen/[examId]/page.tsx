@@ -66,6 +66,7 @@ export default function EditarExamen() {
   const [enfriamiento, setEnfriamiento] = useState<number | ''>(24)
   const [politicaRemedial, setPoliticaRemedial] = useState<PoliticaRemedial>('mejor')
   const [topeRemedial, setTopeRemedial] = useState<number | ''>(80)
+  const [preguntasPorIntento, setPreguntasPorIntento] = useState<number | ''>('')
   // Fusión con Notas (H.33, migración 193): este % es lo que vale en la nota
   // del módulo -- se guarda junto con el resto del examen.
   const [peso, setPeso] = useState<number | ''>(0)
@@ -125,6 +126,7 @@ export default function EditarExamen() {
       setEnfriamiento(examen.cooldown_hours ?? 24)
       setPoliticaRemedial((examen as { retake_policy?: PoliticaRemedial }).retake_policy ?? 'mejor')
       setTopeRemedial((examen as { retake_cap_pct?: number | null }).retake_cap_pct ?? 80)
+      setPreguntasPorIntento(examen.questions_per_attempt ?? '')
       setPeso(examen.weight != null ? Number(examen.weight) : 0)
       // Solo los módulos que dicta (más el del propio examen); si no tiene asignados, todos.
       const suyos = new Set((asig ?? []).map((x) => x.module_id))
@@ -150,7 +152,18 @@ export default function EditarExamen() {
   }, [router, examId])
 
   const puntosAsignados = preguntas.reduce((s, q) => s + q.points, 0)
-  const puntosCuadran = puntosAsignados === puntajeMaximo
+  const esSorteoBanco =
+    preguntasPorIntento !== '' &&
+    Number(preguntasPorIntento) >= 1 &&
+    Number(preguntasPorIntento) < preguntas.length
+  const todasValenIgual =
+    preguntas.length > 0 && preguntas.every((q) => q.points === preguntas[0].points)
+  const puntosEfectivosIntento = esSorteoBanco
+    ? todasValenIgual
+      ? Math.round(preguntas[0].points * Number(preguntasPorIntento) * 100) / 100
+      : -1
+    : puntosAsignados
+  const puntosCuadran = puntosEfectivosIntento === puntajeMaximo
   const sePuedeGuardar = titulo.trim() !== '' && moduloId !== '' && preguntas.length > 0
 
   function agregarPregunta(datos: Omit<Pregunta, 'id'>) {
@@ -253,6 +266,10 @@ export default function EditarExamen() {
         cooldown_hours: enfriamiento === '' ? 24 : enfriamiento,
         retake_policy: politicaRemedial as never,
         retake_cap_pct: (topeRemedial === '' ? null : topeRemedial) as never,
+        questions_per_attempt:
+          preguntasPorIntento === '' || Number(preguntasPorIntento) >= preguntas.length
+            ? null
+            : Math.max(1, Number(preguntasPorIntento)),
         weight: peso === '' ? 0 : peso,
       })
       .eq('id', examId)
@@ -502,19 +519,44 @@ export default function EditarExamen() {
                 Este examen ya es una evaluación en Notas -- no hay que crearla ahí aparte.
               </p>
             </div>
+
+            <div className="sm:col-span-3">
+              <label className="mb-2 block text-sm font-semibold text-zr-text">
+                Preguntas por intento <span className="font-normal text-zr-text-muted">(opcional: banco aleatorio)</span>
+              </label>
+              <input
+                type="number"
+                min={1}
+                value={preguntasPorIntento}
+                onChange={(e) =>
+                  setPreguntasPorIntento(e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))
+                }
+                placeholder="Dejar vacío para mostrar todas las preguntas"
+                className="w-full rounded-lg border border-zr-border bg-zr-bg px-4 py-3.5 text-sm tabular-nums text-zr-text placeholder-zr-text-muted focus:border-zr-blue focus:outline-none"
+              />
+              <p className="mt-1.5 text-xs text-zr-text-muted">
+                Si cargas más preguntas en el banco y eliges cuántas sortear aquí (todas con igual puntaje), cada intento mostrará una selección aleatoria distinta.
+              </p>
+            </div>
           </div>
         </div>
       </Seccion>
 
       {/* 02 — PREGUNTAS */}
       <Seccion numero={2} titulo="Preguntas" delay={200}>
-        <div className={`flex items-center justify-between rounded-lg border px-5 py-4 ${
+        <div className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-5 py-4 ${
           puntosCuadran
             ? 'border-zr-success/30 bg-zr-success/10 text-zr-success'
             : 'border-zr-error/30 bg-zr-error/10 text-zr-error'
         }`}>
-          <p className="text-sm font-bold">Puntos asignados: {puntosAsignados} / {puntajeMaximo}</p>
-          {!puntosCuadran && (
+          <p className="text-sm font-bold">
+            {esSorteoBanco
+              ? `Sorteo activo (${preguntasPorIntento} de ${preguntas.length} preg.): ${
+                  todasValenIgual ? `${puntosEfectivosIntento} / ${puntajeMaximo} pts por intento` : 'ponle el mismo puntaje a todas las preguntas del banco'
+                }`
+              : `Puntos asignados: ${puntosAsignados} / ${puntajeMaximo}`}
+          </p>
+          {!puntosCuadran && !esSorteoBanco && (
             <p className="text-xs font-medium">
               {puntosAsignados < puntajeMaximo ? `Faltan ${puntajeMaximo - puntosAsignados}` : `Sobran ${puntosAsignados - puntajeMaximo}`}
             </p>

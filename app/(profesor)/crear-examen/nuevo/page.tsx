@@ -33,6 +33,7 @@ interface PlantillaExamen {
   peso: number | ''
   politicaRemedial?: PoliticaRemedial
   topeRemedial?: number | ''
+  preguntasPorIntento?: number | ''
   preguntas: Pregunta[]
 }
 
@@ -104,6 +105,7 @@ function NuevoExamenInterno() {
   const [enfriamiento, setEnfriamiento] = useState<number | ''>(24)
   const [politicaRemedial, setPoliticaRemedial] = useState<PoliticaRemedial>('mejor')
   const [topeRemedial, setTopeRemedial] = useState<number | ''>(80)
+  const [preguntasPorIntento, setPreguntasPorIntento] = useState<number | ''>('')
 
   // Fusión con Notas (H.33, pedido del coordinador 7-nov-2026): el examen,
   // al crearse, YA es una evaluación de Notas (migración 193) -- este % es
@@ -154,6 +156,7 @@ function NuevoExamenInterno() {
     setEnfriamiento(d.enfriamiento ?? 24)
     setPoliticaRemedial(d.politicaRemedial ?? 'mejor')
     setTopeRemedial(d.topeRemedial ?? 80)
+    setPreguntasPorIntento(d.preguntasPorIntento ?? '')
     setPeso(d.peso ?? 0)
     setPreguntas((d.preguntas ?? []).map((q, i) => ({ ...q, id: `qtpl${Date.now()}-${i}` })))
     setPlantillasAbierto(false)
@@ -203,7 +206,18 @@ function NuevoExamenInterno() {
   }, [unitId])
 
   const puntosAsignados = preguntas.reduce((s, q) => s + q.points, 0)
-  const puntosCuadran = puntosAsignados === puntajeMaximo
+  const esSorteoBanco =
+    preguntasPorIntento !== '' &&
+    Number(preguntasPorIntento) >= 1 &&
+    Number(preguntasPorIntento) < preguntas.length
+  const todasValenIgual =
+    preguntas.length > 0 && preguntas.every((q) => q.points === preguntas[0].points)
+  const puntosEfectivosIntento = esSorteoBanco
+    ? todasValenIgual
+      ? Math.round(preguntas[0].points * Number(preguntasPorIntento) * 100) / 100
+      : -1
+    : puntosAsignados
+  const puntosCuadran = puntosEfectivosIntento === puntajeMaximo
   const sePuedeGuardar = titulo.trim() !== '' && moduloId !== '' && preguntas.length > 0
 
   // Si deja de cuadrar (se agregó/quitó una pregunta) mientras "Publicar de
@@ -339,6 +353,10 @@ function NuevoExamenInterno() {
         cooldown_hours: enfriamiento === '' ? 24 : enfriamiento,
         retake_policy: politicaRemedial as never,
         retake_cap_pct: (topeRemedial === '' ? null : topeRemedial) as never,
+        questions_per_attempt:
+          preguntasPorIntento === '' || Number(preguntasPorIntento) >= preguntas.length
+            ? null
+            : Math.max(1, Number(preguntasPorIntento)),
         // Si se guarda como borrador, el % no se registra todavía en Notas
         // (0 -- no cuenta para el tope de 100% de nadie más) -- se aplica de
         // verdad recién al publicar (aquí mismo o después, editando).
@@ -387,7 +405,7 @@ function NuevoExamenInterno() {
     // profesor, publicado o en borrador. Si ya había una con el mismo nombre, se actualiza.
     const payloadPlantilla: PlantillaExamen = {
       titulo: titulo.trim(), instrucciones, puntajeMaximo, duracion, tipo, notaMinima, intentos,
-      enfriamiento, peso: pesoNuevo, politicaRemedial, topeRemedial, preguntas,
+      enfriamiento, peso: pesoNuevo, politicaRemedial, topeRemedial, preguntasPorIntento, preguntas,
     }
     const { data: yaPlantilla } = await supabase
       .from('exam_templates' as never)
@@ -721,6 +739,26 @@ function NuevoExamenInterno() {
                 Este examen ya queda registrado como evaluación en Notas -- no hay que volver a crearlo ahí.
               </p>
             </div>
+
+            <div className="sm:col-span-3">
+              <label htmlFor="banco-aleatorio" className="mb-2 block text-sm font-semibold text-zr-text">
+                Preguntas por intento <span className="font-normal text-zr-text-muted">(opcional: banco aleatorio)</span>
+              </label>
+              <input
+                id="banco-aleatorio"
+                type="number"
+                min={1}
+                value={preguntasPorIntento}
+                onChange={(e) =>
+                  setPreguntasPorIntento(e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))
+                }
+                placeholder="Dejar vacío para mostrar todas las preguntas"
+                className="w-full rounded-lg border border-zr-border bg-zr-bg px-4 py-3.5 text-sm tabular-nums text-zr-text placeholder-zr-text-muted focus:border-zr-blue focus:outline-none"
+              />
+              <p className="mt-1.5 text-xs text-zr-text-muted">
+                Si cargas un banco grande (ej. 10 preguntas de 2 pts) y pones aquí 5 (con puntaje máximo 10), a cada estudiante le saldrán 5 preguntas al azar distintas en cada intento.
+              </p>
+            </div>
           </div>
         </div>
       </Seccion>
@@ -730,16 +768,20 @@ function NuevoExamenInterno() {
         {/* Contador permanente. Rojo mientras no cuadre: es el error más común
             al armar un examen y el que impide publicarlo. */}
         <div
-          className={`flex items-center justify-between rounded-lg border px-5 py-4 ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-5 py-4 ${
             puntosCuadran
               ? 'border-zr-success/30 bg-zr-success/10 text-zr-success'
               : 'border-zr-error/30 bg-zr-error/10 text-zr-error'
           }`}
         >
           <p className="text-sm font-bold">
-            Puntos asignados: {puntosAsignados} / {puntajeMaximo}
+            {esSorteoBanco
+              ? `Sorteo activo (${preguntasPorIntento} de ${preguntas.length} preg.): ${
+                  todasValenIgual ? `${puntosEfectivosIntento} / ${puntajeMaximo} pts por intento` : 'ponle el mismo puntaje a todas las preguntas del banco'
+                }`
+              : `Puntos asignados: ${puntosAsignados} / ${puntajeMaximo}`}
           </p>
-          {!puntosCuadran && (
+          {!puntosCuadran && !esSorteoBanco && (
             <p className="text-xs font-medium">
               {puntosAsignados < puntajeMaximo
                 ? `Faltan ${puntajeMaximo - puntosAsignados}`

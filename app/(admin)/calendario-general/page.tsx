@@ -8,6 +8,8 @@ import { BotonVolver } from '@/components/ui/BotonVolver'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { MoverClase } from '@/components/MoverClase'
 import { PlanificacionCortes } from '@/components/PlanificacionCortes'
+import { EditorTramoModal, type TramoEditable } from '@/components/calendario/EditorTramoModal'
+import { esDireccionAcademica } from '@/lib/auth-helpers'
 
 /**
  * Calendario general (parte 1, 20-nov-2026; propuesta en
@@ -96,8 +98,45 @@ export default function CalendarioGeneral() {
   const [arrastrada, setArrastrada] = useState<Clase | null>(null)
   const [sobreDia, setSobreDia] = useState<string | null>(null)
   const [propuesta, setPropuesta] = useState<{ nueva: string; ini: string; fin: string } | null>(null)
+  const [tramoModal, setTramoModal] = useState<TramoEditable | null>(null)
+  const [buscandoTramo, setBuscandoTramo] = useState(false)
   const abrir = (c: Clase) => { setPropuesta(null); setAbierta(c) }
   const cerrar = () => { setPropuesta(null); setAbierta(null) }
+
+  async function abrirEditorTramoDeClase(c: Clase) {
+    setBuscandoTramo(true)
+    const supabase = createClient()
+    const { data: tramo } = await supabase
+      .from('cohort_module_calendar')
+      .select('id, cohort_id, module_id, start_date, end_date, modalidad')
+      .eq('cohort_id', c.cohort_id)
+      .eq('module_id', c.module_id)
+      .lte('start_date', c.fecha)
+      .gte('end_date', c.fecha)
+      .limit(1)
+      .maybeSingle()
+    setBuscandoTramo(false)
+    cerrar()
+    if (tramo) {
+      const t = tramo as { id: string; cohort_id: string; module_id: string; start_date: string; end_date: string; modalidad?: string }
+      setTramoModal({
+        id: t.id,
+        cohort_id: t.cohort_id,
+        cohorte_nombre: c.cohorte,
+        module_id: t.module_id,
+        start_date: t.start_date,
+        end_date: t.end_date,
+        modalidad: t.modalidad === 'virtual' ? 'virtual' : 'presencial',
+      })
+    } else {
+      setTramoModal({
+        cohort_id: c.cohort_id,
+        cohorte_nombre: c.cohorte,
+        module_id: c.module_id,
+        start_date: c.fecha,
+      })
+    }
+  }
 
   const diasSemana = useMemo(() => {
     const lunes = lunesDe(ancla)
@@ -127,8 +166,12 @@ export default function CalendarioGeneral() {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.replace('/login'); return }
-    const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-    setPuedeMover(perfil?.role === 'direccion_academica' || perfil?.role === 'super_admin')
+    const [{ data: perfil }, { data: rolesRows }] = await Promise.all([
+      supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+      supabase.from('profile_roles').select('role').eq('profile_id', user.id),
+    ])
+    const rolesExtra = ((rolesRows ?? []) as { role: string }[]).map((r) => r.role)
+    setPuedeMover(esDireccionAcademica(perfil?.role, rolesExtra))
     // Trimestre/semestre/año: los dibuja PlanificacionCortes con sus propios datos.
     if (vista !== 'semana' && vista !== 'mes') { setCargando(false); return }
     const rango = vista === 'mes' ? diasMes : diasSemana
@@ -237,7 +280,7 @@ export default function CalendarioGeneral() {
           <button onClick={() => setAncla(new Date())} className="min-h-11 shrink-0 rounded-full border border-zr-border px-4 text-xs font-bold text-zr-text">Hoy</button>
         </div>
         {(vista === 'semana' || vista === 'mes') && (
-          <div className="grid grid-cols-2 gap-2 md:flex">
+          <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
             <select value={sede} onChange={(e) => { setSede(e.target.value); setCorte('') }} className="min-h-11 rounded-xl border border-zr-border bg-zr-surface/40 px-3 text-sm text-zr-text">
               <option value="">Todas las sedes</option>
               {sedes.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -246,6 +289,15 @@ export default function CalendarioGeneral() {
               <option value="">Todos los cortes</option>
               {cortes.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
+            {puedeMover && (
+              <button
+                type="button"
+                onClick={() => setTramoModal({ cohort_id: '', start_date: aISO(ancla) })}
+                className="col-span-2 min-h-11 rounded-xl bg-zr-blue px-4 text-xs font-bold text-white shadow-sm hover:bg-zr-blue/90 md:col-span-1"
+              >
+                + Programar módulo
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -400,8 +452,11 @@ export default function CalendarioGeneral() {
                     return (
                       <button
                         key={iso}
-                        onClick={() => { if (delDia.length > 0) setDiaAbierto(iso) }}
-                        className={`flex min-h-[64px] flex-col items-start gap-1 border-b border-r border-zr-border/60 p-1.5 text-left sm:min-h-[88px] ${esDelMes ? '' : 'opacity-40'} ${esHoy ? 'bg-zr-blue/10' : ''}`}
+                        onClick={() => {
+                          if (delDia.length > 0) setDiaAbierto(iso)
+                          else if (puedeMover) setTramoModal({ cohort_id: '', start_date: iso })
+                        }}
+                        className={`flex min-h-[64px] flex-col items-start gap-1 border-b border-r border-zr-border/60 p-1.5 text-left transition-colors sm:min-h-[88px] ${esDelMes ? '' : 'opacity-40'} ${esHoy ? 'bg-zr-blue/10' : ''} ${puedeMover && delDia.length === 0 ? 'hover:bg-white/[0.04]' : ''}`}
                       >
                         <span className={`text-xs font-bold ${esHoy ? 'text-zr-blue' : 'text-zr-text'}`}>{d.getDate()}</span>
                         <span className="hidden w-full flex-col gap-0.5 sm:flex">
@@ -486,9 +541,21 @@ export default function CalendarioGeneral() {
             {abierta.movida && abierta.fecha_original && (
               <p className="text-xs text-zr-text-muted">Movida desde el {deISO(abierta.fecha_original).toLocaleDateString('es-VE', { day: 'numeric', month: 'long' })}.</p>
             )}
-            <button onClick={() => router.push(`/cohortes/${abierta.cohort_id}`)} className="min-h-12 w-full rounded-xl border border-zr-border text-sm font-bold text-zr-text">
-              Abrir la ficha del corte
-            </button>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button onClick={() => router.push(`/cohortes/${abierta.cohort_id}`)} className="min-h-12 w-full rounded-xl border border-zr-border px-3 text-xs font-bold text-zr-text hover:bg-white/5">
+                Abrir ficha del corte
+              </button>
+              {puedeMover && (
+                <button
+                  type="button"
+                  disabled={buscandoTramo}
+                  onClick={() => void abrirEditorTramoDeClase(abierta)}
+                  className="min-h-12 w-full rounded-xl border border-zr-blue/50 bg-zr-blue/15 px-3 text-xs font-bold text-white hover:bg-zr-blue/25 disabled:opacity-50"
+                >
+                  {buscandoTramo ? 'Abriendo…' : 'Estirar / Picar módulo'}
+                </button>
+              )}
+            </div>
             {puedeMover && abierta.fecha >= hoyISO && (
               <MoverClase
                 key={`${abierta.cohort_id}-${abierta.fecha}-${propuesta ? propuesta.nueva + propuesta.ini : ""}`}
@@ -504,6 +571,12 @@ export default function CalendarioGeneral() {
           </div>
         </div>
       )}
+
+      <EditorTramoModal
+        tramo={tramoModal}
+        onClose={() => setTramoModal(null)}
+        onSaved={() => { void cargar() }}
+      />
     </div>
   )
 }

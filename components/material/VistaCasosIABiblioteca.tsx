@@ -232,7 +232,7 @@ export function VistaCasosIABiblioteca({
           <div className="min-w-0 space-y-1">
             <p className="text-sm font-bold text-zr-text">Banco de casos diarios con IA</p>
             <p className="text-xs text-zr-text-muted">
-              La IA arma los casos usando el resumen, competencias y unidades del módulo. Corrobora los que te gusten, apruébalos y asígnales un día. Son retos extra gamificados (no afectan notas).
+              La IA arma los casos usando el resumen, competencias, unidades, guías, presentaciones y bloques de texto cargados en el módulo. Corrobora los que te gusten, apruébalos y asígnales un día. Son retos extra gamificados (no afectan notas).
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">

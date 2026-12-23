@@ -152,28 +152,56 @@ Deno.serve(async (req: Request) => {
         restante -= lote
       }
 
-      const [{ data: comps }, { data: units }] = await Promise.all([
+      const [{ data: comps }, { data: units }, { data: materiales }] = await Promise.all([
         admin.from('module_competencies').select('title, week_number').eq('module_name', modulo.name).order('week_number'),
-        admin.from('units').select('title').eq('module_id', moduleId).order('order_index').limit(12),
+        admin.from('units').select('id, title, description').eq('module_id', moduleId).order('order_index').limit(12),
+        admin
+          .from('content_items')
+          .select('title, type, description, original_name, week_number')
+          .eq('module_id', moduleId)
+          .neq('approval_status', 'rechazado')
+          .order('week_number', { ascending: true, nullsFirst: false })
+          .limit(20),
       ])
+
+      const unitIds = (units ?? []).map((u: { id: string }) => u.id)
+      const { data: tareas } = unitIds.length > 0
+        ? await admin.from('assignments').select('title, instructions').in('unit_id', unitIds).limit(10)
+        : { data: [] as { title: string; instructions?: string | null }[] }
 
       const textoComps = (comps ?? [])
         .map((c: { title: string; week_number?: number | null }) => `- ${c.title}${c.week_number ? ` (sem. ${c.week_number})` : ''}`)
         .join('\n')
-      const textoUnits = (units ?? []).map((u: { title: string }) => `- ${u.title}`).join('\n')
+      const textoUnits = (units ?? [])
+        .map((u: { title: string; description?: string | null }) => `- ${u.title}${u.description ? `: ${u.description.slice(0, 140)}` : ''}`)
+        .join('\n')
+      const textoMateriales = (materiales ?? [])
+        .map((m: { title: string; type: string; description?: string | null; original_name?: string | null; week_number?: number | null }) => {
+          const sem = m.week_number ? ` [Sem ${m.week_number}]` : ''
+          const det = m.description
+            ? `: ${m.description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, m.type === 'texto' ? 500 : 180)}`
+            : ''
+          return `- (${m.type})${sem} ${m.title}${det}`
+        })
+        .join('\n')
+      const textoTareas = (tareas ?? [])
+        .map((t: { title: string; instructions?: string | null }) => `- ${t.title}${t.instructions ? `: ${t.instructions.slice(0, 140)}` : ''}`)
+        .join('\n')
 
       const insertados: string[] = []
 
       for (let t = 0; t < tandas.length; t++) {
         const n = tandas[t]
         const promptBanco = `Eres un instructor senior de mecánica automotriz en Venezuela (ZR Mecademy).
-Genera EXACTAMENTE ${n} casos prácticos de diagnóstico automotriz REALISTAS Y VARIADOS (tanda ${t + 1} de ${tandas.length}) basados en este módulo:
+Genera EXACTAMENTE ${n} casos prácticos de diagnóstico automotriz REALISTAS Y VARIADOS (tanda ${t + 1} de ${tandas.length}) basados en este módulo y su material cargado:
 
 Módulo: ${modulo.name}
 Resumen corto: ${modulo.description ?? 'Sin resumen'}
 Resumen extenso: ${(modulo.resumen_largo ?? '').slice(0, 600)}
 ${textoComps ? `Competencias del módulo:\n${textoComps}` : ''}
 ${textoUnits ? `Unidades del módulo:\n${textoUnits}` : ''}
+${textoMateriales ? `Guías, presentaciones y materiales cargados en el módulo:\n${textoMateriales.slice(0, 2400)}` : ''}
+${textoTareas ? `Tareas prácticas asignadas:\n${textoTareas.slice(0, 800)}` : ''}
 
 Reglas:
 - Español claro de Venezuela (sin jerga rara ni marcas inventadas).

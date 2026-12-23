@@ -3,13 +3,13 @@
 **Rama:** `develop` (`mdavidd1612-hub/zr-app`)  
 **Entorno:** Supabase **Staging** (`iazqmnfekulxjcqelzog`, no tocar Producción)  
 **App de pruebas:** `https://zr-app-git-develop-mt-projects12.vercel.app`  
-**Estado de migraciones (19-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza a `250`) y `255_sistema_pagos_mensualidades_bcv` (tablas de pagos BCV, bucket `comprobantes-pago` y RPCs Cashea) **ya aplicadas en `zr-staging`**. Solo queda pendiente el checklist de secretos VAPID / redeploy en Vercel (Sección 6).
+**Estado de migraciones (22-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` (tablas de pagos BCV, bucket `comprobantes-pago` y RPCs Cashea) **ya están aplicadas en `zr-staging`**. La migración `250` quedó reemplazada por `254` y **no debe aplicarse**. Solo queda pendiente el checklist de secretos VAPID / redeploy en Vercel (Sección 6).
 
 ---
 
-## 1. Migración pendiente por aplicar en Staging
+## 1. Historial de migraciones recientes aplicadas en Staging (251–255)
 
-### `supabase/migrations/250_profesor_crea_evaluaciones_manuales.sql`
+> ✅ **Resuelto:** `250_profesor_crea_evaluaciones_manuales.sql` fue sustituida por **`254_fix_rls_profesor_evaluaciones_manuales.sql`** (ya aplicada en `zr-staging`). No hace falta correr la `250`. Se conservan las notas de referencia abajo para auditoría.
 - **Qué hace:** Agrega una política RLS en `public.manual_exam_definitions` para que el **profesor** pueda crear, editar y gestionar evaluaciones manuales (columnas de la tabla de notas estilo Excel) únicamente en los módulos/cohortes que tiene asignados (`cohort_module_teachers` o `cohorts.teacher_id`). Dirección Académica y `super_admin` mantienen control total.
 - **Por qué hace falta:** Sin esta política, el nuevo botón **`+ Agregar evaluación`** dentro de la tabla de notas del profesor (`/notas/[cohortId]`) será rechazado por RLS al intentar insertar en `manual_exam_definitions`.
 

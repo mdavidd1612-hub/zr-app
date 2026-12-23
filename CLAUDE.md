@@ -63,12 +63,12 @@ Toda función debe mover al menos uno:
 2. **Facilitar flujos** del día a día (F)
 3. **Ayudar al estudiante a aprender mejor**, medible (E)
 
-### 1.2 Estado actual
+### 1.2 Estado actual (actualizado 22-dic-2026)
 
-**Fase 1 extendida en producción con grupo piloto activo (20 estudiantes).**
-- 131 migraciones aplicadas, 7 roles, 13 Edge Functions.
-- Sistema de Notas, Finanzas básica, ZR Coffee en producción.
-- Noviembre 2026 arranca nuevo módulo con el mismo grupo → ventana real para validar lo nuevo.
+**Producción (`main` / `zr-prod`, `v2.05`) y Staging (`develop` / `zr-staging`, `v2.13`) operativos en paralelo.**
+- **250 archivos de migración** en el repo (hasta `255_sistema_pagos_mensualidades_bcv.sql`), **7 roles reales**, **18 Edge Functions**, **95 pantallas (`page.tsx`)** y CI activo en `.github/workflows/ci.yml`.
+- **En Producción (`v2.05`):** Aula Virtual / Unidades completas, visor PDF progresivo anti-OOM + zoom + modo sin conexión real (IndexedDB + `sw.js` v3), control opt-in de descarga (`allow_download`), Comunicados académicos (N.11), Notas fusionadas con exámenes/tareas, Calendario general, Asistencia/Refrigerio QR, ZR Coffee y Finanzas básica.
+- **Adelantado en Staging (`v2.06`–`v2.13`, pendiente de pase a Producción):** **ZR Cash** (pagos BCV actual/histórico, reporte con capture, validación admin y experiencia Cashea por niveles), rediseño del panel del profesor (`/hoy`), tablas de notas multi-resolución, refrigerio para personal/profesores + reportes ZR Coffee, comunicados estilo libro, biblioteca dual con trazabilidad de plantillas, lugares de práctica en salones, competencias por módulo + logros en perfil y prototipo aislado de Casos + Evaluación Práctica (`/practicas`, retenido en Staging por orden del 9-dic-2026).
 
 **Alerta de escalabilidad:** la infraestructura debe sostener múltiples cohortes simultáneas desde ya. No construir pensando en 20 estudiantes; construir pensando en 200.
 
@@ -307,43 +307,41 @@ Convenciones: **Estado** ✅ producción · 🟡 parcial · 🔴 no construido �
 
 > **Nota:** el detalle completo de las ~180 funciones individuales de los 24 épicos está en el documento `25_ROADMAP_MAESTRO_v2_OCT2026.md` que ya tienes. Aquí solo listo el mapa de épicos y las funciones nuevas o modificadas desde esa versión. Si vas a tocar código, lee el `25` para la función específica.
 
-### Mapa de épicos
+### Mapa de épicos (auditado contra código real el 22-dic-2026)
 
-| Épico | Nombre | Estado general | Dónde se trabaja |
-|---|---|---|---|
-| A | Cimientos técnicos | 🟡 | Infraestructura, siempre |
-| B | Identidad, acceso e inscripción | 🟡 (B.5-B.8 nuevos) | Sprint 2 |
-| C | Asistencia y refrigerio (2 QR separados) | ✅ | Mantener |
-| D | Diagnóstico de entrada | ✅ | Mantener |
-| E | Ciclo semanal | 🔴 | Sprint 5 |
-| F | E-Learning / Aula Virtual (del profesor) | 🟡 (construido en staging, ver §8.1) | Sprint 3 y 4 |
-| G | Casos (metodología PBL) | 🔴 | Sprint 5 |
-| H | Evaluaciones (fusionadas con Notas) | 🟡 (ver §8.1) | Sprint 7 |
-| I | Evaluación práctica | 🔴 | Sprint 6 |
-| J | Notas y progreso | 🟡 | Sprint 6 |
-| K | Feedback | ✅ | Mantener |
-| L | Panel del profesor | 🟡 | Sprint 8 |
-| M | Panel admin (operativo diario) | ✅ | Mantener |
-| N | Dirección académica | 🟡 (N.7-N.11 nuevos) | Sprint 1 base, 6 completo |
-| O | Finanzas "cachea" | 🟡 | Sprint 8 |
-| P | ZR Coffee (independiente) | ✅ | Mantener |
-| Q | PWA e instalación | ✅ | Mantener |
-| R | UX e interfaz | 🔴 | Sprint 0 auditoría, 7-10 rediseño |
-| S | Egresados y comunidad | 🔴 | P3 futuro |
-| T | Simulación y microlearning | 🔴 | P3 futuro |
-| U | Medición (8 indicadores) | 🟡 | Sprint 0 base, 4 dashboard |
-| V | Calendario único | 🔴 | Sprint 3 |
-| W | Tutor IA socrático | 🔴 | P3 futuro |
-| X | Dudas mejoradas | 🟡 | Sprint 5 |
+| Épico | Nombre | Prod (`v2.05`) | Staging (`v2.13`) | Qué falta realmente |
+|---|---|---|---|---|
+| A | Cimientos técnicos | ✅ | ✅ (90%) | A.7 2FA/TOTP para admin/dirección/super_admin (Sprint 10) |
+| B | Identidad, acceso e inscripción | ✅ | ✅ (90%) | B.9 validación formal INCES · B.13 firma tablet (P3) |
+| C | Asistencia y refrigerio (2 QR separados) | ✅ | ✅ | Mantener (Staging suma ticket Liquid Glass, personal y visor QR `v2.10`) |
+| D | Diagnóstico de entrada | ✅ | ✅ | Mantener |
+| E | Ciclo semanal (L–V) | 🔴 | 🟡 (25%) | Activar flujo diario L–V, diagnóstica viernes 3 preguntas (E.7) y casos activos |
+| F | E-Learning / Aula Virtual | ✅ | ✅ (95%) | Límite de descargas por cuenta (F.18) · video con marca quemada (P3) |
+| G | Casos (metodología PBL) | 🔴 | 🟡 (50%) | Prototipo en `/practicas` (retenido en Staging); falta habilitar al estudiante (`CASOS_HABILITADO`) |
+| H | Evaluaciones (fusionadas con Notas) | ✅ | ✅ (90%) | UI en constructor para banco aleatorio de N preguntas (H.11/H.12) |
+| I | Evaluación práctica digital | 🔴 | 🟡 (55%) | Prototipo en `/practicas` (retenido en Staging); falta conectar currículo (I.6) e indicadores 5–6 |
+| J | Notas y progreso | ✅ | ✅ (85%) | J.6 "Qué falló y por qué" con guía · J.8 simulador What-If grades |
+| K | Feedback | ✅ | ✅ | Mantener |
+| L | Panel del profesor | 🟡 | 🟡 (80%) | L.2 "Antes de la clase" (diagnóstico del grupo) · compactar sección 04 de `/hoy` |
+| M | Panel admin (operativo diario) | ✅ | ✅ (85%) | Unificar layout `/panel` al estándar de `/hoy` · M.11 carga masiva CSV |
+| N | Dirección académica | ✅ | ✅ (85%) | N.13 historial de cambios por estudiante · N.14 carga masiva CSV · reordenar módulos y planificador automático |
+| O | Finanzas "ZR Cash" (Cashea) | 🟡 (básico) | 🟡 (75%) | Generación automática mensualidades día 1, detector refs duplicadas, saldo a favor, recibo digital, compresión captures, pagos en calendario (O.9) y Odoo (O.10) |
+| P | ZR Coffee (independiente) | ✅ | ✅ | Mantener (Staging suma reportes refrigerios programas/personal `v2.09`) |
+| Q | PWA e instalación | ✅ | ✅ | Offline real IndexedDB + `sw.js` v3 (pulido en `v2.11`) |
+| R | UX e interfaz | 🟡 | 🟡 (80%) | Unificar `/panel` y `/carga-ventas` · auditoría Lighthouse Accessibility ≥ 90 (R.7) |
+| S | Egresados y comunidad | 🔴 | 🔴 | Backlog P3 futuro |
+| T | Simulación y microlearning | 🔴 | 🔴 | Backlog P3 (`ELECTUDE_HABILITADO = false`) |
+| U | Medición (8 indicadores + línea base) | 🟡 | 🟡 (45%) | U.1 línea base práctica · U.3 encuesta motivación 6 ítems · U.4 export Odoo · Indicadores 5, 6 y 7 |
+| V | Calendario único | ✅ | ✅ (85%) | V.8 push recordatorio 24h antes · O.9 integrar fechas de pago |
+| W | Tutor IA socrático | 🔴 | 🔴 | Backlog P3 futuro |
+| X | Dudas mejoradas | 🟡 | 🟡 (70%) | X.7 adjuntar imagen en duda · X.8 alertas de tiempo de respuesta · cerrar `status='respondida'` |
 
-### Totales
+### Totales reales (al 22-dic-2026, sobre 24 épicos)
 
-- **5 épicos ✅** en producción, se mantienen (C, D, K, M, P, Q — 6 en realidad).
-- **7 épicos 🟡** parciales, se extienden en los sprints.
-- **12 épicos 🔴** por construir.
-- **~180 funciones individuales** en total.
-- **~140 funciones** entre P0 y P1 (lo que entra en los sprints).
-- **~40 funciones P2/P3** (backlog).
+- **12 épicos ✅** operativos (A, B, C, D, F, H, J, K, M, N, P, Q, V — algunos con pulidos menores pendientes).
+- **8 épicos 🟡** en desarrollo activo o prototipo (E, G, I, L, O, R, U, X).
+- **3 épicos 🔴** en Backlog P3 futuro (S, T, W) — ninguno bloquea el lanzamiento v1.0.
+- **Brecha clave de despliegue:** Producción está en `v2.05` y Staging en `v2.13` (8 versiones de mejoras acumuladas en `develop` listas para evaluar pase selectivo a Producción).
 
 ### 8.1 Auditoría del 31-oct-2026 — Módulo E-Learning (Aula Virtual) ya construido en staging
 
@@ -1134,12 +1132,16 @@ CADA EVALUACIÓN PRÁCTICA
 
 **10 sprints de 2 semanas** = 20 semanas = ~5 meses.
 
-> **Estado al 18-nov-2026:** los **Sprints 1, 2 y 3 quedan CERRADOS** (el coordinador los probó en pantalla y los dio por finiquitados).
+> **Estado real de los Sprints al 22-dic-2026** (auditoría completa en `docs/reportes/auditoria_plan_maestro_2026-12-22.md`):
 >
-> - **Sprint 1:** flujo vendedor → admin → clave (B.5-B.8), cohortes (N.7), profesores (N.10), salones y horarios (N.9, migr. 216-217).
-> - **Sprint 2:** unidades, PDF, imagen, Word, PowerPoint → PDF (`/api/convertir-pptx`, requiere `CLOUDCONVERT_API_KEY` en Vercel; sin ella se abre en pestaña aparte), apertura por fecha, bloqueo por URL y visor dentro de la app.
-> - **Sprint 3:** calendario (Mes/Lista, flotante, completo del profesor) con hora, profesor y salón; video con seguimiento; YouTube/Drive. Cambio de especificación del coordinador: la marca de agua es solo el logo de la academia (no cédula y nombre).
-> - **Sprint 4 — CERRADO el 18-nov-2026:** indicadores 1-4 y 8 en `/monitoreo`, pantalla de salud para Dirección y super admin, mini chequeo y bloqueo por material obligatorio, y resumen semanal por notificación en vez del correo. Los indicadores 5-7 y el 1 exacto quedan para los Sprints 5 y 6, donde nacen sus datos. **El Sprint 5 (ciclo semanal, casos, duda del jueves) es el siguiente.**
+> - **Sprint 0 (Preparación y línea base):** 🟡 Infraestructura (Staging + CI + auditoría UX) ✅ cerrada, pero **la línea base pedagógica (U.1 prueba práctica común, U.3 encuesta motivación 6 ítems y U.4 export Odoo) sigue 🔴 abierta**.
+> - **Sprints 1, 2, 3 y 4:** ✅ **CERRADOS y en Producción (`v2.00`–`v2.05`)**. Incluyen inscripción vendedor→admin, cohortes/salones/profesores, Aula Virtual completa, visor PDF anti-OOM + offline, calendario general, `/monitoreo` (indicadores 1–4 y 8), mini-chequeo y compuerta por certificación.
+> - **Sprint 5 (Ciclo semanal L–V, Casos, Diagnóstica viernes):** 🔴/🟡 **Pendiente de activar** — existe el prototipo de casos en Staging (`/practicas`, migr. 247/248), pero el ciclo L–V del estudiante, los casos en alumno (`CASOS_HABILITADO = false`) y la diagnóstica corta del viernes (E.7) aún no están activos.
+> - **Sprint 6 (Evaluación práctica digital + Progreso + Currículo):** 🟡 **Parcial en Staging** — existe prototipo de rúbricas/defensa en `/practicas` y competencias por módulo (migr. 253); faltan "Qué falló y por qué" (J.6), What-If grades (J.8), cargar las competencias reales de los 13 módulos y conectar los indicadores 5 y 6.
+> - **Sprint 7 (Exámenes fusionados + Rediseño piloto):** ✅ **90% cerrado** — fusión con Notas, importación Excel/Word, intentos/remedial/apelaciones y rediseño visual ya están hechos; solo falta la UI de banco aleatorio N preguntas (H.11/H.12).
+> - **Sprint 8 (Finanzas ZR Cash + Comunicados + Panel profesor):** 🟡 **Adelantado al ~80% en Staging (`v2.05`–`v2.13`)** — Comunicados N.11 ya está en Producción; ZR Cash (BCV, captures, validación, Cashea) y Panel profesor `/hoy` están en Staging. Faltan: generación automática de mensualidades día 1, detector de referencias duplicadas, saldo a favor, recibo digital, pagos en calendario (O.9) y "Antes de la clase" (L.2).
+> - **Sprint 9 (Dudas completas + Historial + Carga masiva CSV + Rediseño extendido):** 🔴 **Por iniciar** (solo rediseño extendido va ~80%). Faltan: imagen en dudas (X.7), alertas tiempo respuesta (X.8), historial de cambios por estudiante (N.13) y carga masiva CSV (N.14/M.11).
+> - **Sprint 10 (Pulido final + 2FA + INCES + Release v1.0):** 🔴 **Por iniciar** — faltan 2FA TOTP para staff (A.7), límite de descargas por cuenta (F.18), validación formal INCES (B.9) y Lighthouse Accessibility ≥ 90 (R.7).
 **Arranque:** lunes 3 de noviembre de 2026 (próximo lunes).
 **Cierre proyectado:** sábado 21 de marzo de 2027.
 
@@ -1803,7 +1805,7 @@ Checklist técnico que **debe** pasar antes de marcar una tarea como completada:
 - [ ] Funciona en 360px (teléfono real).
 - [ ] Actualizaste el estado en §8 del épico (🔴 → 🟡 → ✅).
 - [ ] Si cambió una dependencia, actualizaste §10.
-- [ ] **Subiste el número de versión** en `lib/version.ts` (`APP_VERSION`, se ve en la barra lateral y en la cinta del entorno de prueba). Regla del coordinador (17-nov-2026): se sube en CADA cambio -- commit, migración, ajuste, prueba que deja algo distinto -- para saber a simple vista que el teléfono o la computadora ya tiene lo último. Versión actual: **2.06**.
+- [ ] **Subiste el número de versión** en `lib/version.ts` (`APP_VERSION`, se ve en la barra lateral y en la cinta del entorno de prueba). Regla del coordinador (17-nov-2026): se sube en CADA cambio -- commit, migración, ajuste, prueba que deja algo distinto -- para saber a simple vista que el teléfono o la computadora ya tiene lo último. Versión actual: **2.13** (Staging `develop`) / **2.05** (Producción `main`).
 - [ ] **Actualizaste este documento (`CLAUDE.md`)** en cada cambio de desarrollo (Agente 1 documenta siempre lo construido; el Agente 2 audita, pule y cierra).
 
 ### 12.5 Al cierre de cada sprint
@@ -2019,6 +2021,7 @@ Cuando el coordinador pide un **"chequeo total"** (o tras un cambio masivo) el *
 | 2026-12-18 | **v2.11 (`develop`, Agente 1.3):** (1) **Sincronización de Staging (`zr-staging`):** aplicadas las migraciones pendientes `251_trazabilidad_plantillas`, `252_lugares_practica_salones` y `253_competencias_modulo` (confirmando `254_fix_rls_profesor_evaluaciones_manuales` activa en lugar de `250` y cron `send-push-cada-5-min` activo); actualizado `docs/INSTRUCCIONES_TECNICO_STAGING.md`; (2) **Corrección de Descarga de Unidades:** refactorizado `lib/offline-unidades.ts` y `components/ui/BotonDescargarUnidad.tsx` para persistir `ArrayBuffer`+`mimeType` en IndexedDB (evitando fallo de `Blob` en iOS Safari/WebKit), aislar errores por archivo con timeout de 45 s sin borrar la copia previa antes de confirmar, evitar guardar unidades vacías `0 MB` y reportar errores reales de red/permisos/espacio; filtrado de ítems no visibles en `app/(app)/unidades/[unitId]/page.tsx`, `timeZone: 'America/Caracas'` en fechas y `try/catch/finally` + fallback `window.location.assign` para descargas `allow_download` en `app/(app)/unidades/[unitId]/material/[itemId]/page.tsx` y `app/(app)/contenido/page.tsx`; (3) **Auditoría responsive/UX:** corregidos desbordes y objetivos táctiles `< 44 px` en `components/ui/ToggleSwitch.tsx`, `components/CompetenciasModuloEditor.tsx`, `components/LogrosCompetencias.tsx` y `components/material/VistaPlantillasBiblioteca.tsx`. | `docs/INSTRUCCIONES_TECNICO_STAGING.md` |
 | 2026-12-19 | **v2.12 (`develop`):** (1) **Migración `255_sistema_pagos_mensualidades_bcv` aplicada en `zr-staging`:** creadas tablas `exchange_rates`, `payment_accounts` (4 cuentas semilla), `student_billing_profiles`, `student_charges`, `payment_reports`, bucket privado `comprobantes-pago` con políticas RLS (resolviendo `Bucket not found` al subir captures) y RPCs `aprobar_reporte_pago`, `rechazar_reporte_pago` (con notificación al estudiante), `activar_plan_cashea_mes` y `cachear_tasa_bcv` (conectada en `/api/bcv`) con soporte multi-rol (`profile_roles`); (2) **Experiencia inmersiva estilo Cashea (`components/pagos/ExperienciaCashea.tsx`):** integrada en `app/(app)/pagos/page.tsx` y `app/(admin)/finanzas/page.tsx` con paleta amarillo `#FFE600` / negro `#111111`, tipografía geométrica redondeada, recibo de cuotas activas, simulador "Línea Cotidiana · 0% interés", Modo Más Cuotas (Nivel 4–6) y activación real de cuotas del mes; (3) **Rediseño integral del Panel y Flujo del Profesor:** nuevo `/hoy` con tarjeta interactiva de clase (botones en 1 clic a Unidades, Cargar Notas, Exámenes y Dudas + lista nominal desplegable de asistencia en vivo), bandeja de pendientes + refrigerio, listado completo de módulos asignados y grilla de 8 herramientas docentes; barra docente actualizada (`Hoy`, `Unidades`, `Notas`, `Exámenes`, `Perfil`), franja contextual permanente en `ContextoDocente.tsx` (`fijarContextoDocente`) y botón directo `Ver entregas / Calificar` en `/crear-examen`; (4) **Optimización multi-resolución de Tablas de Notas y Asistencia (320 px–1440 px):** ancho controlado `w/max-w` con `line-clamp-2` en la columna sticky `Estudiante` para que nombres largos nunca tapen las columnas de notas, buscador instantáneo y selector `Tabla | Por estudiante (Tarjetas)` en `/notas/[cohortId]` y `/notas-academicas/[cohortId]`, más ajustes responsivos en `/notas`, `/notas-academicas`, `/asistencias` y `/finanzas`. Tour actualizado en `lib/tour-pasos.ts`. | `supabase/migrations/255_sistema_pagos_mensualidades_bcv.sql` |
 | 2026-12-20 | **v2.13 (`develop`, ZR Cash):** (1) **Logo clonado y transición fluida `ZR App` → `ZR Cash` (`components/ui/SplashZRCash.tsx`):** clonados los iconos oficiales en alta resolución (`public/icon-zr-cash-192.png` y `public/icon-zr-cash-512.png`, fondo amarillo `#FFE600` y monograma `ZR` negro `#111111`) y creada la animación GPU al entrar a Finanzas/Pagos que replica `SplashZR` mostrando `ZR App` y cambiando fluidamente `App` por `Cash` (`ZR Cash`), conservando intacta la etiqueta de Staging (`EtiquetaEntorno` `z-[260]`) y todo el resto de la app con su paleta azul/navy original; (2) **Botones de acceso a Finanzas / Pagos en Amarillo y Negro:** variante `zrcash` en `BarraLateral`, `BarraFlotante`, `Panel` (`/finanzas`), `Inicio` (`/pagos`) y `AvisoSolvencia`; (3) **Interfaz completa `ZR Cash` (Blanco, Amarillo `#FFE600` y Negro `#111111` estilo Cashea):** aplicado `.zrcash-scope` (`app/globals.css`), `ToggleSwitch` (`variante="zrcash"`), `Select` adaptable en portal y cabeceras/tarjetas unificadas en `app/(admin)/finanzas/page.tsx` y `app/(app)/pagos/page.tsx`. | — |
+| 2026-12-22 | **Auditoría del Plan Maestro y actualización documental (`develop`):** contrastados los 24 épicos y 10 sprints de `CLAUDE.md` contra el código real (250 migraciones hasta la `255`, 18 Edge Functions, 95 pantallas, `v2.13` Staging vs `v2.05` Prod). Actualizados §1.2, §8 (mapa de 24 épicos), §10 (estado real de los 10 sprints) y §12.4 en `CLAUDE.md`, corregida la contradicción de la migración `250` en `docs/INSTRUCCIONES_TECNICO_STAGING.md` y generado el informe ejecutivo de norte estratégico, faltantes y hoja de ruta ordenada. | `docs/reportes/auditoria_plan_maestro_2026-12-22.md`, `CLAUDE.md`, `docs/INSTRUCCIONES_TECNICO_STAGING.md` |
 
 ---
 

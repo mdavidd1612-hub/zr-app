@@ -26,7 +26,12 @@ export function ToggleSwitch<T extends string>({
   className = '',
   variante = 'default',
 }: Props<T>) {
-  const cols = opciones.length === 3 ? 'grid-cols-3' : 'grid-cols-2'
+  const cols =
+    opciones.length === 4
+      ? 'grid-cols-2 sm:grid-cols-4'
+      : opciones.length === 3
+        ? 'grid-cols-3'
+        : 'grid-cols-2'
   const esCash = variante === 'zrcash'
   return (
     <div

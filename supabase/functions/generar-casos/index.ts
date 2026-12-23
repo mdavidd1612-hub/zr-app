@@ -1,21 +1,12 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 /**
- * generar-casos · Fase 0 (docs/16_FASE0_PLAN_PROFESOR.md, ajuste).
- *
- * Genera UN caso (no los 5 de golpe — eso tardaba demasiado y a veces la IA
- * no alcanzaba a responder completo) para un módulo y un día de la semana.
- * Se llama de dos formas:
- *  1. Automática, por el cron diario (fn_generar_caso_del_dia en Postgres):
- *     sábado genera el lunes, lunes genera el martes, y así — el profesor
- *     no tiene que tocar nada. Se identifica con el header
- *     `x-cron-secret` en vez de un token de usuario.
- *  2. Manual, por un profesor/admin autenticado (por si hace falta
- *     regenerar uno a mano).
- *
- * verify_jwt está en false porque el cron no tiene usuario — la
- * autenticación la hace este código: o el secreto del cron, o un JWT válido
- * de personal. Nunca se salta esa validación (regla 2 de AGENTS.md).
+ * generar-casos · Actualizado en v2.15 para soportar DOS modos:
+ *  1. mode = 'banco': genera un lote (5, 10 o 15) de casos técnicos basados en
+ *     el módulo (nombre, resumen corto/largo, competencias y títulos de unidades)
+ *     y los guarda en `practice_cases` como borrador IA listos para que el
+ *     profesor/Dirección los revise, apruebe y programe por día.
+ *  2. Modo clásico (sin mode='banco'): cron diario que genera 1 caso en `ai_cases`.
  */
 
 const corsHeaders = {
@@ -54,19 +45,65 @@ function adminClient() {
 
 const NOMBRE_DIA = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes']
 
+interface CasoBancoIA {
+  title?: string
+  vehicle_context?: string
+  difficulty?: string
+  scenario?: string
+  symptoms?: string[]
+  mc_options?: { key: string; text: string }[]
+  mc_correct_key?: string
+  measure_options?: { key: string; text: string }[]
+  measure_correct_key?: string
+  correct_diagnosis?: string
+  solution_explanation?: string
+  reference_hypothesis?: string
+  reference_measurements?: string
+  reference_reasoning?: string
+}
+
+async function llamarLLM(apiKey: string, prompt: string, maxTokens = 2400): Promise<string | null> {
+  for (let intento = 1; intento <= 2; intento++) {
+    const respuesta = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'meta/llama-3.2-11b-vision-instruct',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.65,
+        max_tokens: maxTokens,
+      }),
+    })
+    if (!respuesta.ok) {
+      console.error(`generar-casos: intento ${intento}, NVIDIA respondió`, respuesta.status, await respuesta.text())
+      continue
+    }
+    const cuerpo = await respuesta.json()
+    const texto = cuerpo.choices?.[0]?.message?.content
+    if (texto) return String(texto)
+  }
+  return null
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
 
   try {
-    const { moduleId, weekday } = await req.json()
-    if (!moduleId || !weekday || weekday < 1 || weekday > 5) {
-      return errorResponse('DATOS_INVALIDOS', 'Falta moduleId o weekday (1-5)')
+    const body = await req.json()
+    const { moduleId, weekday, mode, cantidad, cohortId } = body as {
+      moduleId?: string
+      weekday?: number
+      mode?: string
+      cantidad?: number
+      cohortId?: string | null
     }
 
-    // Autenticación: o es el cron (secreto compartido), o es personal con
-    // sesión válida. Nunca se genera nada sin pasar por una de las dos.
+    if (!moduleId) {
+      return errorResponse('DATOS_INVALIDOS', 'Falta moduleId')
+    }
+
     const cronSecret = req.headers.get('x-cron-secret')
     const esCron = Boolean(cronSecret) && cronSecret === Deno.env.get('CRON_SECRET')
 
@@ -76,19 +113,163 @@ Deno.serve(async (req: Request) => {
       const { data: { user: authUser }, error: authError } = await user.auth.getUser()
       if (authError || !authUser) return errorResponse('NO_AUTORIZADO', 'Token inválido', 403)
 
-      const { data: perfil } = await user.from('profiles').select('role').eq('id', authUser.id).single()
-      if (!['profesor', 'admin', 'super_admin', 'direccion_academica'].includes(perfil?.role ?? '')) {
+      const [{ data: perfil }, { data: rolesExtra }] = await Promise.all([
+        user.from('profiles').select('role').eq('id', authUser.id).single(),
+        user.from('profile_roles').select('role').eq('profile_id', authUser.id),
+      ])
+      const roles = [perfil?.role, ...(rolesExtra ?? []).map((r: { role: string }) => r.role)]
+      if (!roles.some((r) => ['profesor', 'admin', 'super_admin', 'direccion_academica'].includes(r ?? ''))) {
         return errorResponse('NO_AUTORIZADO', 'Solo personal puede generar casos', 403)
       }
       generatedBy = authUser.id
     }
 
     const admin = adminClient()
-    const { data: modulo } = await admin.from('modules').select('name, description').eq('id', moduleId).single()
+    const { data: modulo } = await admin
+      .from('modules')
+      .select('id, name, description, resumen_largo')
+      .eq('id', moduleId)
+      .single()
+
     if (!modulo) return errorResponse('MODULO_NO_ENCONTRADO', 'El módulo no existe')
 
     const apiKey = Deno.env.get('NVIDIA_API_KEY')
-    if (!apiKey) return errorResponse('SIN_CONFIGURAR', 'Falta la clave de NVIDIA en el servidor', 500)
+    if (!apiKey) return errorResponse('SIN_CONFIGURAR', 'Falta la clave NVIDIA_API_KEY en el servidor', 500)
+
+    // =========================================================================
+    // MODO BANCO: Genera lote de casos IA en `practice_cases` (borradores)
+    // =========================================================================
+    if (mode === 'banco') {
+      if (!generatedBy) return errorResponse('NO_AUTORIZADO', 'Se requiere usuario autenticado', 403)
+
+      const totalPedir = Math.min(15, Math.max(1, Number(cantidad) || 5))
+      // Pedimos en tandas de hasta 5 para evitar respuestas truncadas en el LLM
+      const tandas: number[] = []
+      let restante = totalPedir
+      while (restante > 0) {
+        const lote = Math.min(5, restante)
+        tandas.push(lote)
+        restante -= lote
+      }
+
+      const [{ data: comps }, { data: units }] = await Promise.all([
+        admin.from('module_competencies').select('title, week_number').eq('module_name', modulo.name).order('week_number'),
+        admin.from('units').select('title').eq('module_id', moduleId).order('order_index').limit(12),
+      ])
+
+      const textoComps = (comps ?? [])
+        .map((c: { title: string; week_number?: number | null }) => `- ${c.title}${c.week_number ? ` (sem. ${c.week_number})` : ''}`)
+        .join('\n')
+      const textoUnits = (units ?? []).map((u: { title: string }) => `- ${u.title}`).join('\n')
+
+      const insertados: string[] = []
+
+      for (let t = 0; t < tandas.length; t++) {
+        const n = tandas[t]
+        const promptBanco = `Eres un instructor senior de mecánica automotriz en Venezuela (ZR Mecademy).
+Genera EXACTAMENTE ${n} casos prácticos de diagnóstico automotriz REALISTAS Y VARIADOS (tanda ${t + 1} de ${tandas.length}) basados en este módulo:
+
+Módulo: ${modulo.name}
+Resumen corto: ${modulo.description ?? 'Sin resumen'}
+Resumen extenso: ${(modulo.resumen_largo ?? '').slice(0, 600)}
+${textoComps ? `Competencias del módulo:\n${textoComps}` : ''}
+${textoUnits ? `Unidades del módulo:\n${textoUnits}` : ''}
+
+Reglas:
+- Español claro de Venezuela (sin jerga rara ni marcas inventadas).
+- Cada caso debe incentivar a aplicar lo visto en este módulo.
+- Alterna dificultad: "basica", "media", "avanzada".
+- Incluye 4 opciones para diagnóstico principal (mc_options con keys A, B, C, D) y 4 opciones para "¿qué medirías/harías primero?" (measure_options con keys A, B, C, D).
+- Responde EXCLUSIVAMENTE un arreglo JSON válido (sin texto antes ni después):
+[
+  {
+    "title": "Título corto y claro",
+    "vehicle_context": "Ej. Sedán 1.6L MPFI · batería 12.4V",
+    "difficulty": "basica",
+    "scenario": "Escenario realista de 2 a 4 líneas",
+    "symptoms": ["Síntoma 1", "Síntoma 2", "Síntoma 3"],
+    "mc_options": [{"key":"A","text":"..."},{"key":"B","text":"..."},{"key":"C","text":"..."},{"key":"D","text":"..."}],
+    "mc_correct_key": "B",
+    "measure_options": [{"key":"A","text":"..."},{"key":"B","text":"..."},{"key":"C","text":"..."},{"key":"D","text":"..."}],
+    "measure_correct_key": "A",
+    "correct_diagnosis": "Causa raíz concreta",
+    "solution_explanation": "Cómo se solucionó en taller y por qué",
+    "reference_hypothesis": "Hipótesis principal esperada",
+    "reference_measurements": "Secuencia correcta de comprobaciones",
+    "reference_reasoning": "Razonamiento técnico breve"
+  }
+]`
+
+        const crudo = await llamarLLM(apiKey, promptBanco, 2800)
+        if (!crudo) continue
+
+        let lista: CasoBancoIA[] = []
+        try {
+          const match = crudo.match(/\[[\s\S]*\]/)
+          lista = JSON.parse(match ? match[0] : crudo)
+        } catch {
+          console.error('generar-casos banco: JSON inválido en tanda', t + 1)
+          continue
+        }
+
+        if (!Array.isArray(lista)) continue
+
+        const rows = lista
+          .filter((c) => c && c.title && c.scenario && String(c.scenario).trim().length >= 10)
+          .map((c) => {
+            const dif = c.difficulty === 'basica' || c.difficulty === 'avanzada' ? c.difficulty : 'media'
+            return {
+              module_id: moduleId,
+              cohort_id: cohortId || null,
+              kind: 'sintetico',
+              source_type: 'ia',
+              status: 'borrador',
+              difficulty: dif,
+              xp_reward: dif === 'avanzada' ? 40 : dif === 'basica' ? 20 : 25,
+              title: String(c.title).trim().slice(0, 175),
+              vehicle_context: c.vehicle_context ? String(c.vehicle_context).trim() : null,
+              scenario: String(c.scenario).trim(),
+              symptoms: Array.isArray(c.symptoms) ? c.symptoms.map(String).filter(Boolean).slice(0, 6) : [],
+              mc_options: Array.isArray(c.mc_options) ? c.mc_options.slice(0, 4) : [],
+              mc_correct_key: c.mc_correct_key ? String(c.mc_correct_key).toUpperCase().slice(0, 1) : 'A',
+              measure_options: Array.isArray(c.measure_options) ? c.measure_options.slice(0, 4) : [],
+              measure_correct_key: c.measure_correct_key ? String(c.measure_correct_key).toUpperCase().slice(0, 1) : 'A',
+              correct_diagnosis: String(c.correct_diagnosis ?? '').trim(),
+              solution_explanation: String(c.solution_explanation ?? '').trim(),
+              reference_hypothesis: String(c.reference_hypothesis ?? '').trim(),
+              reference_measurements: String(c.reference_measurements ?? '').trim(),
+              reference_reasoning: String(c.reference_reasoning ?? '').trim(),
+              is_prototype: true,
+              created_by: generatedBy,
+            }
+          })
+
+        if (rows.length > 0) {
+          const { data: saved, error: errIns } = await admin
+            .from('practice_cases')
+            .insert(rows)
+            .select('id')
+          if (!errIns && saved) {
+            insertados.push(...saved.map((r: { id: string }) => r.id))
+          } else if (errIns) {
+            console.error('generar-casos banco: error al insertar', errIns.message)
+          }
+        }
+      }
+
+      if (insertados.length === 0) {
+        return errorResponse('IA_NO_DISPONIBLE', 'No se pudieron generar los casos en este momento. Intenta nuevamente.', 502)
+      }
+
+      return okResponse({ ok: true, generados: insertados.length, ids: insertados })
+    }
+
+    // =========================================================================
+    // MODO CLÁSICO (Cron diario -> `ai_cases`)
+    // =========================================================================
+    if (!weekday || weekday < 1 || weekday > 5) {
+      return errorResponse('DATOS_INVALIDOS', 'Falta weekday (1-5)')
+    }
 
     const prompt = `Eres un instructor de mecánica automotriz. Genera UN caso corto de diagnóstico para estudiantes de 15 a 25 años, para el ${NOMBRE_DIA[weekday]}, relacionado con el módulo "${modulo.name}"${modulo.description ? ` (${modulo.description})` : ''}.
 
@@ -100,49 +281,21 @@ Reglas estrictas:
 Responde SOLO con un objeto JSON con esta forma exacta, sin explicación adicional:
 {"titulo": "...", "escenario": "...", "preguntas": [{"pregunta": "...", "opciones": ["...","...","...","..."], "correcta": 0}, {"pregunta": "...", "opciones": ["...","...","...","..."], "correcta": 0}], "reflexion": "...", "referencia": {"que": "...", "porQueNo": ["...","...","..."], "quedaClaro": "..."}}`
 
-    // La IA (capa gratuita de NVIDIA) a veces responde con un HTTP no-ok, o
-    // con un texto que no es JSON válido — no es raro, pasaba antes también,
-    // solo que el profesor lo tapaba con su botón de "reintentar a mano".
-    // Ahora que nadie toca esto (a pedido explícito), el reintento tiene que
-    // vivir aquí: hasta 2 intentos antes de rendirse, para que un tropiezo
-    // puntual de la IA no deje un día entero sin caso hasta el sábado
-    // siguiente.
+    const texto = await llamarLLM(apiKey, prompt, 700)
+    if (!texto) {
+      return errorResponse('IA_NO_DISPONIBLE', 'No se pudo generar el caso ahora mismo', 502)
+    }
+
     let caso: Record<string, unknown> | null = null
-    let ultimoError: { code: string; message: string } | null = null
-
-    for (let intento = 1; intento <= 2 && !caso; intento++) {
-      const respuesta = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'meta/llama-3.2-11b-vision-instruct',
-          messages: [{ role: 'user', content: prompt }],
-          temperature: 0.6,
-          max_tokens: 700,
-        }),
-      })
-
-      if (!respuesta.ok) {
-        const detalle = await respuesta.text()
-        console.error(`generar-casos: intento ${intento}, NVIDIA respondió`, respuesta.status, detalle)
-        ultimoError = { code: 'IA_NO_DISPONIBLE', message: 'No se pudo generar el caso ahora mismo' }
-        continue
-      }
-
-      const cuerpo = await respuesta.json()
-      const texto = cuerpo.choices?.[0]?.message?.content ?? '{}'
-
-      try {
-        const match = texto.match(/\{[\s\S]*\}/)
-        caso = JSON.parse(match ? match[0] : texto)
-      } catch {
-        console.error(`generar-casos: intento ${intento}, no se pudo parsear la respuesta de la IA`, texto)
-        ultimoError = { code: 'IA_RESPUESTA_INVALIDA', message: 'La IA no devolvió un formato válido' }
-      }
+    try {
+      const match = texto.match(/\{[\s\S]*\}/)
+      caso = JSON.parse(match ? match[0] : texto)
+    } catch {
+      return errorResponse('IA_RESPUESTA_INVALIDA', 'La IA no devolvió un formato válido', 502)
     }
 
     if (!caso) {
-      return errorResponse(ultimoError?.code ?? 'IA_NO_DISPONIBLE', ultimoError?.message ?? 'No se pudo generar el caso ahora mismo', 502)
+      return errorResponse('IA_NO_DISPONIBLE', 'No se pudo generar el caso ahora mismo', 502)
     }
 
     const { error: guardarError } = await admin.from('ai_cases').upsert({

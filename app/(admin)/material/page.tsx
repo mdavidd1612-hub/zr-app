@@ -10,6 +10,7 @@ import { BotonVolver } from '@/components/ui/BotonVolver'
 import { BotonAyudaFuncion } from '@/components/ui/BotonAyudaFuncion'
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch'
 import { VistaPlantillasBiblioteca } from '@/components/material/VistaPlantillasBiblioteca'
+import { VistaCasosIABiblioteca } from '@/components/material/VistaCasosIABiblioteca'
 import { IconoDocumento, IconoAviso } from '@/components/ui/Iconos'
 import { esDireccionAcademica } from '@/lib/auth-helpers'
 import { ordenarCohortesPorPrioridad } from '@/lib/cohortes'
@@ -69,7 +70,7 @@ export default function MaterialAdmin() {
   // Revisar antes de aprobar (19-nov-2026, propuesta D): se ve dentro de la app,
   // sin tener que descargarlo.
   const [viendo, setViendo] = useState<Material | null>(null)
-  const [vistaBib, setVistaBib] = useState<'materiales' | 'plantillas' | 'examenes'>('materiales')
+  const [vistaBib, setVistaBib] = useState<'materiales' | 'plantillas' | 'examenes' | 'casos'>('materiales')
   const router = useRouter()
   const [rol, setRol] = useState<UserRole | null>(null)
   const [pendientes, setPendientes] = useState<Material[]>([])
@@ -137,9 +138,13 @@ export default function MaterialAdmin() {
       // Dirección Académica y super_admin -- administración normal ya no
       // entra, ni siquiera de solo lectura. Redirige a quien llegue por URL
       // directa sin tener el enlace en su menú.
-      if (!esDireccionAcademica(perfil?.role as UserRole | undefined)) {
+      const esProf = perfil?.role === 'profesor'
+      if (!esDireccionAcademica(perfil?.role as UserRole | undefined) && !esProf) {
         router.replace('/panel')
         return
+      }
+      if (esProf) {
+        setVistaBib('casos')
       }
 
       const [{ data: pend }, { data: cohs }] = await Promise.all([
@@ -807,16 +812,26 @@ export default function MaterialAdmin() {
       />
 
       <ToggleSwitch
-        opciones={[
-          { id: 'materiales', label: 'Materiales' },
-          { id: 'plantillas', label: 'Plantillas' },
-          { id: 'examenes', label: 'Exámenes virtuales' },
-        ]}
+        opciones={
+          rol === 'profesor'
+            ? [{ id: 'casos', label: 'Casos IA del módulo' }]
+            : [
+                { id: 'materiales', label: 'Materiales' },
+                { id: 'plantillas', label: 'Plantillas' },
+                { id: 'examenes', label: 'Exámenes' },
+                { id: 'casos', label: 'Casos IA' },
+              ]
+        }
         valor={vistaBib}
         onChange={setVistaBib}
       />
 
-      {vistaBib === 'plantillas' ? (
+      {vistaBib === 'casos' ? (
+        <VistaCasosIABiblioteca
+          modulos={modulosPrograma}
+          cohortIdFijo={programaId || null}
+        />
+      ) : vistaBib === 'plantillas' ? (
         <VistaPlantillasBiblioteca />
       ) : vistaBib === 'examenes' ? (
         <VistaExamenesBiblioteca modulos={modulosPrograma} />

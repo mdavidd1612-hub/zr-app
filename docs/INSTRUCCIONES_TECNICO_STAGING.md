@@ -3,7 +3,7 @@
 **Rama:** `develop` (`mdavidd1612-hub/zr-app`)  
 **Entorno:** Supabase **Staging** (`iazqmnfekulxjcqelzog`, no tocar Producción)  
 **App de pruebas:** `https://zr-app-git-develop-mt-projects12.vercel.app`  
-**Estado de migraciones (22-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` **ya están aplicadas en `zr-staging`**. 🆕 **Pendiente por aplicar en `zr-staging` (`v2.14`):** **`256_cierre_zrcash_academia_calendario_permisos.sql`** (Ver Sección 7 abajo). La migración `250` quedó reemplazada por `254` y **no debe aplicarse**.
+**Estado de migraciones (23-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` **ya están aplicadas en `zr-staging`**. 🆕 **Pendientes por aplicar en `zr-staging`:** **`256_cierre_zrcash_academia_calendario_permisos.sql`** (`v2.14`) y **`257_casos_ia_banco_gamificacion_rubrica_rapida.sql`** (`v2.15`, más redesplegar Edge Function `generar-casos`). La migración `250` quedó reemplazada por `254` y **no debe aplicarse**.
 
 ---
 
@@ -135,3 +135,12 @@ El código cliente (`lib/push-subscribe.ts`), la Edge Function (`supabase/functi
 
 - **Cómo aplicarla en Supabase Staging (`iazqmnfekulxjcqelzog`):**
   - Ejecutar `supabase db push` (verificando que esté enlazado a `zr-staging`) **o** pegar y correr el contenido íntegro de `supabase/migrations/256_cierre_zrcash_academia_calendario_permisos.sql` en el **SQL Editor** de Supabase Staging.
+
+---
+
+## 8. Migración 257 + Edge Function `generar-casos` (`v2.15`)
+
+**Archivo:** `supabase/migrations/257_casos_ia_banco_gamificacion_rubrica_rapida.sql`
+
+- **Qué hace:** Banco de casos IA por lotes en `practice_cases` (opción múltiple de diagnóstico, medición inicial, dificultad, XP, fecha programada), tabla `student_case_gamification` (XP, racha diaria, insignias), RPCs `fn_responder_caso_diario`, `fn_ranking_casos_cohorte` y `fn_evaluar_equipo_practica` (evaluación rápida por equipo 2–6 estudiantes reutilizando el cálculo 70/30).
+- **Edge Function a redesplegar en Staging:** `supabase functions deploy generar-casos --no-verify-jwt` (ahora soporta `mode: 'banco'` con lotes de 5/10/15 casos basados en resumen, competencias y unidades del módulo).

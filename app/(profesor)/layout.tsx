@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { CASOS_HABILITADO, PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
+import { CASOS_HABILITADO, PROTOTIPO_PRACTICAS_HABILITADO, PROTOTIPO_SOLICITUDES_HABILITADO } from '@/lib/flags'
 import { Marco } from '@/components/ui/Marco'
 import { BannerSimulacion } from '@/components/ui/BannerSimulacion'
 import { Tour } from '@/components/ui/Tour'
@@ -13,7 +13,7 @@ import { PASOS_POR_ROL, PASOS_DIRECCION_UNIDADES, SIN_PASOS_DE_TOUR } from '@/li
 import { leerVistaRecorridoCookie } from '@/lib/vista-recorrido'
 import { NAV_DIRECCION, NAV_SUPER, TODAS_DIRECCION, TODAS_SUPER } from '@/lib/nav-direccion'
 import {
-  IconoPanel, IconoCalendario, IconoProgreso, IconoBirrete, IconoPerfil, IconoExamen, IconoDuda, IconoCalificar, IconoTaza, IconoComunicado, IconoNotas, IconoLapiz,
+  IconoPanel, IconoCalendario, IconoProgreso, IconoBirrete, IconoPerfil, IconoExamen, IconoDuda, IconoCalificar, IconoTaza, IconoComunicado, IconoNotas, IconoLapiz, IconoDocumento,
 } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
@@ -27,7 +27,7 @@ import type { UserRole } from '@/lib/types'
  */
 
 const NAV_BASE: { href: string; label: string; Icono: typeof IconoPanel; tambienEn?: string[] }[] = [
-  { href: '/hoy',              label: 'Hoy',      Icono: IconoPanel,   tambienEn: ['/comunicados', '/refrigerio'] },
+  { href: '/hoy',              label: 'Hoy',      Icono: IconoPanel,   tambienEn: ['/comunicados', '/refrigerio', ...(PROTOTIPO_SOLICITUDES_HABILITADO ? ['/solicitudes'] : [])] },
   { href: '/unidades-docente', label: 'Unidades', Icono: IconoBirrete, tambienEn: ['/dudas-docente', '/feedback-modulo-docente', '/temario-docente', ...(PROTOTIPO_PRACTICAS_HABILITADO ? ['/practicas'] : [])] },
   { href: '/notas-docente',    label: 'Notas',    Icono: IconoNotas,   tambienEn: ['/notas', '/evaluaciones'] },
   { href: '/crear-examen',     label: 'Exámenes', Icono: IconoExamen,  tambienEn: ['/calificar', '/rehabilitaciones'] },
@@ -44,6 +44,7 @@ const TODAS_PROFESOR = [
   { href: '/hoy',                     label: 'Hoy (Panel)',          Icono: IconoPanel,      grupo: 'General' },
   { href: '/calendario-docente',      label: 'Agenda de clases',     Icono: IconoCalendario, grupo: 'General' },
   { href: '/comunicados',             label: 'Comunicados',          Icono: IconoComunicado, grupo: 'General' },
+  ...(PROTOTIPO_SOLICITUDES_HABILITADO ? [{ href: '/solicitudes', label: 'Solicitudes (prototipo)', Icono: IconoDocumento, grupo: 'General' }] : []),
   { href: '/refrigerio',              label: 'Mi refrigerio',        Icono: IconoTaza,       grupo: 'General' },
   { href: '/unidades-docente',        label: 'Unidades (Aula)',      Icono: IconoBirrete,    grupo: 'Docencia', tambienEn: ['/unidades-docente'] },
   { href: '/notas-docente',           label: 'Cargar notas',         Icono: IconoNotas,      grupo: 'Docencia', tambienEn: ['/notas'] },

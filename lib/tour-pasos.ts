@@ -1,4 +1,4 @@
-import { PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
+import { PROTOTIPO_PRACTICAS_HABILITADO, PROTOTIPO_SOLICITUDES_HABILITADO } from '@/lib/flags'
 import type { UserRole } from '@/lib/types'
 
 /**
@@ -334,6 +334,11 @@ const PROFESOR: PasoTour[] = [
     titulo: 'Prácticas y evaluación digital',
     texto: 'Espacio de prototipado para crear casos sintéticos, documentar el caso real del taller del día y evaluar con checklist observable (70 %) más defensa técnica (30 %).',
   }] : []),
+  ...(PROTOTIPO_SOLICITUDES_HABILITADO ? [{
+    id: 'profesor-solicitudes-prototipo', ruta: '/solicitudes', targetId: 'tour-solicitudes-header',
+    titulo: 'Solicitudes internas (prototipo)',
+    texto: 'Canal formal para enviar solicitudes a otras coordinaciones o pedir mejoras y cambios en ZR App, con seguimiento de estado e historial.',
+  }] : []),
   ...NOVEDADES_PROFESOR,
 ]
 
@@ -374,6 +379,11 @@ const ADMIN: PasoTour[] = [
   { id: 'admin-finanzas-bcv-captures', ruta: '/finanzas', targetId: null,
     titulo: 'Finanzas, captures BCV y niveles Cashea',
     texto: 'Valida captures de pago con conversión automática a tasa BCV de la fecha exacta del pago, registra abonos directos y gestiona la solvencia y niveles de puntualidad.' },
+  ...(PROTOTIPO_SOLICITUDES_HABILITADO ? [{
+    id: 'admin-solicitudes-prototipo', ruta: '/solicitudes', targetId: 'tour-solicitudes-header',
+    titulo: 'Solicitudes internas (prototipo)',
+    texto: 'Buzón formal entre coordinaciones y para registrar pedidos de mejoras o cambios de ZR App sin perderlos en WhatsApp.',
+  }] : []),
 ]
 
 const VENDEDOR: PasoTour[] = [

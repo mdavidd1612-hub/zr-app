@@ -11,7 +11,8 @@ import { BannerSimulacion } from '@/components/ui/BannerSimulacion'
 import { Tour } from '@/components/ui/Tour'
 import { useTour } from '@/lib/useTour'
 import { PASOS_POR_ROL } from '@/lib/tour-pasos'
-import { IconoEstudiantes, IconoNotas, IconoPanel, IconoPerfil, IconoTaza } from '@/components/ui/Iconos'
+import { PROTOTIPO_SOLICITUDES_HABILITADO } from '@/lib/flags'
+import { IconoEstudiantes, IconoNotas, IconoPanel, IconoPerfil, IconoTaza, IconoDocumento } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
 // El rol Vendedor solo inscribe estudiantes al cobrar — nunca ve notas,
@@ -31,6 +32,7 @@ const TODAS_VENDEDOR: ItemBarra[] = [
   { ...NAV[1], grupo: 'Ventas' },
   { ...NAV[2], grupo: 'Ventas' },
   { href: '/refrigerio', label: 'Mi refrigerio', Icono: IconoTaza, grupo: 'General' },
+  ...(PROTOTIPO_SOLICITUDES_HABILITADO ? [{ href: '/solicitudes', label: 'Solicitudes (prototipo)', Icono: IconoDocumento, grupo: 'General' }] : []),
   { ...NAV[3], grupo: 'Cuenta' },
 ]
 

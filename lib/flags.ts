@@ -24,3 +24,8 @@ export const ELECTUDE_HABILITADO = false
 // super_admin en /practicas; no altera el flujo del estudiante (CASOS_HABILITADO
 // sigue en false).
 export const PROTOTIPO_PRACTICAS_HABILITADO = true
+
+// Prototipo de Centro de Solicitudes Internas (migración 260, solo en develop):
+// canal formal entre coordinaciones/roles y para pedir cambios o mejoras de
+// ZR App. Solo visible para personal; nunca para estudiantes.
+export const PROTOTIPO_SOLICITUDES_HABILITADO = true

@@ -1,5 +1,5 @@
 import { type ItemBarra } from '@/components/ui/BarraFlotante'
-import { PROTOTIPO_PRACTICAS_HABILITADO } from '@/lib/flags'
+import { PROTOTIPO_PRACTICAS_HABILITADO, PROTOTIPO_SOLICITUDES_HABILITADO } from '@/lib/flags'
 import {
   IconoPanel, IconoEstudiantes, IconoPerfil, IconoNotas, IconoPersonal, IconoExamen,
   IconoDocumento, IconoCalendario, IconoCarnet, IconoProgreso, IconoDuda, IconoCalificar, IconoBirrete, IconoLibro, IconoFinanzas, IconoComunicado, IconoMonitoreo, IconoSalon, IconoAjustes, IconoTaza,
@@ -30,7 +30,7 @@ import {
  */
 
 export const NAV: ItemBarra[] = [
-  { href: '/panel',        label: 'Panel',      Icono: IconoPanel, tambienEn: ['/comunicados'] },
+  { href: '/panel',        label: 'Panel',      Icono: IconoPanel, tambienEn: ['/comunicados', ...(PROTOTIPO_SOLICITUDES_HABILITADO ? ['/solicitudes'] : [])] },
   { href: '/asistencias',  label: 'Asistencia', Icono: IconoCalendario },
   { href: '/qr',           label: 'QR',         Icono: IconoCarnet },
   { href: '/perfil-admin', label: 'Perfil',     Icono: IconoPerfil },
@@ -64,12 +64,14 @@ export const NAV_SUPER: ItemBarra[] = [
 const FINANZAS: ItemBarra = { href: '/finanzas', label: 'Finanzas', Icono: IconoFinanzas, grupo: 'Administración', variante: 'zrcash' }
 const REFRIGERIOS_STATS: ItemBarra = { href: '/zr-coffee/refrigerios', label: 'Refrigerios (stats)', Icono: IconoTaza, grupo: 'Administración' }
 const COMUNICADOS: ItemBarra = { href: '/comunicados', label: 'Comunicados', Icono: IconoComunicado, grupo: 'Dirección académica' }
+const SOLICITUDES: ItemBarra = { href: '/solicitudes', label: 'Solicitudes (prototipo)', Icono: IconoDocumento, grupo: 'General' }
 const MI_REFRIGERIO: ItemBarra = { href: '/refrigerio', label: 'Mi refrigerio', Icono: IconoTaza, grupo: 'General' }
 const PRACTICAS: ItemBarra = { href: '/practicas', label: 'Prácticas (prototipo)', Icono: IconoCalificar, grupo: 'Académico' }
 
 export const TODAS: ItemBarra[] = [
   { ...NAV[0], grupo: 'General' },
   { href: '/comunicados',     label: 'Comunicados',     Icono: IconoComunicado,  grupo: 'General' },
+  ...(PROTOTIPO_SOLICITUDES_HABILITADO ? [SOLICITUDES] : []),
   MI_REFRIGERIO,
   { href: '/inscribir',       label: 'Inscribir',       Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { href: '/estudiantes',     label: 'Estudiantes',     Icono: IconoEstudiantes, grupo: 'Estudiantes' },
@@ -85,6 +87,7 @@ export const TODAS: ItemBarra[] = [
 /** Barra lateral completa (PC) para Dirección Académica. */
 export const TODAS_DIRECCION: ItemBarra[] = [
   TODAS[0],
+  ...(PROTOTIPO_SOLICITUDES_HABILITADO ? [SOLICITUDES] : []),
   MI_REFRIGERIO,
   { href: '/estudiantes',          label: 'Estudiantes',  Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { ...NAV[1], grupo: 'Clase de hoy' },
@@ -108,6 +111,7 @@ export const TODAS_DIRECCION: ItemBarra[] = [
 /** Barra lateral completa (PC) para super_admin. */
 export const TODAS_SUPER: ItemBarra[] = [
   TODAS[0],
+  ...(PROTOTIPO_SOLICITUDES_HABILITADO ? [SOLICITUDES] : []),
   MI_REFRIGERIO,
   { href: '/inscribir',   label: 'Inscribir',   Icono: IconoEstudiantes, grupo: 'Estudiantes' },
   { href: '/estudiantes', label: 'Estudiantes', Icono: IconoEstudiantes, grupo: 'Estudiantes' },

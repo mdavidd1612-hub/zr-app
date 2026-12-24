@@ -1,111 +1,72 @@
 # ZR App — Plataforma académica de ZR Mecademy
 
-Aplicación web instalable (PWA) para la gestión académica de una academia técnica de mecánica
-automotriz. Clases sabatinas, ~100 estudiantes activos de 15 a 25 años.
-
-**Entrega de Fase 1: sábado 5 de septiembre de 2026.**
+Aplicación web instalable (PWA) para la gestión académica, operativa y financiera de ZR Mecademy.
 
 ---
 
-## ⚡ Empieza aquí
+## Empieza aquí (documentación estándar)
 
-| Si eres… | Lee esto primero |
+| Si necesitas… | Lee esto |
 |---|---|
-| **Desarrollador** que entra al proyecto | [`COLABORACION.md`](COLABORACION.md) §3 — lista del primer día |
-| **Agente de código** (Claude, Cursor, Copilot) | [`AGENTS.md`](AGENTS.md) — **completo, antes de escribir una línea** |
-| Alguien que quiere entender **por qué** el proyecto es así | [`docs/08_AUDITORIA_TECNICA_Y_VIABILIDAD.md`](docs/08_AUDITORIA_TECNICA_Y_VIABILIDAD.md) |
+| **Relevo rápido entre sesiones** (qué versión va, qué sigue) | [`PROGRESO.md`](PROGRESO.md) *(leer siempre primero)* |
+| **Fuente de verdad completa** (reglas, 24 épicos, 10 sprints, historial) | [`CLAUDE.md`](CLAUDE.md) |
+| **Instrucciones de despliegue y migraciones en Staging** | [`docs/INSTRUCCIONES_TECNICO_STAGING.md`](docs/INSTRUCCIONES_TECNICO_STAGING.md) |
+| **Mapa ordenado de toda la documentación** | [`docs/INDICE.md`](docs/INDICE.md) |
+| **Flujo de trabajo en equipo y pruebas** | [`COLABORACION.md`](COLABORACION.md) · [`TESTING.md`](TESTING.md) |
 
 ---
 
-## Estructura
+## Ramas y entornos
+
+| Rama | Entorno | Base de datos | Regla |
+|---|---|---|---|
+| `develop` | **Staging** (`zr-app-git-develop-mt-projects12.vercel.app`) | `zr-staging` (`iazqmnfekulxjcqelzog`) | Todo desarrollo y pruebas nuevas van aquí. |
+| `main` | **Producción** | `zr-prod` | **Nunca** tocar ni mergear sin autorización explícita de dirección. |
+
+---
+
+## Estructura del repositorio
 
 ```
-├── AGENTS.md · CLAUDE.md    Reglas absolutas y orden de trabajo
-├── COLABORACION.md          Cómo trabajamos juntos
-│
-├── spec/                    LA ESPECIFICACIÓN — es la verdad
-│   ├── 01_SETUP.md          Comandos exactos para montar el entorno
-│   ├── 02_CONTRATOS.md      Tipos y formas de datos
-│   ├── 03_EDGE_FUNCTIONS.md Cada función con su entrada y salida
-│   ├── 04_PANTALLAS.md      Cada ruta con sus campos y estados
-│   ├── 05_PRUEBAS.md        Qué probar y cómo
-│   └── 06_IDENTIDAD_VISUAL.md  Colores, tipografía, voz y tono
-│
+├── PROGRESO.md              Relevo rápido (<100 líneas) — punto de entrada
+├── CLAUDE.md                Plan maestro, reglas técnicas y arquitectura
+├── AGENTS.md                Redirección a CLAUDE.md
+├── COLABORACION.md          Normas de trabajo compartido
+├── TESTING.md               Guía de pruebas
+├── app/                     Rutas Next.js App Router por rol
+├── components/              Componentes compartidos
+├── lib/                     Utilidades, clientes Supabase, tour y validadores
 ├── supabase/
-│   ├── migrations/          14 archivos SQL · COPIAR TAL CUAL, NO EDITAR
-│   └── seed/                Datos de prueba
-│
-├── tareas/                  6 sprints con tareas atómicas T-001 … T-515
-├── marca/                   Logos y referencia visual oficial
-└── docs/                    Contexto de negocio, auditoría y decisiones
+│   ├── migrations/          Migraciones SQL inmutables (nunca editar una aplicada)
+│   └── functions/           Edge Functions
+├── spec/                    Contratos y especificaciones técnicas
+└── docs/
+    ├── INDICE.md            Índice maestro de documentación
+    ├── reportes/            Auditorías, chequeos y planes de pase a producción
+    ├── archivo/             Documentos históricos superados (no usar como fuente)
+    └── fuentes/             PDFs y documentos originales de negocio
 ```
 
 **Jerarquía cuando dos archivos se contradicen:**
-`supabase/migrations/*.sql` › `spec/` › `docs/`
-
-⚠️ `docs/01_` y `docs/04_` están **superados** — describen un stack y un esquema que ya no se
-usan. Llevan el aviso al inicio.
+`supabase/migrations/*.sql` › `PROGRESO.md` / `CLAUDE.md` › `spec/` › `docs/`
 
 ---
 
-## Stack
+## Stack y comandos
 
-Next.js (App Router) + TypeScript · Supabase (Postgres, Auth, Storage, Edge Functions) ·
-Tailwind · PWA instalable · Vercel
-
-**No se usa:** FlutterFlow, Retool, n8n, Firebase ni ningún ORM.
-
----
-
-## Arrancar en local
-
-```bash
-npm install && supabase start && supabase db reset && npm run dev
-```
-
-Detalle completo, requisitos previos y variables de entorno en [`spec/01_SETUP.md`](spec/01_SETUP.md).
-
-Verificación de que quedó bien: **13 módulos, 12 estudiantes, 4 menores, 2 bloqueados.**
+- **Stack:** Next.js (App Router) + TypeScript · Supabase (Postgres, RLS, Auth, Storage, Edge Functions) · Tailwind CSS · PWA · Vercel.
+- **Comandos útiles:**
+  - `npm run dev` — servidor local
+  - `npm run typecheck` — verificación de tipos TypeScript
+  - `npm run build` — build de producción
+  - `npm test` — pruebas unitarias / RLS
 
 ---
 
-## Antes de cada Pull Request
+## Reglas no negociables
 
-```bash
-npm run verify
-```
-
-Ejecuta comprobación de tipos, linter, pruebas y **pruebas de acceso cruzado**. Estas últimas
-verifican que un estudiante no puede leer los datos de otro. **Si fallan, no se publica** —
-la base contiene datos personales de menores de edad y eso lo regula la LOPNNA.
-
----
-
-## Reglas que no se rompen
-
-1. Nadie sube directo a `main`. Todo pasa por Pull Request.
-2. Nadie despliega en viernes.
-3. Nadie edita una migración ya aplicada; se crea una nueva.
-4. Ninguna tabla se crea sin RLS y sin su prueba de acceso cruzado.
-5. Ningún número de negocio va escrito en el código: vive en `system_config`.
-6. Las claves nunca se comparten por chat.
-
-Las diez reglas completas están en [`AGENTS.md`](AGENTS.md) §2.
-
----
-
-## Recursos que no viven en el repositorio
-
-| Qué | Dónde |
-|---|---|
-| Claves de Supabase, Vercel y GitHub | Gestor de contraseñas compartido (Bitwarden) |
-| Manual de identidad completo (PDF, 23 MB) | `C:\Proyectos\Marcas\ZR Mecademy\IdentidadZRMecademy2025\` |
-| Fuentes de Illustrator y Photoshop | Misma carpeta |
-
-En `marca/referencia/` están las tres páginas del manual que de verdad se consultan: paleta,
-tipografías y usos del logo.
-
----
-
-*Repositorio privado. Contiene datos y documentación interna de ZR Mecademy.*
-// Force rebuild
+1. Todo trabajo nuevo va en `develop` (`zr-staging`); nunca directo a `main` (`zr-prod`).
+2. Nunca se edita una migración ya aplicada; siempre se crea la siguiente numerada.
+3. Toda tabla nueva lleva **RLS activo** desde su creación.
+4. Toda función o pantalla nueva visible para un rol agrega su paso al Tour en `lib/tour-pasos.ts`.
+5. Nunca leer, mostrar ni subir `.env*`, `.secrets/`, claves o contraseñas.

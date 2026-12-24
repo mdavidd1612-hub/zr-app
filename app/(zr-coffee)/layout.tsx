@@ -11,7 +11,8 @@ import { BannerSimulacion } from '@/components/ui/BannerSimulacion'
 import { Tour } from '@/components/ui/Tour'
 import { useTour } from '@/lib/useTour'
 import { PASOS_POR_ROL } from '@/lib/tour-pasos'
-import { IconoTaza, IconoPerfil, IconoCalendario, IconoCarnet } from '@/components/ui/Iconos'
+import { PROTOTIPO_SOLICITUDES_HABILITADO } from '@/lib/flags'
+import { IconoTaza, IconoPerfil, IconoCalendario, IconoCarnet, IconoDocumento } from '@/components/ui/Iconos'
 import type { UserRole } from '@/lib/types'
 
 // ZR Coffee (migración 095, pedido explícito del coordinador): dejó de ser
@@ -20,10 +21,11 @@ import type { UserRole } from '@/lib/types'
 // rutas -- mismo patrón que (vendedor). Cecilia entra como `admin` o como
 // `zr_coffee` y cambia entre los dos desde su perfil (CambiarRol.tsx).
 const NAV: ItemBarra[] = [
-  { href: '/zr-coffee',            label: 'ZR Coffee',    Icono: IconoTaza, tambienEn: ['/zr-coffee/refrigerio'] },
+  { href: '/zr-coffee',            label: 'ZR Coffee',    Icono: IconoTaza, tambienEn: ['/zr-coffee/refrigerio', ...(PROTOTIPO_SOLICITUDES_HABILITADO ? ['/solicitudes'] : [])] },
   { href: '/zr-coffee/refrigerios', label: 'Reportes', Icono: IconoCalendario },
   { href: '/refrigerio',           label: 'Mi refrigerio', Icono: IconoCarnet },
   { href: '/perfil-zr-coffee',     label: 'Perfil',       Icono: IconoPerfil },
+  ...(PROTOTIPO_SOLICITUDES_HABILITADO ? [{ href: '/solicitudes', label: 'Solicitudes', Icono: IconoDocumento }] : []),
 ]
 
 export default function ZRCoffeeLayout({ children }: { children: React.ReactNode }) {

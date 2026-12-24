@@ -113,8 +113,13 @@ export async function proxy(request: NextRequest) {
   const esRutaDeProfesor = empiezaConAlguna(pathname, RUTAS_PROFESOR) || esNotasProfesor(pathname)
   const esRutaDeAdmin = empiezaConAlguna(pathname, RUTAS_ADMIN)
   const esRutaComunicados = pathname === '/comunicados' || pathname.startsWith('/comunicados/')
+  const esRutaSolicitudes = pathname === '/solicitudes' || pathname.startsWith('/solicitudes/')
 
   if (esRutaComunicados && !['estudiante', 'profesor', 'admin', 'direccion_academica', 'super_admin'].includes(role)) {
+    return redirigirConSesion(new URL(INICIO_POR_ROL[role] ?? '/', request.url), response)
+  }
+
+  if (esRutaSolicitudes && !['profesor', 'admin', 'direccion_academica', 'super_admin', 'vendedor', 'zr_coffee'].includes(role)) {
     return redirigirConSesion(new URL(INICIO_POR_ROL[role] ?? '/', request.url), response)
   }
 

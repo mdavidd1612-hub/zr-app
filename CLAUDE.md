@@ -1597,6 +1597,7 @@ Semana 2 (30 mar – 4 abr):
 - O.11 Pasarela de pago real
 - B.13 Firma digital en tablet
 - F.20 Marca quemada en video
+- **A.8 WiFi temporal de clase controlado desde ZR App (postergado — 24-dic-2026):** otorgar acceso WiFi temporal a estudiantes durante `class_sessions` activas (opcionalmente limitado a dominios de ZR App) y revocarlo al terminar la clase. Requiere infraestructura de red con portal cautivo/API (ej. UniFi, MikroTik o TP-Link Omada) integrada vía Edge Function.
 
 Si Pedro aprueba traer alguno, se escribe un Sprint 11+ con sus micro-actividades.
 

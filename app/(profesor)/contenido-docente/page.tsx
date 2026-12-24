@@ -9,6 +9,7 @@ import { cohorteParaModulo } from '@/lib/cohorte-unidad'
 import { Encabezado, Regla, Seccion, Etiqueta } from '@/components/ui/Editorial'
 import { BotonVolver } from '@/components/ui/BotonVolver'
 import { prepararArchivo, subirAlBucket, leerMaxTamanoMB } from '@/lib/subida'
+import { extraerTextoLigero } from '@/lib/extraer-texto'
 import { EtiquetaTipoArchivo } from '@/components/ui/EtiquetaTipoArchivo'
 import {
   ACCEPT_MATERIAL, MENSAJE_FORMATOS, nombreDescarga, rutaDeStorage, tipoDeArchivo, mimeDeArchivo, enlaceWebValido, type TipoMaterial,
@@ -239,7 +240,10 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
       const [cohorteSel, moduloSel] = destino
       const ruta = rutaDeStorage(moduloSel, aSubir.name)
 
-      const { error: falloSubida } = await subirAlBucket(ruta, aSubir)
+      const [textoExtraido, { error: falloSubida }] = await Promise.all([
+        extraerTextoLigero(aSubir),
+        subirAlBucket(ruta, aSubir),
+      ])
 
       if (falloSubida) {
         setError(`No se pudo subir el archivo: ${mensajeDeError(falloSubida.message)}`)
@@ -264,6 +268,7 @@ function ContenidoInterno({ ctx, unitId }: { ctx: ContextoSel; unitId: string | 
         original_name: archivo.name,
         mime_type: mimeDeArchivo(aSubir) ?? null,
         size_bytes: aSubir.size,
+        extracted_text: textoExtraido,
         uploaded_by: user.id,
         is_published: apruebaSolo,
         approval_status: apruebaSolo ? 'aprobado' : 'pendiente',

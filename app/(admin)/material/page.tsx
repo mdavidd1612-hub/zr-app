@@ -16,6 +16,7 @@ import { esDireccionAcademica } from '@/lib/auth-helpers'
 import { ordenarCohortesPorPrioridad } from '@/lib/cohortes'
 import type { UserRole } from '@/lib/types'
 import { prepararArchivo, subirAlBucket } from '@/lib/subida'
+import { extraerTextoLigero } from '@/lib/extraer-texto'
 import { EtiquetaTipoArchivo } from '@/components/ui/EtiquetaTipoArchivo'
 import {
   ACCEPT_MATERIAL, ETIQUETA_TIPO, MENSAJE_FORMATOS, nombreDescarga, rutaDeStorage, tipoDeArchivo, mimeDeArchivo,
@@ -477,7 +478,10 @@ export default function MaterialAdmin() {
 
     const ruta = rutaDeStorage(programa.moduloId, aSubir.name)
 
-    const { error: falloSubida } = await subirAlBucket(ruta, aSubir)
+    const [textoExtraido, { error: falloSubida }] = await Promise.all([
+      extraerTextoLigero(aSubir),
+      subirAlBucket(ruta, aSubir),
+    ])
 
     if (falloSubida) {
       setError(`No se pudo subir el archivo: ${falloSubida.message}`)
@@ -496,6 +500,7 @@ export default function MaterialAdmin() {
       original_name: archivo.name,
       mime_type: mimeDeArchivo(aSubir) ?? null,
       size_bytes: aSubir.size,
+      extracted_text: textoExtraido,
       uploaded_by: user.id,
       is_published: true,
       allow_download: permitirDescarga,

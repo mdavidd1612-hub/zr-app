@@ -157,7 +157,7 @@ Deno.serve(async (req: Request) => {
         admin.from('units').select('id, title, description').eq('module_id', moduleId).order('order_index').limit(12),
         admin
           .from('content_items')
-          .select('title, type, description, original_name, week_number')
+          .select('title, type, description, original_name, week_number, extracted_text')
           .eq('module_id', moduleId)
           .neq('approval_status', 'rechazado')
           .order('week_number', { ascending: true, nullsFirst: false })
@@ -176,12 +176,15 @@ Deno.serve(async (req: Request) => {
         .map((u: { title: string; description?: string | null }) => `- ${u.title}${u.description ? `: ${u.description.slice(0, 140)}` : ''}`)
         .join('\n')
       const textoMateriales = (materiales ?? [])
-        .map((m: { title: string; type: string; description?: string | null; original_name?: string | null; week_number?: number | null }) => {
+        .map((m: { title: string; type: string; description?: string | null; original_name?: string | null; week_number?: number | null; extracted_text?: string | null }) => {
           const sem = m.week_number ? ` [Sem ${m.week_number}]` : ''
           const det = m.description
             ? `: ${m.description.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, m.type === 'texto' ? 500 : 180)}`
             : ''
-          return `- (${m.type})${sem} ${m.title}${det}`
+          const ext = m.extracted_text
+            ? ` | Extracto: ${m.extracted_text.replace(/\s+/g, ' ').trim().slice(0, 600)}`
+            : ''
+          return `- (${m.type})${sem} ${m.title}${det}${ext}`
         })
         .join('\n')
       const textoTareas = (tareas ?? [])
@@ -200,7 +203,7 @@ Resumen corto: ${modulo.description ?? 'Sin resumen'}
 Resumen extenso: ${(modulo.resumen_largo ?? '').slice(0, 600)}
 ${textoComps ? `Competencias del módulo:\n${textoComps}` : ''}
 ${textoUnits ? `Unidades del módulo:\n${textoUnits}` : ''}
-${textoMateriales ? `Guías, presentaciones y materiales cargados en el módulo:\n${textoMateriales.slice(0, 2400)}` : ''}
+${textoMateriales ? `Guías, presentaciones y materiales cargados en el módulo:\n${textoMateriales.slice(0, 3600)}` : ''}
 ${textoTareas ? `Tareas prácticas asignadas:\n${textoTareas.slice(0, 800)}` : ''}
 
 Reglas:

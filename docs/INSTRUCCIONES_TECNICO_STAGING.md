@@ -3,7 +3,7 @@
 **Rama:** `develop` (`mdavidd1612-hub/zr-app`)  
 **Entorno:** Supabase **Staging** (`iazqmnfekulxjcqelzog`, no tocar Producción)  
 **App de pruebas:** `https://zr-app-git-develop-mt-projects12.vercel.app`  
-**Estado de migraciones (23-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` **ya están aplicadas en `zr-staging`**. 🆕 **Pendientes por aplicar en `zr-staging`:** **`256_cierre_zrcash_academia_calendario_permisos.sql`** (`v2.14`) y **`257_casos_ia_banco_gamificacion_rubrica_rapida.sql`** (`v2.15`, más redesplegar Edge Function `generar-casos`). La migración `250` quedó reemplazada por `254` y **no debe aplicarse**.
+**Estado de migraciones (24-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` **ya están aplicadas en `zr-staging`**. 🆕 **Pendientes por aplicar en `zr-staging`:** **`256_cierre_zrcash_academia_calendario_permisos.sql`** (`v2.14`), **`257_casos_ia_banco_gamificacion_rubrica_rapida.sql`** (`v2.15`) y **`258_material_texto_extraido_ia.sql`** (`v2.17`, más redesplegar Edge Function `generar-casos`). La migración `250` quedó reemplazada por `254` y **no debe aplicarse**.
 
 ---
 
@@ -144,3 +144,12 @@ El código cliente (`lib/push-subscribe.ts`), la Edge Function (`supabase/functi
 
 - **Qué hace:** Banco de casos IA por lotes en `practice_cases` (opción múltiple de diagnóstico, medición inicial, dificultad, XP, fecha programada), tabla `student_case_gamification` (XP, racha diaria, insignias), RPCs `fn_responder_caso_diario`, `fn_ranking_casos_cohorte` y `fn_evaluar_equipo_practica` (evaluación rápida por equipo 2–6 estudiantes reutilizando el cálculo 70/30).
 - **Edge Function a redesplegar en Staging:** `supabase functions deploy generar-casos --no-verify-jwt` (ahora soporta `mode: 'banco'` con lotes de 5/10/15 casos basados en resumen, competencias y unidades del módulo).
+
+---
+
+## 9. Migración 258 — Extracción ligera de PDF/PPTX/DOCX para Casos IA (`v2.17`)
+
+**Archivo:** `supabase/migrations/258_material_texto_extraido_ia.sql`
+
+- **Qué hace:** Agrega `content_items.extracted_text` (`text`, nullable) para guardar un extracto de hasta ~4000 caracteres leído en el navegador al subir PDF, PPTX, DOCX o TXT. La Edge Function `generar-casos` lo consume automáticamente en `mode: 'banco'` para crear casos basados en el contenido real de las guías y presentaciones.
+- **Cómo aplicarla:** Correr `supabase db push` o pegar `258_material_texto_extraido_ia.sql` en el SQL Editor de `zr-staging`, y luego redesplegar `supabase functions deploy generar-casos --no-verify-jwt`.

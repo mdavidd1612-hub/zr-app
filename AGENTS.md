@@ -8,7 +8,8 @@
 
 ## Lectura obligatoria al iniciar cualquier sesión (ambos agentes)
 
-1. Leer **`CLAUDE.md`** completo (en particular §0 Cláusula de plan vivo, §5 Modelo pedagógico, §6 las 10 reglas absolutas, §10 Sprint activo, §12 Instrucciones y §14.1 Historial por sesión de trabajo).
+0. **Inicio rápido (bajo consumo de tokens):** leer **`PROGRESO.md`** primero para saber la versión actual en `develop`, migraciones pendientes para el otro técnico y últimos cambios, sin cargar `CLAUDE.md` completo salvo que la tarea lo requiera.
+1. Leer **`CLAUDE.md`** cuando se necesite contexto profundo (en particular §0 Cláusula de plan vivo, §5 Modelo pedagógico, §6 las 10 reglas absolutas, §10 Sprint activo, §12 Instrucciones y §14.1 Historial por sesión de trabajo).
 2. Revisar la rama actual (`git status`) — todo desarrollo nuevo se hace en **`develop`** (`zr-staging`), nunca directo en **`main`** (`zr-prod`) salvo hotfix autorizado (`CLAUDE.md` A1).
 3. Consultar **`spec/`** cuando se trabajen contratos de tipos, Edge Functions, pantallas, identidad visual (`spec/06_IDENTIDAD_VISUAL.md`) o especificaciones de Aula Virtual / MDV (`spec/07_AULA_VIRTUAL.md`, `spec/07_MDV_INTEGRACION.md`).
 4. Tener presente **`docs/SEGURIDAD.md`** (en especial: **nunca** ejecutar `npm audit fix --force`).

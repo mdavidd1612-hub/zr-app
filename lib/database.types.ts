@@ -1176,6 +1176,7 @@ export type Database = {
           description: string | null
           duration_seconds: number | null
           external_url: string | null
+          extracted_text: string | null
           folder_id: string | null
           id: string
           is_published: boolean
@@ -1206,6 +1207,7 @@ export type Database = {
           description?: string | null
           duration_seconds?: number | null
           external_url?: string | null
+          extracted_text?: string | null
           folder_id?: string | null
           id?: string
           is_published?: boolean
@@ -1236,6 +1238,7 @@ export type Database = {
           description?: string | null
           duration_seconds?: number | null
           external_url?: string | null
+          extracted_text?: string | null
           folder_id?: string | null
           id?: string
           is_published?: boolean

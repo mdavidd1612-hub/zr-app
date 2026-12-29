@@ -3,7 +3,7 @@
 **Rama:** `develop` (`mdavidd1612-hub/zr-app`)  
 **Entorno:** Supabase **Staging** (`iazqmnfekulxjcqelzog`, no tocar Producción)  
 **App de pruebas:** `https://zr-app-git-develop-mt-projects12.vercel.app`  
-**Estado de migraciones (24-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` **ya están aplicadas en `zr-staging`**. 🆕 **Pendientes por aplicar en `zr-staging`:** **`256_cierre_zrcash_academia_calendario_permisos.sql`** (`v2.14`), **`257_casos_ia_banco_gamificacion_rubrica_rapida.sql`** (`v2.15`) y **`258_material_texto_extraido_ia.sql`** (`v2.17`, más redesplegar Edge Function `generar-casos`). La migración `250` quedó reemplazada por `254` y **no debe aplicarse**.
+**Estado de migraciones (28-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` **ya están aplicadas en `zr-staging`**. 🆕 **Pendientes por aplicar en `zr-staging`:** **`256_cierre_zrcash_academia_calendario_permisos.sql`** (`v2.14`), **`257_casos_ia_banco_gamificacion_rubrica_rapida.sql`** (`v2.15`), **`258_material_texto_extraido_ia.sql`** (`v2.17`, más redesplegar Edge Function `generar-casos`) y **`259_reporte_bug_captura.sql`** (`v2.19`). La migración `250` quedó reemplazada por `254` y **no debe aplicarse**.
 
 ---
 
@@ -153,3 +153,12 @@ El código cliente (`lib/push-subscribe.ts`), la Edge Function (`supabase/functi
 
 - **Qué hace:** Agrega `content_items.extracted_text` (`text`, nullable) para guardar un extracto de hasta ~4000 caracteres leído en el navegador al subir PDF, PPTX, DOCX o TXT. La Edge Function `generar-casos` lo consume automáticamente en `mode: 'banco'` para crear casos basados en el contenido real de las guías y presentaciones.
 - **Cómo aplicarla:** Correr `supabase db push` o pegar `258_material_texto_extraido_ia.sql` en el SQL Editor de `zr-staging`, y luego redesplegar `supabase functions deploy generar-casos --no-verify-jwt`.
+
+---
+
+## 10. Migración 259 — Capturas de pantalla en Reportes de bugs (`v2.19`)
+
+**Archivo:** `supabase/migrations/259_reporte_bug_captura.sql`
+
+- **Qué hace:** Agrega `app_errors.screenshot_path`, crea el bucket privado `capturas-bugs` y políticas RLS (cada usuario sube solo en su carpeta `<uid>/`; solo el autor o `super_admin` pueden leer).
+- **Cómo aplicarla:** Correr `supabase db push` o pegar `259_reporte_bug_captura.sql` en el SQL Editor de `zr-staging`.

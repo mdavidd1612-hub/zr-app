@@ -12,7 +12,7 @@
 
 | Entorno | Rama | Versión | Supabase ref | Notas |
 |---|---|---|---|---|
-| **Staging (pruebas)** | `develop` | **`v2.18`** | `iazqmnfekulxjcqelzog` | Activo para pruebas y UX |
+| **Staging (pruebas)** | `develop` | **`v2.19`** | `iazqmnfekulxjcqelzog` | Activo para pruebas y UX |
 | **Producción** | `main` | `v2.05` (aprox.) | Producción | Prototipo `/practicas` retenido en Staging |
 
 ---
@@ -25,6 +25,7 @@ Detalle exacto y comandos en [`docs/INSTRUCCIONES_TECNICO_STAGING.md`](docs/INST
 - [ ] Aplicar **`supabase/migrations/256_cierre_zrcash_academia_calendario_permisos.sql`** (`v2.14`).
 - [ ] Aplicar **`supabase/migrations/257_casos_ia_banco_gamificacion_rubrica_rapida.sql`** (`v2.15`).
 - [ ] Aplicar **`supabase/migrations/258_material_texto_extraido_ia.sql`** (`v2.17`).
+- [ ] Aplicar **`supabase/migrations/259_reporte_bug_captura.sql`** (`v2.19` — capturas en Reportes de bugs).
 - [ ] Redesplegar Edge Function **`generar-casos`** en Staging:
   `supabase functions deploy generar-casos --no-verify-jwt`
 - [ ] Configurar secretos Push / VAPID en Staging (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` en Vercel) y redeploy de `develop`.
@@ -35,7 +36,8 @@ Detalle exacto y comandos en [`docs/INSTRUCCIONES_TECNICO_STAGING.md`](docs/INST
 
 | Versión | Commit | Resumen corto |
 |---|---|---|
-| **`v2.18`** | *(actual)* | Fix visual en `ModalReporteBug.tsx`: ahora se renderiza con `createPortal(..., document.body)` y `z-[90]` para no quedar tapado detrás del encabezado de la página (p. ej. Monitoreo) por el `sticky` de `BarraLateral`. |
+| **`v2.19`** | *(actual)* | `ModalReporteBug.tsx` ahora muestra la pantalla detectada (`ruta` + versión) y permite adjuntar una captura opcional (comprimida en navegador). Vista previa en **Monitoreo → Reportes de bugs** + migr. `259` (bucket privado `capturas-bugs`). |
+| `v2.18` | `6006558` | Fix visual en `ModalReporteBug.tsx`: ahora se renderiza con `createPortal(..., document.body)` y `z-[90]` para no quedar tapado detrás del encabezado de la página (p. ej. Monitoreo) por el `sticky` de `BarraLateral`. |
 | `v2.17` | `0bd089d` | Extracción ligera de texto (`PDF`, `PPTX`, `DOCX`, `TXT`) en el navegador al subir material (`lib/extraer-texto.ts` + migr. `258`), conectada a `generar-casos` para que los **Casos IA** lean dentro de guías y presentaciones. Se crea este `PROGRESO.md` para relevo ligero. |
 | `v2.16` | `f30236c` | `generar-casos` (`mode: 'banco'`) lee metadatos de `content_items`, `units` y `assignments` en paralelo. |
 | `v2.15` | `7a8284e` | Banco de **Casos IA** en `/material` (`VistaCasosIABiblioteca.tsx`), gamificación (XP, racha, insignias), rúbrica rápida de taller (`EvaluacionRapidaTaller.tsx` individual/equipo), se oculta pestaña "Reales hoy" en `/practicas` + migr. `257`. |

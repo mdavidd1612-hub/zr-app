@@ -223,6 +223,8 @@ interface BugManual {
   ruta: string
   mensaje: string
   version: string | null
+  screenshot_path?: string | null
+  screenshot_url?: string | null
   created_at: string
 }
 
@@ -311,7 +313,7 @@ export default function Monitoreo() {
     const [{ data: mats }, { data: dudas }, { data: bugs }] = await Promise.all([
       qMat,
       supabase.from('doubts').select('id, status'),
-      supabase.from('app_errors' as never).select('id, ruta, mensaje, version, created_at').ilike('mensaje', '[REPORTE MANUAL%').order('created_at', { ascending: false }).limit(15),
+      supabase.from('app_errors' as never).select('id, ruta, mensaje, version, screenshot_path, created_at').ilike('mensaje', '[REPORTE MANUAL%').order('created_at', { ascending: false }).limit(15),
     ])
 
     const totalMat = (mats ?? []).length
@@ -322,7 +324,17 @@ export default function Monitoreo() {
       { etiqueta: 'Materiales aprobados', cantidad: aprobados, total: totalMat, pct: totalMat > 0 ? Math.round((aprobados / totalMat) * 100) : 0 },
       { etiqueta: 'Dudas respondidas', cantidad: dudasResp, total: totalDudas, pct: totalDudas > 0 ? Math.round((dudasResp / totalDudas) * 100) : 0 },
     ])
-    setBugsManuales((bugs ?? []) as unknown as BugManual[])
+    const bugsRaw = (bugs ?? []) as unknown as BugManual[]
+    const bugsConUrl = await Promise.all(
+      bugsRaw.map(async (b) => {
+        if (!b.screenshot_path) return b
+        const { data: signed } = await supabase.storage
+          .from('capturas-bugs')
+          .createSignedUrl(b.screenshot_path, 3600)
+        return { ...b, screenshot_url: signed?.signedUrl ?? null }
+      }),
+    )
+    setBugsManuales(bugsConUrl)
   }
 
   async function cargar() {
@@ -494,6 +506,18 @@ export default function Monitoreo() {
                     <span>{new Date(b.created_at).toLocaleDateString('es-VE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                   </div>
                   <p className="mt-1.5 text-sm text-zr-text">{b.mensaje}</p>
+                  {b.screenshot_url && (
+                    <a
+                      href={b.screenshot_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2.5 inline-flex items-center gap-2 rounded-lg border border-zr-border bg-zr-surface/60 px-2.5 py-1.5 text-xs font-semibold text-zr-blue-light hover:border-zr-blue"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={b.screenshot_url} alt="Captura del reporte" className="h-8 w-8 rounded object-cover" />
+                      Ver captura completa
+                    </a>
+                  )}
                 </div>
               ))}
             </div>

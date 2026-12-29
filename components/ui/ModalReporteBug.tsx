@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { createClient } from '@/lib/supabase/client'
 import { APP_VERSION } from '@/lib/version'
 import { IconoCerrar } from '@/components/ui/Iconos'
@@ -24,7 +25,7 @@ export function ModalReporteBug({ abierto, onCerrar }: Props) {
   const [enviado, setEnviado] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (!abierto) return null
+  if (!abierto || typeof document === 'undefined') return null
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault()
@@ -62,9 +63,9 @@ export function ModalReporteBug({ abierto, onCerrar }: Props) {
     onCerrar()
   }
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
       onClick={cerrar}
     >
       <div
@@ -149,6 +150,7 @@ export function ModalReporteBug({ abierto, onCerrar }: Props) {
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

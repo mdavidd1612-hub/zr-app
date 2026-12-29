@@ -2,7 +2,7 @@
 
 > **Para cualquier conversación o agente nuevo:** lee **este archivo primero** (~80 líneas) en lugar de cargar `CLAUDE.md` completo (2.100+ líneas). Consulta `CLAUDE.md` solo si necesitas reglas de negocio profundas o arquitectura histórica.
 
-**Última actualización:** 24-dic-2026  
+**Última actualización:** 28-dic-2026  
 **Rama de trabajo:** `develop` (`c:\Dev\zr-app-staging`) — **nunca** tocar `main` (`zr-prod`) sin autorización.  
 **Staging Vercel:** https://zr-app-git-develop-mt-projects12.vercel.app
 
@@ -12,7 +12,7 @@
 
 | Entorno | Rama | Versión | Supabase ref | Notas |
 |---|---|---|---|---|
-| **Staging (pruebas)** | `develop` | **`v2.17`** | `iazqmnfekulxjcqelzog` | Activo para pruebas y UX |
+| **Staging (pruebas)** | `develop` | **`v2.18`** | `iazqmnfekulxjcqelzog` | Activo para pruebas y UX |
 | **Producción** | `main` | `v2.05` (aprox.) | Producción | Prototipo `/practicas` retenido en Staging |
 
 ---
@@ -35,7 +35,8 @@ Detalle exacto y comandos en [`docs/INSTRUCCIONES_TECNICO_STAGING.md`](docs/INST
 
 | Versión | Commit | Resumen corto |
 |---|---|---|
-| **`v2.17`** | *(actual)* | Extracción ligera de texto (`PDF`, `PPTX`, `DOCX`, `TXT`) en el navegador al subir material (`lib/extraer-texto.ts` + migr. `258`), conectada a `generar-casos` para que los **Casos IA** lean dentro de guías y presentaciones. Se crea este `PROGRESO.md` para relevo ligero. |
+| **`v2.18`** | *(actual)* | Fix visual en `ModalReporteBug.tsx`: ahora se renderiza con `createPortal(..., document.body)` y `z-[90]` para no quedar tapado detrás del encabezado de la página (p. ej. Monitoreo) por el `sticky` de `BarraLateral`. |
+| `v2.17` | `0bd089d` | Extracción ligera de texto (`PDF`, `PPTX`, `DOCX`, `TXT`) en el navegador al subir material (`lib/extraer-texto.ts` + migr. `258`), conectada a `generar-casos` para que los **Casos IA** lean dentro de guías y presentaciones. Se crea este `PROGRESO.md` para relevo ligero. |
 | `v2.16` | `f30236c` | `generar-casos` (`mode: 'banco'`) lee metadatos de `content_items`, `units` y `assignments` en paralelo. |
 | `v2.15` | `7a8284e` | Banco de **Casos IA** en `/material` (`VistaCasosIABiblioteca.tsx`), gamificación (XP, racha, insignias), rúbrica rápida de taller (`EvaluacionRapidaTaller.tsx` individual/equipo), se oculta pestaña "Reales hoy" en `/practicas` + migr. `257`. |
 | `v2.14` | `f03fb44` | Editor interactivo de calendario (`estirar`, `mover`, `picar`, `unir`), Academia/Cohortes en 3 pasos, cierre ZR Cash (folio recibo, saldo a favor, referencias duplicadas, compresión de capture), `/hoy` y `/panel` compactos, inscripción en 2 pasos + migr. `256`. |

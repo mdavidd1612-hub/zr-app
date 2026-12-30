@@ -21,6 +21,31 @@ const COLORES: Record<string, string> = {
   azul: '#60a5fa',
 }
 
+function BtnFormato({
+  children,
+  onClick,
+  titulo,
+  ancho,
+}: {
+  children: ReactNode
+  onClick: () => void
+  titulo: string
+  ancho?: string
+}) {
+  return (
+    <button
+      type="button"
+      title={titulo}
+      aria-label={titulo}
+      // mouseDown (no click): así el texto seleccionado no pierde la selección.
+      onMouseDown={(e) => { e.preventDefault(); onClick() }}
+      className={`flex h-10 min-w-10 items-center justify-center rounded-lg border border-zr-border bg-zr-surface px-2 text-sm font-bold text-zr-text ${ancho ?? ''}`}
+    >
+      {children}
+    </button>
+  )
+}
+
 let ganchoListo = false
 function limpiar(html: string): string {
   if (typeof window === 'undefined' || !DOMPurify.isSupported) return ''
@@ -136,33 +161,20 @@ export function EditorTextoRico({
     if (url && /^https?:\/\//.test(url)) ejecutar('createLink', url)
   }
 
-  const Btn = ({ children, onClick, titulo, ancho }: { children: ReactNode; onClick: () => void; titulo: string; ancho?: string }) => (
-    <button
-      type="button"
-      title={titulo}
-      aria-label={titulo}
-      // mouseDown (no click): así el texto seleccionado no pierde la selección.
-      onMouseDown={(e) => { e.preventDefault(); onClick() }}
-      className={`flex h-10 min-w-10 items-center justify-center rounded-lg border border-zr-border bg-zr-surface px-2 text-sm font-bold text-zr-text ${ancho ?? ''}`}
-    >
-      {children}
-    </button>
-  )
-
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        <Btn titulo="Negrita" onClick={() => ejecutar('bold')}>B</Btn>
-        <Btn titulo="Cursiva" onClick={() => ejecutar('italic')}><span className="italic">I</span></Btn>
-        <Btn titulo="Subrayado" onClick={() => ejecutar('underline')}><span className="underline">U</span></Btn>
-        <Btn titulo="Título" onClick={() => ejecutar('formatBlock', 'H1')}>Título</Btn>
-        <Btn titulo="Subtítulo" onClick={() => ejecutar('formatBlock', 'H2')}>Subtítulo</Btn>
-        <Btn titulo="Texto normal" onClick={() => ejecutar('formatBlock', 'DIV')}>Normal</Btn>
-        <Btn titulo="Viñetas" onClick={() => ejecutar('insertUnorderedList')}>• Lista</Btn>
-        <Btn titulo="Lista numerada" onClick={() => ejecutar('insertOrderedList')}>1. Lista</Btn>
-        <Btn titulo="Enlace" onClick={enlace}>Enlace</Btn>
-        <Btn titulo="Letra grande" onClick={() => ejecutar('fontSize', '5')}>A+</Btn>
-        <Btn titulo="Letra pequeña" onClick={() => ejecutar('fontSize', '2')}><span className="text-xs">A-</span></Btn>
+        <BtnFormato titulo="Negrita" onClick={() => ejecutar('bold')}>B</BtnFormato>
+        <BtnFormato titulo="Cursiva" onClick={() => ejecutar('italic')}><span className="italic">I</span></BtnFormato>
+        <BtnFormato titulo="Subrayado" onClick={() => ejecutar('underline')}><span className="underline">U</span></BtnFormato>
+        <BtnFormato titulo="Título" onClick={() => ejecutar('formatBlock', 'H1')}>Título</BtnFormato>
+        <BtnFormato titulo="Subtítulo" onClick={() => ejecutar('formatBlock', 'H2')}>Subtítulo</BtnFormato>
+        <BtnFormato titulo="Texto normal" onClick={() => ejecutar('formatBlock', 'DIV')}>Normal</BtnFormato>
+        <BtnFormato titulo="Viñetas" onClick={() => ejecutar('insertUnorderedList')}>• Lista</BtnFormato>
+        <BtnFormato titulo="Lista numerada" onClick={() => ejecutar('insertOrderedList')}>1. Lista</BtnFormato>
+        <BtnFormato titulo="Enlace" onClick={enlace}>Enlace</BtnFormato>
+        <BtnFormato titulo="Letra grande" onClick={() => ejecutar('fontSize', '5')}>A+</BtnFormato>
+        <BtnFormato titulo="Letra pequeña" onClick={() => ejecutar('fontSize', '2')}><span className="text-xs">A-</span></BtnFormato>
         {(['rojo', 'amarillo', 'verde', 'azul'] as const).map((c) => (
           <button
             key={c}
@@ -174,7 +186,7 @@ export function EditorTextoRico({
             style={{ backgroundColor: COLORES[c] }}
           />
         ))}
-        <Btn titulo="Quitar formato" onClick={() => ejecutar('removeFormat')}>Sin formato</Btn>
+        <BtnFormato titulo="Quitar formato" onClick={() => ejecutar('removeFormat')}>Sin formato</BtnFormato>
       </div>
 
       <div className="relative">

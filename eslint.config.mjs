@@ -19,6 +19,10 @@ const eslintConfig = defineConfig([
     // Se genera con `npm run db:types` a partir del esquema real. No se edita
     // a mano, así que tampoco se le pasa el linter.
     "lib/database.types.ts",
+    // Worker minificado de pdfjs-dist (tercero) y carpetas externas locales no versionadas.
+    "public/pdf.worker.min.mjs",
+    "ZR QR/**",
+    "Gestion Administrativa/**",
   ]),
 ]);
 

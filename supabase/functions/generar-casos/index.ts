@@ -127,7 +127,7 @@ Deno.serve(async (req: Request) => {
     const admin = adminClient()
     const { data: modulo } = await admin
       .from('modules')
-      .select('id, name, description, resumen_largo')
+      .select('id, name, description, resumen_largo, competencias')
       .eq('id', moduleId)
       .single()
 
@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
       }
 
       const [{ data: comps }, { data: units }, { data: materiales }] = await Promise.all([
-        admin.from('module_competencies').select('title, week_number').eq('module_name', modulo.name).order('week_number'),
+        admin.from('module_competencies').select('titulo, semana').eq('module_id', moduleId).order('semana').order('orden'),
         admin.from('units').select('id, title, description').eq('module_id', moduleId).order('order_index').limit(12),
         admin
           .from('content_items')
@@ -169,9 +169,12 @@ Deno.serve(async (req: Request) => {
         ? await admin.from('assignments').select('title, instructions').in('unit_id', unitIds).limit(10)
         : { data: [] as { title: string; instructions?: string | null }[] }
 
-      const textoComps = (comps ?? [])
-        .map((c: { title: string; week_number?: number | null }) => `- ${c.title}${c.week_number ? ` (sem. ${c.week_number})` : ''}`)
-        .join('\n')
+      const compsTabla = (comps ?? [])
+        .map((c: { titulo: string; semana?: number | null }) => `- ${c.titulo}${c.semana ? ` (sem. ${c.semana})` : ''}`)
+      const compsArray = Array.isArray(modulo.competencias)
+        ? (modulo.competencias as string[]).map((t) => `- ${t}`)
+        : []
+      const textoComps = [...compsTabla, ...compsArray].join('\n')
       const textoUnits = (units ?? [])
         .map((u: { title: string; description?: string | null }) => `- ${u.title}${u.description ? `: ${u.description.slice(0, 140)}` : ''}`)
         .join('\n')

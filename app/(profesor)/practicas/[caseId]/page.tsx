@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Encabezado, Etiqueta, Seccion } from '@/components/ui/Editorial'
@@ -8,6 +8,8 @@ import { BotonVolver } from '@/components/ui/BotonVolver'
 import { PantallaEsqueleto } from '@/components/ui/Esqueleto'
 import { IconoCheck, IconoAviso } from '@/components/ui/Iconos'
 import { mensajeError } from '@/lib/errores'
+import { IlustracionCasoSVG } from '@/components/casos/IlustracionCasoSVG'
+import { calcularRangoTecnico, INSIGNIAS_OFICIO } from '@/lib/casos-storytelling'
 
 interface Opcion {
   key: string
@@ -66,33 +68,49 @@ export default function RetoCasoPage() {
   const [enviando, setEnviando] = useState(false)
   const [res, setRes] = useState<RespuestaGamificada | null>(null)
 
-  const cargar = useCallback(async () => {
-    const supabase = createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-      router.replace('/login')
-      return
-    }
+  useEffect(() => {
+    let cancelado = false
+    async function cargar() {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        if (!cancelado) router.replace('/login')
+        return
+      }
 
-    const { data, error: err } = await supabase
-      .from('v_practice_cases_student' as never)
-      .select('id, title, vehicle_context, scenario, symptoms, difficulty, xp_reward, mc_options, measure_options')
-      .eq('id', caseId)
-      .maybeSingle()
-
-    if (err || !data) {
-      // Fallback para profesor/dirección probando un borrador
-      const { data: staffData, error: errStaff } = await supabase
-        .from('practice_cases' as never)
+      const { data, error: err } = await supabase
+        .from('v_practice_cases_student' as never)
         .select('id, title, vehicle_context, scenario, symptoms, difficulty, xp_reward, mc_options, measure_options')
         .eq('id', caseId)
         .maybeSingle()
-      if (errStaff || !staffData) {
-        setError('No se encontró el caso o todavía no está disponible.')
+
+      if (cancelado) return
+
+      if (err || !data) {
+        // Fallback para profesor/dirección probando un borrador
+        const { data: staffData, error: errStaff } = await supabase
+          .from('practice_cases' as never)
+          .select('id, title, vehicle_context, scenario, symptoms, difficulty, xp_reward, mc_options, measure_options')
+          .eq('id', caseId)
+          .maybeSingle()
+        if (cancelado) return
+        if (errStaff || !staffData) {
+          setError('No se encontró el caso o todavía no está disponible.')
+          setCargando(false)
+          return
+        }
+        const f = staffData as unknown as CasoDetalle
+        setCaso({
+          ...f,
+          symptoms: Array.isArray(f.symptoms) ? f.symptoms.map(String) : [],
+          mc_options: Array.isArray(f.mc_options) ? f.mc_options : [],
+          measure_options: Array.isArray(f.measure_options) ? f.measure_options : [],
+        })
         setCargando(false)
         return
       }
-      const f = staffData as unknown as CasoDetalle
+
+      const f = data as unknown as CasoDetalle
       setCaso({
         ...f,
         symptoms: Array.isArray(f.symptoms) ? f.symptoms.map(String) : [],
@@ -100,22 +118,13 @@ export default function RetoCasoPage() {
         measure_options: Array.isArray(f.measure_options) ? f.measure_options : [],
       })
       setCargando(false)
-      return
     }
 
-    const f = data as unknown as CasoDetalle
-    setCaso({
-      ...f,
-      symptoms: Array.isArray(f.symptoms) ? f.symptoms.map(String) : [],
-      mc_options: Array.isArray(f.mc_options) ? f.mc_options : [],
-      measure_options: Array.isArray(f.measure_options) ? f.measure_options : [],
-    })
-    setCargando(false)
-  }, [caseId, router])
-
-  useEffect(() => {
     void cargar()
-  }, [cargar])
+    return () => {
+      cancelado = true
+    }
+  }, [caseId, router])
 
   async function enviarReto(e: React.FormEvent) {
     e.preventDefault()
@@ -159,8 +168,10 @@ export default function RetoCasoPage() {
       <div className="mx-auto max-w-2xl space-y-6">
         <BotonVolver href="/practicas" />
 
+        <IlustracionCasoSVG tituloCaso={caso.title} codigoOT="VISTA PREVIA OT" />
+
         <Encabezado
-          sobretitulo={`Reto práctico extra · +${caso.xp_reward ?? 25} XP`}
+          sobretitulo={`Orden de trabajo · +${caso.xp_reward ?? 25} XP`}
           titulo={caso.title}
           descripcion={caso.vehicle_context ?? undefined}
         />
@@ -299,6 +310,7 @@ export default function RetoCasoPage() {
                 )}
               </div>
               <div className="mt-3 flex flex-wrap gap-4 text-xs">
+                <span><strong>Rango:</strong> {calcularRangoTecnico(res.total_xp).titulo}</span>
                 <span><strong>Total XP:</strong> {res.total_xp}</span>
                 <span><strong>Racha:</strong> {res.current_streak} {res.current_streak === 1 ? 'día' : 'días'}</span>
               </div>
@@ -306,7 +318,7 @@ export default function RetoCasoPage() {
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {res.badges.map((b) => (
                     <span key={b} className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
-                      {NOMBRE_BADGE[b] ?? b}
+                      {INSIGNIAS_OFICIO[b]?.titulo ?? NOMBRE_BADGE[b] ?? b}
                     </span>
                   ))}
                 </div>

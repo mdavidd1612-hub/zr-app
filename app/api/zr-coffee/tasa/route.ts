@@ -79,6 +79,7 @@ export async function GET() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: QUERY, variables: { countryCode: 'VE', dateSearch: ventanaBcvVigente() } }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(7000),
     })
     if (!res.ok) throw new Error(`alcambio.app respondió ${res.status}`)
     json = await res.json()

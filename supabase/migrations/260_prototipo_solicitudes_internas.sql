@@ -1,5 +1,5 @@
 -- =============================================================================
--- Migración 259: Prototipo — Centro de Solicitudes Internas (v2.18, solo develop)
+-- Migración 260 (antes 259; renumerada por choque con 259_reporte_bug_captura): Prototipo — Centro de Solicitudes Internas (v2.18, solo develop)
 -- =============================================================================
 -- Espacio formal para solicitudes entre coordinaciones/áreas y pedidos de
 -- cambios o nuevas funciones de ZR App. Solo visible para personal (staff);
@@ -139,3 +139,35 @@ create policy "staff: comentar solicitudes internas" on public.internal_request_
     ])
     and author_id = (select auth.uid())
   );
+
+-- Quien crea una solicitud puede corregir su texto o prioridad, pero solo
+-- Dirección Académica, Administración o super_admin la aprueban, rechazan o
+-- cierran. Sin esto, un profesor podía marcar su propia solicitud "aprobada".
+create or replace function public.fn_guard_internal_requests()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if (select public.auth_role()) = any (array[
+       'super_admin'::public.user_role,
+       'direccion_academica'::public.user_role,
+       'admin'::public.user_role
+     ]) then
+    return new;
+  end if;
+  if new.estado is distinct from old.estado
+     or new.resolved_by is distinct from old.resolved_by
+     or new.resolved_at is distinct from old.resolved_at
+     or new.created_by is distinct from old.created_by
+     or new.tipo is distinct from old.tipo then
+    raise exception 'Solo Dirección Académica o Administración pueden cambiar el estado de una solicitud.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_internal_requests on public.internal_requests;
+create trigger trg_guard_internal_requests
+  before update on public.internal_requests
+  for each row execute function public.fn_guard_internal_requests();

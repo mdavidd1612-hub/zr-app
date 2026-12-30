@@ -3,7 +3,7 @@
 **Rama:** `develop` (`mdavidd1612-hub/zr-app`)  
 **Entorno:** Supabase **Staging** (`iazqmnfekulxjcqelzog`, no tocar Producción)  
 **App de pruebas:** `https://zr-app-git-develop-mt-projects12.vercel.app`  
-**Estado de migraciones (28-dic-2026):** ✅ `251`, `252`, `253`, `254` (que reemplaza y corrige a `250`) y `255_sistema_pagos_mensualidades_bcv` **ya están aplicadas en `zr-staging`**. 🆕 **Pendientes por aplicar en `zr-staging`:** **`256_cierre_zrcash_academia_calendario_permisos.sql`** (`v2.14`), **`257_casos_ia_banco_gamificacion_rubrica_rapida.sql`** (`v2.15`), **`258_material_texto_extraido_ia.sql`** (`v2.17`, más redesplegar Edge Function `generar-casos`) y **`259_reporte_bug_captura.sql`** (`v2.19`). La migración `250` quedó reemplazada por `254` y **no debe aplicarse**.
+**Estado de migraciones (29-dic-2026):** ✅ `251`, `252`, `253`, `254` (reemplaza a `250`), `255`, `256`, `257`, `258`, `259_reporte_bug_captura`, `260_prototipo_solicitudes_internas` (renumerada desde `259`) y `261_hardening_seguridad_anon_y_vistas` **ya están aplicadas en `zr-staging`**, y la Edge Function `generar-casos` ya quedó desplegada en Staging. La migración `250` quedó reemplazada por `254` y **no debe aplicarse**. Pendiente solo: secretos VAPID en Vercel Staging y activar Leaked Password Protection en Supabase Auth.
 
 ---
 

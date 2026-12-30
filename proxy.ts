@@ -18,14 +18,33 @@ const PUBLIC_ROUTES = ['/login', '/recuperar', '/api/auth/callback', '/descargar
 // '/notas' es ambigua entre roles: el estudiante ve exactamente '/notas'
 // (sin nada más), el profesor ve '/notas/[cohortId]'. Va aparte para no
 // hacer match de prefijo con el otro rol por accidente.
-const RUTAS_ESTUDIANTE = ['/', '/clases', '/contenido', '/examenes', '/perfil', '/progreso', '/completar-perfil', '/aceptar-terminos', '/malla', '/feedback-modulo']
+const RUTAS_ESTUDIANTE = [
+  '/', '/clases', '/contenido', '/examenes', '/perfil', '/progreso',
+  '/completar-perfil', '/aceptar-terminos', '/malla', '/feedback-modulo',
+  '/asistencia', '/calendario', '/caso', '/descargas', '/dudas',
+  '/electude', '/feedback', '/pagos', '/unidades',
+]
 // '/unidades-docente' faltaba aquí (hueco encontrado el 7-nov-2026, junto
 // con el bug de la cookie de arriba): sin estar en esta lista, el proxy no
 // frenaba a NINGÚN rol autenticado pidiéndola -- funcionaba igual gracias al
 // chequeo de rol en app/(profesor)/layout.tsx y a la RLS, pero las dos
 // capas deben decir lo mismo. Se agrega para que sea consistente.
-const RUTAS_PROFESOR = ['/hoy', '/dudas-docente', '/crear-examen', '/calificar', '/perfil-docente', '/contenido-docente', '/unidades-docente', '/temario-docente', '/dominio', '/escanear', '/feedback-clase', '/feedback-modulo-docente', '/notas-docente', '/evaluaciones', '/calendario-docente', '/rehabilitaciones', '/practicas']
-const RUTAS_ADMIN = ['/panel', '/estudiantes', '/consentimientos', '/cohortes', '/perfil-admin', '/configuracion', '/personal', '/notas-academicas', '/examenes-academicos', '/cobertura-modulos', '/feedback-modulos', '/metricas-material', '/monitoreo', '/salones', '/calendario-general']
+const RUTAS_PROFESOR = [
+  '/hoy', '/dudas-docente', '/crear-examen', '/calificar', '/perfil-docente',
+  '/contenido-docente', '/unidades-docente', '/temario-docente', '/dominio',
+  '/escanear', '/feedback-clase', '/feedback-modulo-docente', '/notas-docente',
+  '/evaluaciones', '/calendario-docente', '/rehabilitaciones', '/practicas',
+  '/casos-docente',
+]
+const RUTAS_ADMIN = [
+  '/panel', '/estudiantes', '/consentimientos', '/cohortes', '/perfil-admin',
+  '/configuracion', '/personal', '/notas-academicas', '/examenes-academicos',
+  '/cobertura-modulos', '/feedback-modulos', '/metricas-material', '/monitoreo',
+  '/salones', '/calendario-general', '/asistencias', '/catalogo', '/finanzas',
+  '/inscribir', '/material', '/modulos', '/qr',
+]
+const RUTAS_VENDEDOR = ['/carga-ventas', '/estudiante', '/mis-inscripciones', '/perfil-vendedor', '/programas']
+const RUTAS_ZR_COFFEE = ['/zr-coffee', '/perfil-zr-coffee']
 
 function empiezaConAlguna(pathname: string, rutas: string[]) {
   return rutas.some((r) => pathname === r || pathname.startsWith(r + '/'))
@@ -112,6 +131,8 @@ export async function proxy(request: NextRequest) {
   const esRutaDeEstudiante = empiezaConAlguna(pathname, RUTAS_ESTUDIANTE) || esNotasEstudiante(pathname)
   const esRutaDeProfesor = empiezaConAlguna(pathname, RUTAS_PROFESOR) || esNotasProfesor(pathname)
   const esRutaDeAdmin = empiezaConAlguna(pathname, RUTAS_ADMIN)
+  const esRutaDeVendedor = empiezaConAlguna(pathname, RUTAS_VENDEDOR)
+  const esRutaDeZRCoffee = empiezaConAlguna(pathname, RUTAS_ZR_COFFEE)
   const esRutaComunicados = pathname === '/comunicados' || pathname.startsWith('/comunicados/')
   const esRutaSolicitudes = pathname === '/solicitudes' || pathname.startsWith('/solicitudes/')
 
@@ -170,6 +191,19 @@ export async function proxy(request: NextRequest) {
   }
   if (esRutaDeAdmin && !['admin', 'super_admin', 'direccion_academica'].includes(role)) {
     return redirigirConSesion(new URL(INICIO_POR_ROL[role] ?? '/', request.url), response)
+  }
+  if (esRutaDeVendedor && role !== 'vendedor') {
+    const puedeRecorrer = ['admin', 'super_admin'].includes(role) && vistaRecorrido === 'vendedor'
+    if (!puedeRecorrer) {
+      return redirigirConSesion(new URL(INICIO_POR_ROL[role] ?? '/', request.url), response)
+    }
+  }
+  if (esRutaDeZRCoffee && role !== 'zr_coffee') {
+    const esStatsAdmin = pathname === '/zr-coffee/refrigerios' && ['admin', 'super_admin'].includes(role)
+    const puedeRecorrer = ['admin', 'super_admin'].includes(role) && vistaRecorrido === 'zr_coffee'
+    if (!esStatsAdmin && !puedeRecorrer) {
+      return redirigirConSesion(new URL(INICIO_POR_ROL[role] ?? '/', request.url), response)
+    }
   }
 
   return response

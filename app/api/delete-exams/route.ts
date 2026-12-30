@@ -15,15 +15,20 @@ export async function DELETE(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'no_auth' }, { status: 401 })
 
-  const { ids } = await req.json() as { ids: string[] }
-  if (!Array.isArray(ids) || ids.length === 0) {
+  const { ids: rawIds } = await req.json() as { ids: string[] }
+  const ids = Array.isArray(rawIds) ? Array.from(new Set(rawIds.filter((x) => typeof x === 'string' && x.length > 0))) : []
+  if (ids.length === 0) {
     return NextResponse.json({ error: 'ids_required' }, { status: 400 })
   }
 
-  // El rol se lee en el servidor, nunca viene del cliente. Dirección Académica y
-  // super_admin pueden borrar cualquier examen; el profesor, solo los suyos.
-  const { data: perfil } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle()
-  const esAcademico = perfil?.role === 'direccion_academica' || perfil?.role === 'super_admin'
+  // El rol se lee en el servidor, nunca viene del cliente (contemplando cuentas multi-rol).
+  // Dirección Académica y super_admin pueden borrar cualquier examen; el profesor, solo los suyos.
+  const [{ data: perfil }, { data: rolesExtra }] = await Promise.all([
+    supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+    supabase.from('profile_roles').select('role').eq('profile_id', user.id),
+  ])
+  const roles = [perfil?.role, ...(rolesExtra ?? []).map((r: { role: string }) => r.role)]
+  const esAcademico = roles.some((r) => r === 'direccion_academica' || r === 'super_admin')
 
   // Verify all exams are the caller's (or the caller is academic) before using admin client
   let consulta = supabase.from('exams').select('id').in('id', ids)

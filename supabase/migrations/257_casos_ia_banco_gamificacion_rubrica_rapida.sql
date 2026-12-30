@@ -266,6 +266,17 @@ begin
     raise exception 'Este caso aún no está publicado.';
   end if;
 
+  -- Mismo filtro que fn_listar_casos_estudiante: sin esto un estudiante podía
+  -- responder (y ver la solución de) casos de otro corte, de otro módulo o
+  -- programados para días que todavía no llegan.
+  if v_role = 'estudiante'::public.user_role and not (
+    (v_caso.scheduled_date is null or v_caso.scheduled_date <= v_hoy)
+    and (v_caso.cohort_id is null or v_caso.cohort_id = public.mi_cohorte_estudiante())
+    and v_caso.module_id in (select public.mis_modulos_cursados())
+  ) then
+    raise exception 'Este caso no está disponible para ti todavía.';
+  end if;
+
   if p_confidence not in ('baja', 'media', 'alta') then
     p_confidence := 'media';
   end if;

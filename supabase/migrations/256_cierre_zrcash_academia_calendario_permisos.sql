@@ -179,8 +179,10 @@ begin
   if coalesce(trim(p_nombre), '') = '' then
     raise exception 'Escribe el nombre del programa.';
   end if;
-  if trim(upper(coalesce(p_siglas, ''))) !~ '^[A-Z]{2,6}$' then
-    raise exception 'Las siglas deben tener entre 2 y 6 letras (ej. PTMA, ELEC).';
+  -- Debe coincidir con el CHECK real de programs.siglas (^[A-Z]{3,5}$); si no,
+  -- 2 o 6 letras pasaban aquí y reventaban después con un error técnico.
+  if trim(upper(coalesce(p_siglas, ''))) !~ '^[A-Z]{3,5}$' then
+    raise exception 'Las siglas deben tener entre 3 y 5 letras (ej. PTMA, ELEC).';
   end if;
 
   if p_tipo = 'curso' then
@@ -1083,4 +1085,8 @@ grant execute on function public.crear_programa_academico(text, text, uuid, text
 grant execute on function public.reordenar_modulo_programa(text, text, uuid) to authenticated;
 grant execute on function public.fn_autoplanificar_cohorte(uuid, date, uuid[], boolean, int) to authenticated;
 grant execute on function public.fn_editar_tramo_calendario(uuid, text, int, date, int, boolean) to authenticated;
+-- generar_cargos_mes deja pasar a quien no tiene sesión (auth.uid() null) para
+-- que el cron pueda llamarla. Por eso NUNCA debe poder llamarla `anon` por la
+-- API: sin este revoke, cualquiera sin iniciar sesión generaba cargos a todos.
+revoke execute on function public.generar_cargos_mes(text) from public, anon;
 grant execute on function public.generar_cargos_mes(text) to authenticated;

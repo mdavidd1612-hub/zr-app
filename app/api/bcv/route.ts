@@ -88,6 +88,7 @@ async function consultarAlCambio(fechaISO: string): Promise<number | null> {
         },
       }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(7000),
     })
     if (!res.ok) return null
     const json: RespuestaAlCambio = await res.json()
@@ -102,7 +103,10 @@ async function consultarAlCambio(fechaISO: string): Promise<number | null> {
 
 async function consultarDolarApiHoy(): Promise<number | null> {
   try {
-    const res = await fetch('https://ve.dolarapi.com/v1/dolares/oficial', { cache: 'no-store' })
+    const res = await fetch('https://ve.dolarapi.com/v1/dolares/oficial', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    })
     if (!res.ok) return null
     const json = (await res.json()) as { promedio?: number }
     return json.promedio && json.promedio > 0 ? Number(json.promedio) : null

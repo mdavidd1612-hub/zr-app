@@ -19,31 +19,42 @@ export async function GET(
 
   const { examId } = await params
 
-  // Verify the attempt belongs to this student and is graded
+  // Verify the latest graded attempt belongs to this student (handles multiple attempts / rehabilitations)
   const { data: intento } = await supabase
     .from('exam_attempts')
     .select('id, total_score, graded_at')
     .eq('exam_id', examId)
     .eq('student_id', user.id)
     .eq('status', 'calificado')
+    .order('graded_at', { ascending: false, nullsFirst: false })
+    .limit(1)
     .maybeSingle()
 
   if (!intento) return NextResponse.json({ error: 'not_found' }, { status: 404 })
 
   const admin = adminClient()
 
-  // Fetch questions WITH correct_answer — safe because student already submitted
-  const { data: preguntas } = await admin
-    .from('exam_questions')
-    .select('id, order_index, type, statement, options, correct_answer, points, rubric')
-    .eq('exam_id', examId)
-    .order('order_index')
-
-  // Fetch student answers for this attempt
+  // Fetch student answers for this attempt first, so we ONLY expose the
+  // questions that actually appeared in this attempt (never the rest of a
+  // randomized question bank).
   const { data: respuestas } = await admin
     .from('exam_answers')
     .select('question_id, answer, awarded_points, auto_graded, teacher_feedback')
     .eq('attempt_id', intento.id)
+
+  const preguntaIdsDelIntento = Array.from(new Set((respuestas ?? []).map((r) => r.question_id)))
+
+  // Fetch questions WITH correct_answer — safe because student already submitted
+  // and filtered to the questions of this attempt when present.
+  let qQuery = admin
+    .from('exam_questions')
+    .select('id, order_index, type, statement, options, correct_answer, points, rubric')
+    .eq('exam_id', examId)
+    .order('order_index')
+  if (preguntaIdsDelIntento.length > 0) {
+    qQuery = qQuery.in('id', preguntaIdsDelIntento)
+  }
+  const { data: preguntas } = await qQuery
 
   const respuestasPorPregunta = Object.fromEntries(
     (respuestas ?? []).map((r) => [r.question_id, r]),
